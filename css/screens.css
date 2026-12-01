@@ -3445,6 +3445,17 @@ textarea.feed-profile {
   border: 1px solid rgba(239, 68, 68, 0.35)
 }
 
+.coach-err-tech {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text3);
+  word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text
+}
+
 .btn-sec.coach-retry {
   flex: none;
   min-height: 44px

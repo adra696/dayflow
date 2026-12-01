@@ -153,21 +153,40 @@ function coachTextHTML(text) { return coachBlocksHTML(coachTextBlocks(text)); }
 // ── Errori dell'invio → { msg, retry } ──
 // err = errore di feedFnFetch / feedHttpError ({ code: 'http'|'network'|'abort'|'timeout', status, detail }).
 // online = navigator.onLine al momento dell'errore (false → "Sei offline").
+// Ogni risultato ha anche tech = riga tecnica ("HTTP 502 · dettaglio") mostrata sotto il messaggio,
+// così da iPhone si capisce cosa è successo senza aprire i log di Supabase.
 function coachErrorMessage(err, { online = true } = {}) {
   const e = err || {};
   const detail = str(e.detail);
   const status = Number(e.status) || 0;
-  if (detail === 'dayflow-coach-off') return { msg: 'Il Coach non è ancora attivo: esegui supabase/sql/06-coach.sql su Supabase.', retry: true };
-  if (detail === 'dayflow-rate') return { msg: 'Troppi messaggi in un\'ora: riprova più tardi.', retry: true };
-  if (detail === 'dayflow-auth' || status === 401) return { msg: 'Sessione scaduta: esci e accedi di nuovo.', retry: false };
-  if (online === false) return { msg: 'Sei offline: il messaggio non è partito.', retry: true };
-  if (e.code === 'timeout' || status === 504) return { msg: 'Il Coach non ha risposto in tempo: riprova.', retry: true };
-  if (e.code === 'network') return { msg: 'Connessione non riuscita: riprova.', retry: true };
-  if (status === 429) return { msg: 'Gemini ha troppe richieste in questo momento: riprova tra poco.', retry: true };
-  if (status === 400) return { msg: 'Messaggio rifiutato' + (detail ? ': ' + detail : '.'), retry: false };
-  if (status >= 500) return { msg: `Il Coach non è riuscito a rispondere (errore ${status}): riprova.`, retry: true };
-  if (status) return { msg: `Errore ${status}${detail ? ': ' + detail : ''}.`, retry: true };
-  return { msg: 'Qualcosa è andato storto: riprova.', retry: true };
+  const tech = [status ? 'HTTP ' + status : (e.code || ''), detail.slice(0, 200)].filter(Boolean).join(' · ');
+  const out = (msg, retry) => ({ msg, retry, tech });
+  const has = re => re.test(detail);
+  if (detail === 'dayflow-coach-off') return out('Il Coach non è ancora attivo: esegui supabase/sql/06-coach.sql su Supabase.', true);
+  if (detail === 'dayflow-fn-old') return out('La funzione su Supabase non è aggiornata: incolla il nuovo index.ts in Edge Functions → generate-feed → Code e premi Deploy.', false);
+  if (detail === 'dayflow-rate') return out('Troppi messaggi in un\'ora (limite del server): riprova più tardi. Se succede già ai primi messaggi, la funzione su Supabase potrebbe non essere aggiornata.', true);
+  if (detail === 'dayflow-auth') return out('Sessione scaduta: esci e accedi di nuovo.', false);
+  if (online === false) return out('Sei offline: il messaggio non è partito.', true);
+  if (e.code === 'timeout') return out('Il Coach non ha risposto entro 2 minuti e mezzo: riprova.', true);
+  if (e.code === 'network') return out('Server Supabase irraggiungibile: controlla la connessione e riprova.', true);
+  // Problemi della chiave Gemini del server (segreti della funzione)
+  if (has(/GEMINI_API_KEY mancante/i)) return out('Manca la chiave Gemini sul server: aggiungi il segreto GEMINI_API_KEY in Supabase → Edge Functions → Secrets.', false);
+  if (has(/SUPABASE_ANON_KEY mancante/i)) return out('Manca SUPABASE_ANON_KEY nei segreti della funzione su Supabase.', false);
+  if (has(/quota|RESOURCE_EXHAUSTED|exceeded your current|billing|prepa(y|id)|credit|insufficient/i))
+    return out('Crediti o quota dell\'API Gemini esauriti: controlla piano e fatturazione della chiave del server su Google AI Studio.', true);
+  if (has(/api[ _-]?key|API_KEY_INVALID|PERMISSION_DENIED|unauthori[sz]ed|forbidden/i))
+    return out('La chiave Gemini del server non è valida o non ha i permessi: controlla il segreto GEMINI_API_KEY su Supabase.', false);
+  if (status === 401) return out('Sessione scaduta: esci e accedi di nuovo.', false);
+  if (status === 404 && has(/model|not found|not supported/i)) return out('Il modello scelto non è disponibile: cambialo in Impostazioni → Allenamenti → Modello Coach.', false);
+  if (status === 404) return out('Funzione generate-feed non trovata su Supabase: è stata pubblicata?', false);
+  if (status === 504 || has(/non ha risposto in tempo/i)) return out('Gemini non ha risposto in tempo: riprova.', true);
+  if (has(/Gemini non raggiungibile/i)) return out('Il server Supabase non riesce a raggiungere Gemini: riprova tra poco.', true);
+  if (status === 429) return out('Gemini ha troppe richieste in questo momento: riprova tra poco.', true);
+  if (status === 546 || has(/WORKER_LIMIT|resource limit/i)) return out('La funzione ha superato i limiti di Supabase (tempo o memoria): riprova con una richiesta più semplice.', true);
+  if (status === 400) return out('Gemini ha rifiutato la richiesta' + (detail ? ': ' + detail.slice(0, 160) : '.'), false);
+  if (status >= 500) return out(`Errore del server (${status})${detail ? ': ' + detail.slice(0, 160) : ''}. Riprova.`, true);
+  if (status) return out(`Errore ${status}${detail ? ': ' + detail.slice(0, 160) : ''}.`, true);
+  return out('Qualcosa è andato storto: riprova.', true);
 }
 
 // ── Note ──

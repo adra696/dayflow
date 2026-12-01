@@ -184,7 +184,7 @@ function logHTML() {
       <div class="coach-msg coach"><div class="coach-bubble coach-typing"><span class="coach-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Il Coach sta pensando…</span></div></div>`;
   }
   if (COACH.error) {
-    h += `<div class="coach-err" role="alert"><span>${escCoach(COACH.error.msg)}</span>${COACH.error.retry ? '<button class="btn-sec coach-retry" type="button" data-co="retry">Riprova</button>' : ''}</div>`;
+    h += `<div class="coach-err" role="alert"><span>${escCoach(COACH.error.msg)}${COACH.error.tech ? `<small class="coach-err-tech">${escCoach(COACH.error.tech)}</small>` : ''}</span>${COACH.error.retry ? '<button class="btn-sec coach-retry" type="button" data-co="retry">Riprova</button>' : ''}</div>`;
   }
   return h;
 }
@@ -214,7 +214,11 @@ async function sendCoach(raw) {
     if (!res.ok) throw await feedHttpError(res);
     const j = await res.json().catch(() => null);
     if (gen !== COACH.gen) return;
-    if (!j || typeof j.testo !== 'string') throw Object.assign(new Error('bad'), { code: 'http', status: 502, detail: 'risposta non valida' });
+    if (!j || typeof j.testo !== 'string') {
+      // Funzione non ripubblicata: il mode 'coach' non esiste e il server ha eseguito 'more' (notizie).
+      const old = j && typeof j === 'object' && ('inserted' in j || 'ok' in j || 'started' in j);
+      throw Object.assign(new Error('bad'), { code: 'http', status: 200, detail: old ? 'dayflow-fn-old' : 'risposta senza testo: ' + JSON.stringify(j).slice(0, 150) });
+    }
     let rows = (Array.isArray(j.messaggi) ? j.messaggi : []).map(normalizeMessage).filter(Boolean);
     if (!rows.some(m => m.ruolo === 'coach')) {
       const now = new Date().toISOString();
@@ -231,6 +235,7 @@ async function sendCoach(raw) {
     if (gen !== COACH.gen) return;
     const err = timedOut ? { code: 'timeout' } : e;
     if (err && err.detail === 'dayflow-coach-off') COACH.off = true;
+    console.warn('Coach: invio fallito', err && { code: err.code, status: err.status, detail: err.detail, message: err.message });
     COACH.error = { ...coachErrorMessage(err, { online: navigator.onLine !== false }), text };
     const cur = $('coach-input');
     if (cur && !cur.value.trim()) { cur.value = text; autosize(cur); }

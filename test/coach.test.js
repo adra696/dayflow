@@ -122,12 +122,22 @@ test('coachErrorMessage: codici del server, rete, timeout', () => {
   assert.match(m({ code: 'http', status: 401, detail: 'dayflow-auth' }), /Sessione scaduta/);
   assert.equal(coachErrorMessage({ code: 'http', status: 401 }).retry, false);
   assert.match(m({ code: 'network' }, { online: false }), /Sei offline/);
-  assert.match(m({ code: 'network' }), /Connessione/);
-  assert.match(m({ code: 'timeout' }), /in tempo/);
+  assert.match(m({ code: 'network' }), /Supabase irraggiungibile/);
+  assert.match(m({ code: 'timeout' }), /non ha risposto/);
   assert.match(m({ code: 'http', status: 504, detail: 'Gemini non ha risposto in tempo' }), /in tempo/);
   assert.match(m({ code: 'http', status: 429, detail: 'Resource exhausted' }), /Gemini/);
   assert.match(m({ code: 'http', status: 400, detail: 'testo mancante' }), /testo mancante/);
-  assert.match(m({ code: 'http', status: 502 }), /errore 502/);
+  assert.match(m({ code: 'http', status: 502 }), /server \(502\)/);
+  // cause specifiche, con la riga tecnica
+  assert.match(m({ code: 'http', status: 200, detail: 'dayflow-fn-old' }), /non è aggiornata/);
+  assert.match(m({ code: 'http', status: 429, detail: 'You exceeded your current quota, please check your plan and billing details' }), /Crediti o quota/);
+  assert.match(m({ code: 'http', status: 429, detail: 'Your prepayment credits are depleted' }), /Crediti o quota/);
+  assert.match(m({ code: 'http', status: 502, detail: 'API key not valid. Please pass a valid API key.' }), /chiave Gemini del server/);
+  assert.match(m({ code: 'http', status: 500, detail: 'GEMINI_API_KEY mancante nei segreti' }), /GEMINI_API_KEY/);
+  assert.match(m({ code: 'http', status: 502, detail: 'Gemini non raggiungibile' }), /raggiungere Gemini/);
+  assert.match(m({ code: 'http', status: 404 }), /non trovata/);
+  assert.equal(coachErrorMessage({ code: 'http', status: 503, detail: 'boom' }).tech, 'HTTP 503 · boom');
+  assert.equal(coachErrorMessage({ code: 'network' }).tech, 'network');
   assert.match(m(null), /storto/);
   // il server che risponde "coach off" vince anche se il dispositivo si dice offline
   assert.match(m({ code: 'http', status: 503, detail: 'dayflow-coach-off' }, { online: false }), /06-coach/);
