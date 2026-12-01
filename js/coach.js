@@ -1,28 +1,29 @@
-import { showToast, settingsGroupHTML } from './utils.js';
+import { showToast, settingsGroupHTML, todayStr } from './utils.js';
 import { sb, curUser, curScreen, SETTINGS } from './state.js';
 import { feedFnFetch, feedHttpError } from './discover-state.js';
 import { feedModel } from './discover-gemini.js';
-import { WK, wkLoadAll } from './allenamenti-sync.js';
+import { WK, wkLoadAll, wkFlushAll } from './allenamenti-sync.js';
 import {
   COACH_TEXT_MAX, COACH_MSGS_MAX, COACH_NOTE_TITLE_MAX, COACH_NOTE_TEXT_MAX, COACH_AMBITI, COACH_SUGGESTIONS,
-  escCoach, actionLabel, actionTarget, normalizeMessage, mergeHistory, appendMessages, coachTextHTML, coachErrorMessage,
+  escCoach, actionLabel, actionTarget, isWorkoutAction, normalizeMessage, mergeHistory, appendMessages, coachTextHTML, coachErrorMessage,
   ambitoLabel, normalizeNote, normalizeNotes, sortNotes, validateNoteDraft, coachModelValue
 } from './coach-data.js';
 
 // ── COACH · schermata secondaria (launcher.js) ─────────────
 // Chat con il Coach di Allenamenti: Gemini nella Edge Function generate-feed (mode 'coach', JWT dell'utente,
-// strumenti lato server: storico, schede, proposte, note). Risposta tutta insieme, niente streaming.
+// strumenti lato server: storico, schede, proposte, note e, dalla v39, scritture su schede, sessioni e cardio). Risposta tutta insieme, niente streaming.
 // Cronologia: ultime COACH_MSGS_MAX righe di coach_messages (RLS) + cache localStorage dayflow_coach_msgs =
 // { uid, msgs } per mostrarla subito. Note del Coach (coach_notes) in Impostazioni → Allenamenti.
 // Click/tasti con delega (data-co sulla schermata, data-cs nella sezione delle impostazioni): niente handler
 // inline, niente voci nel ponte window. Dipendenze verso l'alto (app.js) con setCoachHooks.
 
-let openAppDialog = null, openSettings = null, openWorkoutSchede = null;
-function setCoachHooks(h) { ({ openAppDialog = null, openSettings = null, openWorkoutSchede = null } = h || {}); }
+let openAppDialog = null, openSettings = null, openWorkoutSchede = null, openWorkoutDate = null;
+function setCoachHooks(h) { ({ openAppDialog = null, openSettings = null, openWorkoutSchede = null, openWorkoutDate = null } = h || {}); }
 
 const COACH_MSGS_LS = 'dayflow_coach_msgs';
 const COACH_MODEL_LS = 'dayflow_coach_model';
 const COACH_TIMEOUT_MS = 150000;   // il server si ferma prima (COACH_DEADLINE_MS): oltre è la rete
+const COACH_FLUSH_MS = 5000;       // prima dell'invio: upload delle modifiche di Allenamenti in sospeso (non blocca)
 const COACH_LOAD_MIN_MS = 5000;    // ricaricamenti della cronologia non forzati
 const COACH_NOTES_TTL = 30000;     // note ricaricate al più ogni 30 s (Impostazioni)
 const COACH_PRESETS = [
@@ -160,8 +161,9 @@ function paintComposer() {
 }
 function msgHTML(m) {
   if (m.ruolo === 'utente') return `<div class="coach-msg user"><div class="coach-bubble">${escCoach(m.testo)}</div></div>`;
+  const today = todayStr();
   const acts = m.azioni.filter(a => actionTarget(a)).map(a =>
-    `<button class="coach-act" type="button" data-co="act" data-tipo="${escCoach(a.tipo)}" data-id="${escCoach(a.id)}">${escCoach(actionLabel(a))}</button>`).join('');
+    `<button class="coach-act" type="button" data-co="act" data-tipo="${escCoach(a.tipo)}" data-id="${escCoach(a.id)}" data-data="${escCoach(a.data || '')}">${escCoach(actionLabel(a, today))}</button>`).join('');
   return `<div class="coach-msg coach"><div class="coach-bubble coach-rich">${coachTextHTML(m.testo)}</div>${acts ? `<div class="coach-acts">${acts}</div>` : ''}</div>`;
 }
 function logHTML() {
@@ -175,7 +177,7 @@ function logHTML() {
   if (!COACH.msgs.length && !COACH.pending) {
     h += `<div class="coach-empty"><div class="coach-empty-ico" aria-hidden="true">💬</div>
       <p class="coach-empty-title">Il tuo Coach</p>
-      <p class="coach-empty-txt">Conosce le tue schede e il tuo storico. Può proporti una scheda nuova (la approvi tu in Schede) e ricordare quello che gli dici.</p>
+      <p class="coach-empty-txt">Conosce le tue schede e il tuo storico. Può proporti una scheda nuova (la approvi tu in Schede), modificare le tue schede, registrare allenamenti e cardio, pianificare il cardio e ricordare quello che gli dici.</p>
       <div class="coach-suggs">${COACH_SUGGESTIONS.map((s, i) => `<button class="coach-sugg" type="button" data-co="sugg" data-i="${i}">${escCoach(s)}</button>`).join('')}</div></div>`;
   }
   h += COACH.msgs.map(msgHTML).join('');
@@ -210,6 +212,10 @@ async function sendCoach(raw) {
   renderCoach('action'); scrollBottom();
   let ok = false, azioni = [];
   try {
+    // Prima le modifiche di Allenamenti ancora in sospeso: un upload successivo non sovrascrive quello che scrive
+    // il Coach (sessione del giorno, schede). Al massimo COACH_FLUSH_MS; se fallisce si invia comunque.
+    try { await wkFlushAll(COACH_FLUSH_MS); } catch (e) { }
+    if (gen !== COACH.gen) return;
     const res = await feedFnFetch({ mode: 'coach', text, model: coachModel() }, ctrl.signal);
     if (!res.ok) throw await feedHttpError(res);
     const j = await res.json().catch(() => null);
@@ -248,9 +254,10 @@ async function sendCoach(raw) {
   }
   if (ok && azioni.length) afterActions(azioni);
 }
-// Proposta → ricarica delle schede (badge e lista Schede); note → cache delle note invalidata
+// Azioni su Allenamenti (proposta, scheda, allenamento, cardio) → ricarica forzata delle tre tabelle dopo un
+// eventuale caricamento in volo (badge, Schede, Oggi); note → cache delle note invalidata
 function afterActions(azioni) {
-  if (azioni.some(a => a.tipo === 'proposta')) {
+  if (azioni.some(isWorkoutAction)) {
     Promise.resolve(WK.loading).catch(() => { }).then(() => wkLoadAll(true));
   }
   if (azioni.some(a => a.tipo === 'nota')) {
@@ -298,8 +305,10 @@ async function clearCoachChat() {
 }
 
 // ── Azioni ──
-function openAction(tipo, id) {
-  if (tipo === 'proposta') { if (openWorkoutSchede) openWorkoutSchede(id); return; }
+function openAction(tipo, id, ds) {
+  const target = actionTarget({ tipo });
+  if (target === 'schede') { if (openWorkoutSchede) openWorkoutSchede(id); return; }
+  if (target === 'giorno') { if (openWorkoutDate) openWorkoutDate(ds || ''); return; }
   if (tipo === 'nota' && openSettings) {
     COACH.noteFocus = id || null;
     openSettings('allenamenti');
@@ -320,7 +329,7 @@ function onClick(e) {
     const text = (inp && inp.value.trim()) || (COACH.error && COACH.error.text) || '';
     if (inp && inp.value.trim() === text) { inp.value = ''; autosize(inp); }
     sendCoach(text);
-  } else if (act === 'act') openAction(b.dataset.tipo, b.dataset.id);
+  } else if (act === 'act') openAction(b.dataset.tipo, b.dataset.id, b.dataset.data);
 }
 const fineDevice = () => !!(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
 function onKey(e) {

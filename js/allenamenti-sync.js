@@ -1,7 +1,7 @@
 import { todayStr } from './utils.js';
 import { curUser, sb } from './state.js';
 import { syncEpoch } from './sync.js';
-import { normalizePlan, workoutPctItem, isSessionActive } from './allenamenti-data.js';
+import { normalizePlan, workoutPctItem, isSessionActive, cardioStato } from './allenamenti-data.js';
 
 // ── ALLENAMENTI: cache locale + sync Supabase ─────────────
 // Tre tabelle proprie (supabase/sql/05-allenamenti.sql), niente coda condivisa con i giorni:
@@ -41,6 +41,7 @@ const WK = {
   debounce: null,
   missing: false,          // tabelle assenti: niente chiamate fino al prossimo login / "Riprova"
   warned: false,
+  noStato: false,          // cardio_logs senza colonna stato (sql/07 non eseguito): i previsti restano in locale
   loadedAt: 0,
   loading: null,
   sync: { status: 'idle', at: 0 } // ultimo esito: idle | syncing | ok | err | missing
@@ -91,7 +92,7 @@ function wkClearMemory() {
   WK.sessions = {}; WK.sessDirty.clear();
   WK.cardio = []; WK.cardioAdd.clear(); WK.cardioDel.clear();
   WK.touched.clear(); WK.inflight.clear();
-  WK.loadedAt = 0; WK.loading = null; WK.missing = false; WK.warned = false;
+  WK.loadedAt = 0; WK.loading = null; WK.missing = false; WK.warned = false; WK.noStato = false;
   WK.sync.status = 'idle'; WK.sync.at = 0;
 }
 // initApp, subito dopo load(): cache dell'utente (subito disponibili per apertura automatica e %)
@@ -104,7 +105,7 @@ function wkInitUser(uid) {
     if (other && onUserReset) { try { onUserReset(); } catch (e) { console.error('Allenamenti onUserReset', e); } }
   }
   WK.uid = uid;
-  WK.missing = false; // nuova sessione: le tabelle potrebbero essere state create nel frattempo
+  WK.missing = false; WK.noStato = false; // nuova sessione: tabelle e colonne potrebbero essere state create nel frattempo
   const p = readCache(WK_LS.plans, uid);
   if (p) {
     WK.plans = (Array.isArray(p.plans) ? p.plans : []).filter(x => x && x.id).map(rowToPlan);
@@ -172,8 +173,11 @@ function sessionPayload(s, uid) {
     esercizi: Array.isArray(s.esercizi) ? s.esercizi : []
   };
 }
-function cardioPayload(c, uid) {
-  return { id: c.id, user_id: uid, data: c.data, tipo: c.tipo || null, min: c.min ?? null, km: c.km ?? null, kcal: c.kcal ?? null, nota: c.nota || null, fonte: c.fonte || 'app' };
+// withStato = false: server senza la colonna stato (sql/07 non eseguito), solo per le righe 'fatto'
+function cardioPayload(c, uid, withStato = true) {
+  const o = { id: c.id, user_id: uid, data: c.data, tipo: c.tipo || null, min: c.min ?? null, km: c.km ?? null, kcal: c.kcal ?? null, nota: c.nota || null, fonte: c.fonte || 'app' };
+  if (withStato) o.stato = cardioStato(c);
+  return o;
 }
 
 // ── Stato della sync ──
@@ -197,6 +201,11 @@ function wkNoteError(err) {
   }
   console.error('Allenamenti sync', err);
   setStatus('err');
+}
+// Colonna cardio_logs.stato assente (sql/07 non eseguito): 42703 (Postgres) / PGRST204 (PostgREST, schema cache)
+function isMissingStato(err) {
+  const code = String((err && err.code) || ''), msg = String((err && err.message) || '');
+  return (code === '42703' || code === 'PGRST204' || /column .* does not exist|could not find the '.*' column/i.test(msg)) && /stato/.test(msg);
 }
 // Toccata = modificata in locale o appena caricata sul server. Ogni upload riuscito tocca la sua riga: un
 // caricamento partito prima (SELECT già in volo con la riga vecchia o senza la riga) non la sostituisce.
@@ -353,6 +362,17 @@ function wkAddCardio(row) {
   wkPushCardio(c.id);
   return c;
 }
+// Modifica di una riga cardio esistente (es. previsto → fatto con i valori reali): stessa riga, upsert su id.
+function wkUpdateCardio(id, patch) {
+  const i = WK.cardio.findIndex(c => c.id === id);
+  if (i < 0 || WK.cardioDel.has(id)) return null;
+  const c = Object.assign({}, WK.cardio[i], patch, { id });
+  WK.cardio[i] = c;
+  WK.cardioAdd.add(id); wkTouch('c:' + id);
+  wkSaveCache('cardio');
+  wkPushCardio(id);
+  return c;
+}
 function wkDelCardio(id) {
   WK.cardio = WK.cardio.filter(c => c.id !== id);
   wkTouch('c:' + id);
@@ -366,8 +386,15 @@ function wkPushCardio(id) {
   if (!wkReady()) return Promise.resolve(false);
   return wkRun('c:' + id, epoch => pushCardioOnce(id, epoch));
 }
+// Senza la colonna stato sul server (WK.noStato, scoperto dal primo upsert che fallisce su stato): le righe 'fatto'
+// partono senza stato, le 'previsto' restano in locale (in cardioAdd, quindi "da salvare") fino a "Riprova ora" o
+// al prossimo login dopo aver eseguito sql/07.
 async function pushCardioOnce(id, epoch) {
   if (!wkReady() || epoch !== syncEpoch) return false;
+  if (!WK.cardioDel.has(id) && WK.cardioAdd.has(id) && WK.noStato) {
+    const c0 = WK.cardio.find(x => x.id === id);
+    if (c0 && cardioStato(c0) === 'previsto') return false;
+  }
   setStatus('syncing');
   if (WK.cardioDel.has(id)) {
     const { error } = await sb.from('cardio_logs').delete().eq('id', id);
@@ -378,10 +405,19 @@ async function pushCardioOnce(id, epoch) {
   } else if (WK.cardioAdd.has(id)) {
     const c = WK.cardio.find(x => x.id === id);
     if (!c) { WK.cardioAdd.delete(id); wkSaveCache('cardio'); return true; }
-    const { error } = await sb.from('cardio_logs').upsert(cardioPayload(c, WK.uid), { onConflict: 'id' });
+    const seq = WK.touched.get('c:' + id) || 0;
+    let { error } = await sb.from('cardio_logs').upsert(cardioPayload(c, WK.uid, !WK.noStato), { onConflict: 'id' });
     if (epoch !== syncEpoch) return false;
+    if (error && isMissingStato(error)) {
+      WK.noStato = true;
+      console.warn('Allenamenti: colonna cardio_logs.stato assente (esegui supabase/sql/07-coach-poteri.sql). Il cardio previsto resta su questo dispositivo.');
+      if (cardioStato(c) === 'previsto') { setStatus('ok'); return false; }
+      ({ error } = await sb.from('cardio_logs').upsert(cardioPayload(c, WK.uid, false), { onConflict: 'id' }));
+      if (epoch !== syncEpoch) return false;
+    }
     if (error) { wkNoteError(error); return false; }
-    WK.cardioAdd.delete(id);
+    // modificata di nuovo mentre l'upsert era in volo (es. previsto → fatto): resta da salvare, wkRun rifà il giro
+    if ((WK.touched.get('c:' + id) || 0) === seq) WK.cardioAdd.delete(id);
     wkTouch('c:' + id); // un load già in volo non toglie la riga appena inserita
   }
   wkSaveCache('cardio'); setStatus('ok');
@@ -472,7 +508,7 @@ function mergeCardio(rows, seq0) {
   const local = WK.cardio.filter(c => WK.cardioAdd.has(c.id) || touchedAfter('c:' + c.id, seq0));
   const localIds = new Set(local.map(c => c.id));
   const next = rows.filter(r => r && r.id && !localIds.has(r.id) && !WK.cardioDel.has(r.id) && !touchedAfter('c:' + r.id, seq0))
-    .map(r => ({ id: r.id, data: String(r.data || '').slice(0, 10), tipo: r.tipo || '', min: r.min ?? null, km: r.km == null ? null : Number(r.km), kcal: r.kcal ?? null, nota: r.nota || '', fonte: r.fonte || 'app', created_at: r.created_at || null }))
+    .map(r => ({ id: r.id, data: String(r.data || '').slice(0, 10), tipo: r.tipo || '', min: r.min ?? null, km: r.km == null ? null : Number(r.km), kcal: r.kcal ?? null, nota: r.nota || '', fonte: r.fonte || 'app', stato: cardioStato(r), created_at: r.created_at || null }))
     .concat(local);
   if (same(next, WK.cardio)) return false;
   WK.cardio = next;
@@ -480,7 +516,7 @@ function mergeCardio(rows, seq0) {
 }
 // "Riprova" dalle Impostazioni: tabelle magari create nel frattempo
 function wkRetryNow() {
-  WK.missing = false;
+  WK.missing = false; WK.noStato = false;
   return wkFlushAll(15000).then(ok => wkLoadAll(true).then(() => ok && !WK.missing));
 }
 
@@ -513,6 +549,6 @@ function initWorkoutSync() {
 export {
   WK, WK_REST_LS, esc, wkUuid, setWkSyncHooks, initWorkoutSync,
   wkPref, wkSetPref, wkInitUser, wkLogoutData, wkSaveCache, wkPending, wkReady,
-  wkPutPlan, wkDeletePlan, wkAcceptProposal, wkPutSession, wkFlushSessions, wkAddCardio, wkDelCardio,
+  wkPutPlan, wkDeletePlan, wkAcceptProposal, wkPutSession, wkFlushSessions, wkAddCardio, wkUpdateCardio, wkDelCardio,
   wkFlushAll, wkLoadAll, wkRetryNow, wkPctFor, wkTodayActive, wkProposals, wkActivePlans
 };

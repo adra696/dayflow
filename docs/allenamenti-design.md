@@ -130,6 +130,19 @@ Al posto del connettore Claude: la chat sta **dentro DayFlow** e usa Gemini tram
 - **Risposta**: tutta insieme (niente streaming). In attesa, indicatore "Il Coach sta pensando…".
 - **Cronologia**: ultime 30 battute di `coach_messages` a ogni messaggio; il resto della memoria sta nelle note.
 
+## 4b. Coach con più poteri + cardio previsto (v39)
+
+Richiesta del 1 dic 2026: il Coach può modificare/eliminare schede, registrare allenamenti e cardio, e pianificare il cardio di un giorno. Supera la regola "solo proposte" del §4 per queste azioni.
+
+- **Schede**: `modifica_scheda(id, nome?, giorni?, esercizi?, nota?)` scrive **subito** (stessa validazione di `proponi_scheda`); se una scheda attiva prende un giorno di un'altra attiva, il giorno viene tolto all'altra (come l'editor in app) e il risultato lo dice. `archivia_scheda(id)` = "elimina": la sposta tra le archiviate (recuperabile con Riattiva); niente cancellazione vera. Le proposte non accettate restano proposte.
+- **Allenamenti**: `registra_allenamento(data, esercizi: [{ nome, serie: [{ reps, kg }] }], scheda_nome?, minuti?, nota?)`. Giorno senza sessione → nuova riga in `workout_sessions` con serie `fatto: true, ts: null` e `fine` esplicita (sessione chiusa). Giorno con sessione → **aggiunge**: esercizi nuovi in coda, serie in più su un esercizio con lo stesso nome; ciò che c'era non si tocca. Data futura → rifiutata.
+- **Cardio svolto**: `registra_cardio(data, tipo, min?, km?, kcal?, nota?)` → `cardio_logs` con `stato 'fatto'`, `fonte 'coach'`.
+- **Cardio previsto**: `pianifica_cardio(data, tipo, min?, km?, nota?)` → `cardio_logs` con `stato 'previsto'`. Anche a mano in app: "Pianifica cardio" in Allenamenti → Oggi (anche su giorni futuri). Si vede solo in Allenamenti → Oggi del giorno: "Previsto: Corsa · 5 km" con **Fatto** (apre il modulo cardio precompilato; salvando la riga diventa `fatto` con i valori reali) e **✕** (elimina). Un previsto passato e non fatto resta visibile come "non fatto". Non va in Calendario né nella percentuale. Storico e strumento `cardio` del Coach distinguono fatto/previsto.
+- **SQL 07**: `cardio_logs.stato text not null default 'fatto' check (stato in ('fatto','previsto'))`; check di `fonte` esteso a `'coach'`. Niente nuove tabelle.
+- **Azioni nella risposta**: "✏️ Scheda modificata «X»", "🗄️ Scheda archiviata «X»" → Schede; "🏋️ Allenamento registrato (data)" e "🏃 Cardio registrato/previsto (data)" → Allenamenti → Oggi su quella data.
+- **Sync con l'app**: prima di inviare un messaggio il client fa `wkFlushAll()` (niente modifiche locali in sospeso che sovrascrivano quelle del Coach); dopo una risposta con azioni sugli allenamenti forza `wkLoadAll(true)`. Resta il caso raro di modifiche fatte in app mentre il Coach risponde: vince l'ultima scrittura.
+- **System prompt**: rimuovere "non puoi modificare"; chiedere conferma prima di archiviare o di cambiare giorni a una scheda attiva solo se l'utente non l'ha chiesto esplicitamente; riassumere sempre cosa ha scritto.
+
 ## 5. File toccati (fase 1)
 
 | File | Cosa |

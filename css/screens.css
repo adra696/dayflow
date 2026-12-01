@@ -2694,6 +2694,60 @@ textarea.feed-profile {
   padding: 12px
 }
 
+/* Cardio previsto (stato 'previsto'): bordo tratteggiato; passato e non fatto → etichetta arancio, riga attenuata */
+.wk-c-sub {
+  margin: 14px 0 8px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text3)
+}
+
+.wk-cardio.plan {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border2)
+}
+
+.wk-cardio.plan.miss .wk-cardio-tipo,
+.wk-cardio.plan.miss .wk-cardio-data {
+  color: var(--text3)
+}
+
+.wk-cardio-miss {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--orange);
+  white-space: nowrap
+}
+
+.wk-cardio-ok {
+  color: var(--green);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500
+}
+
+.wk-c-head {
+  margin-bottom: 12px;
+  font-size: var(--fs-body);
+  font-weight: 500
+}
+
+.wk-c-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+}
+
+.wk-cardio-btns {
+  display: flex;
+  gap: 10px
+}
+
+.wk-cardio-btns > .btn-sec {
+  flex: 1;
+  min-height: 44px
+}
+
 /* Bottoni piccoli (editor, elimina): sempre ≥44×44 */
 .wk-tool {
   min-width: 44px;

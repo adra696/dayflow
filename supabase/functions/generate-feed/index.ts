@@ -82,6 +82,12 @@ const COACH_NOTES_MAX = 50;      // note attive nella systemInstruction
 const COACH_NOTE_PROMPT_CHARS = 800; // testo di ogni nota nella systemInstruction (intero con leggi_note)
 const COACH_MAX_ROUNDS = 5;      // giri di strumenti per messaggio, poi una risposta senza strumenti
 const COACH_MAX_PROPOSALS = 3;   // proposte di scheda per messaggio
+const COACH_MAX_WRITES = 10;     // scritture per messaggio (proposte, schede, allenamenti, cardio, note)
+const COACH_PAST_DAYS = 365;     // registra_allenamento / registra_cardio: al massimo un anno fa
+const COACH_PLAN_DAYS = 120;     // pianifica_cardio: al massimo fra 120 giorni
+const COACH_CARDIO_AHEAD = 30;   // lo strumento cardio mostra anche i previsti fino a +30 giorni
+const COACH_WORKOUT_HOUR = 18;   // registra_allenamento senza orario: inizio alle 18:00 (Roma)
+const COACH_WORKOUT_MIN = 60;    // durata di default in minuti
 const COACH_CALL_TIMEOUT = 60_000;
 const COACH_DEADLINE_MS = 80_000; // oltre, niente altri strumenti: si chiede subito la risposta
 const COACH_TEMPERATURE = 0.6;
@@ -135,9 +141,12 @@ const COACH_PROMPT = `Sei il personal trainer di DayFlow, un'app per abitudini e
 COME LAVORI:
 - Prima di proporre una scheda o dei carichi consulta le note salvate e lo storico con gli strumenti (storico_allenamenti, schede, cardio, leggi_note). Non inventare dati: se uno strumento non restituisce nulla, dillo.
 - Progressione dei carichi basata su quanto l'utente ha fatto davvero (le ultime serie FATTE nello storico), non sui valori previsti dalla scheda.
-- Le schede entrano solo come PROPOSTE (strumento proponi_scheda): l'utente le vede in Allenamenti → Schede e decide se accettarle. Dillo quando ne proponi una. Se proponi_scheda restituisce errori, correggi e riprova.
+- Una scheda NUOVA entra come PROPOSTA (strumento proponi_scheda): l'utente la vede in Allenamenti → Schede e decide se accettarla. Dillo quando ne proponi una. Se uno strumento restituisce errori, correggi e riprova.
+- Puoi modificare una scheda esistente (modifica_scheda, scrive subito) e archiviarla (archivia_scheda): "eliminare" una scheda = archiviarla, resta recuperabile in Schede con Riattiva. Prima di archiviare una scheda o di cambiare i giorni di una scheda attiva chiedi conferma, a meno che l'utente non te l'abbia chiesto esplicitamente. Usa gli id restituiti dallo strumento schede.
+- Puoi registrare allenamenti già svolti (registra_allenamento: aggiunge esercizi e serie alla sessione del giorno, non cancella nulla), cardio svolto (registra_cardio) e pianificare il cardio di un giorno (pianifica_cardio: oggi o in futuro). Non puoi cancellare sessioni o cardio: se l'utente lo chiede, spiegagli come farlo nell'app.
+- Date sempre nel formato YYYY-MM-DD, calcolate a partire da OGGI (sotto). Niente allenamenti o cardio svolti con date future.
+- Dopo ogni scrittura riassumi in breve cosa hai fatto (cosa, quale giorno, quale scheda).
 - Salva come nota (salva_nota) i fatti stabili utili in futuro: obiettivi, infortuni, preferenze, attrezzatura, disponibilità di tempo e giorni. Se una nota esistente è superata aggiornala (aggiorna_nota) o archiviala (archivia_nota) invece di crearne un doppione. Non salvare chiacchiere o cose che valgono solo oggi.
-- Non puoi cancellare né modificare schede, sessioni o cardio: se l'utente lo chiede, spiegagli come farlo nell'app.
 - Niente consigli medici: per dolori, infortuni o problemi di salute suggerisci di sentire un medico o un fisioterapista.
 
 COME RISPONDI:
@@ -434,9 +443,19 @@ async function ttsVoices() {
 // Errori: 400 testo mancante/troppo lungo, 503 'dayflow-coach-off' (manca sql/06-coach.sql),
 // 500 SUPABASE_ANON_KEY mancante, errori di Gemini con il loro status ({ error: { message } }).
 
+// Scritture (v39, docs/allenamenti-design.md §4b): oltre a proposte e note il Coach modifica/archivia schede,
+// registra allenamenti (aggiunge alla sessione del giorno) e cardio svolto, pianifica cardio (stato 'previsto',
+// serve sql/07-coach-poteri.sql). Massimo COACH_MAX_WRITES scritture riuscite per messaggio (= azioni).
 type CoachNote = { id: string; ambito: string; titolo: string; testo: string };
-type CoachAction = { tipo: 'proposta'; id: string; titolo: string } | { tipo: 'nota'; id: string; titolo: string; op: 'salvata' | 'aggiornata' | 'archiviata' };
+type CoachAction =
+  | { tipo: 'proposta'; id: string; titolo: string }
+  | { tipo: 'nota'; id: string; titolo: string; op: 'salvata' | 'aggiornata' | 'archiviata' }
+  | { tipo: 'scheda'; id: string; titolo: string; op: 'modificata' | 'archiviata' }
+  | { tipo: 'allenamento'; id: string; data: string; titolo: string }
+  | { tipo: 'cardio'; id: string; data: string; titolo: string; op: 'registrato' | 'previsto' };
 type CoachCtx = { db: SupabaseClient; notes: CoachNote[]; azioni: CoachAction[]; proposals: number };
+const COACH_WRITE_TOOLS = new Set(['proponi_scheda', 'salva_nota', 'aggiorna_nota', 'archivia_nota',
+  'modifica_scheda', 'archivia_scheda', 'registra_allenamento', 'registra_cardio', 'pianifica_cardio']);
 class CoachOff extends Error {}
 
 const COACH_AMBITI = ['allenamento', 'nutrizione', 'generale'];
@@ -444,6 +463,25 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 // Strumenti per Gemini (tipi dello schema in maiuscolo). I limiti numerici sono nelle descrizioni:
 // i valori sono comunque ripuliti da coachRunTool.
+const COACH_SET = {
+  type: 'OBJECT',
+  properties: {
+    reps: { type: 'INTEGER', description: 'Ripetizioni, intero da 0 a 100.' },
+    kg: { type: 'NUMBER', description: 'Carico in kg da 0 a 500 a passi di 0,25 (0 = corpo libero).' },
+  },
+  required: ['reps', 'kg'],
+};
+const COACH_PLAN_EX = {
+  type: 'OBJECT',
+  properties: {
+    nome: { type: 'STRING', description: 'Nome dell\'esercizio, massimo 80 caratteri.' },
+    gruppo: { type: 'STRING', description: 'Etichetta di superserie (massimo 20 caratteri): esercizi CONSECUTIVI con lo stesso gruppo formano una superserie. Ometti se non è una superserie.' },
+    recupero: { type: 'INTEGER', description: 'Recupero dopo ogni serie, in secondi, da 0 a 600 (default 90).' },
+    nota: { type: 'STRING', description: 'Indicazioni di esecuzione, massimo 500 caratteri.' },
+    serie: { type: 'ARRAY', description: 'Da 1 a 10 serie.', items: COACH_SET },
+  },
+  required: ['nome', 'serie'],
+};
 const COACH_TOOLS = [{ functionDeclarations: [
   {
     name: 'storico_allenamenti',
@@ -461,7 +499,7 @@ const COACH_TOOLS = [{ functionDeclarations: [
   },
   {
     name: 'cardio',
-    description: 'Attività cardio registrate negli ultimi N giorni: data, tipo, minuti, km, kcal, nota.',
+    description: `Attività cardio degli ultimi N giorni e quelle previste fino a ${COACH_CARDIO_AHEAD} giorni da oggi: id, data, stato ("fatto" = svolta, "previsto" = pianificata; un previsto con data passata non è stato fatto), tipo, minuti, km, kcal, nota.`,
     parameters: { type: 'OBJECT', properties: {
       giorni: { type: 'INTEGER', description: 'Quanti giorni indietro guardare, da 1 a 120 (default 28).' },
     } },
@@ -474,35 +512,87 @@ const COACH_TOOLS = [{ functionDeclarations: [
       properties: {
         nome: { type: 'STRING', description: 'Nome della scheda, massimo 80 caratteri (es. "Gambe B").' },
         giorni: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Giorni della settimana: 1 = lunedì … 7 = domenica.' },
+        esercizi: { type: 'ARRAY', description: 'Da 1 a 20 esercizi, nell\'ordine di esecuzione.', items: COACH_PLAN_EX },
+        nota: { type: 'STRING', description: 'Spiegazione per l\'utente: perché questa scheda e come progredire. Massimo 2000 caratteri.' },
+      },
+      required: ['nome', 'giorni', 'esercizi', 'nota'],
+    },
+  },
+  {
+    name: 'modifica_scheda',
+    description: 'Modifica SUBITO una scheda attiva o una proposta (non le archiviate). Passa solo i campi da cambiare; esercizi, se passato, sostituisce l\'elenco intero (ripeti anche quelli che restano). Se una scheda attiva prende un giorno di un\'altra scheda attiva, il giorno viene tolto all\'altra. Se la risposta contiene "errore", correggi e riprova.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'STRING', description: 'id della scheda (dallo strumento schede).' },
+        nome: { type: 'STRING', description: 'Nuovo nome, massimo 80 caratteri.' },
+        giorni: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Nuovi giorni della settimana: 1 = lunedì … 7 = domenica.' },
+        esercizi: { type: 'ARRAY', description: 'Nuovo elenco completo, da 1 a 20 esercizi, nell\'ordine di esecuzione.', items: COACH_PLAN_EX },
+        nota: { type: 'STRING', description: 'Nuova nota del Coach sulla scheda (sostituisce quella di prima), massimo 2000 caratteri.' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'archivia_scheda',
+    description: 'Archivia una scheda (è il modo di "eliminarla"): sparisce dai giorni della settimana ma resta tra le archiviate, recuperabile in app con Riattiva.',
+    parameters: { type: 'OBJECT', properties: { id: { type: 'STRING', description: 'id della scheda.' } }, required: ['id'] },
+  },
+  {
+    name: 'registra_allenamento',
+    description: `Registra un allenamento GIÀ SVOLTO in un giorno (oggi o fino a ${COACH_PAST_DAYS} giorni fa, mai nel futuro). Se quel giorno c'è già una sessione AGGIUNGE: serie in coda a un esercizio con lo stesso nome, esercizi nuovi in fondo; ciò che c'era non cambia. Le serie risultano fatte.`,
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        data: { type: 'STRING', description: 'Giorno, formato YYYY-MM-DD.' },
         esercizi: {
           type: 'ARRAY',
-          description: 'Da 1 a 20 esercizi, nell\'ordine di esecuzione.',
+          description: 'Da 1 a 20 esercizi svolti.',
           items: {
             type: 'OBJECT',
             properties: {
-              nome: { type: 'STRING', description: 'Nome dell\'esercizio, massimo 80 caratteri.' },
-              gruppo: { type: 'STRING', description: 'Etichetta di superserie (massimo 20 caratteri): esercizi CONSECUTIVI con lo stesso gruppo formano una superserie. Ometti se non è una superserie.' },
-              recupero: { type: 'INTEGER', description: 'Recupero dopo ogni serie, in secondi, da 0 a 600 (default 90).' },
-              nota: { type: 'STRING', description: 'Indicazioni di esecuzione, massimo 500 caratteri.' },
-              serie: {
-                type: 'ARRAY',
-                description: 'Da 1 a 10 serie.',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    reps: { type: 'INTEGER', description: 'Ripetizioni, intero da 0 a 100.' },
-                    kg: { type: 'NUMBER', description: 'Carico in kg da 0 a 500 a passi di 0,25 (0 = corpo libero).' },
-                  },
-                  required: ['reps', 'kg'],
-                },
-              },
+              nome: { type: 'STRING', description: 'Nome dell\'esercizio, massimo 80 caratteri (usa lo stesso nome della scheda se c\'è).' },
+              serie: { type: 'ARRAY', description: 'Da 1 a 10 serie svolte.', items: COACH_SET },
             },
             required: ['nome', 'serie'],
           },
         },
-        nota: { type: 'STRING', description: 'Spiegazione per l\'utente: perché questa scheda e come progredire. Massimo 2000 caratteri.' },
+        scheda_nome: { type: 'STRING', description: 'Nome da dare alla sessione se quel giorno non ce n\'è una (default "Registrato dal Coach").' },
+        minuti: { type: 'INTEGER', description: `Durata in minuti, da 1 a 600 (default ${COACH_WORKOUT_MIN}).` },
+        nota: { type: 'STRING', description: 'Nota sulla sessione, massimo 500 caratteri.' },
       },
-      required: ['nome', 'giorni', 'esercizi', 'nota'],
+      required: ['data', 'esercizi'],
+    },
+  },
+  {
+    name: 'registra_cardio',
+    description: `Registra un'attività cardio GIÀ SVOLTA (oggi o fino a ${COACH_PAST_DAYS} giorni fa, mai nel futuro).`,
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        data: { type: 'STRING', description: 'Giorno, formato YYYY-MM-DD.' },
+        tipo: { type: 'STRING', description: 'Tipo, massimo 40 caratteri (es. "Corsa", "Bici", "Camminata").' },
+        min: { type: 'INTEGER', description: 'Minuti, da 0 a 1440.' },
+        km: { type: 'NUMBER', description: 'Chilometri, da 0 a 1000.' },
+        kcal: { type: 'INTEGER', description: 'Kcal, da 0 a 20000.' },
+        nota: { type: 'STRING', description: 'Nota, massimo 300 caratteri.' },
+      },
+      required: ['data', 'tipo'],
+    },
+  },
+  {
+    name: 'pianifica_cardio',
+    description: `Pianifica un'attività cardio per oggi o un giorno futuro (al massimo fra ${COACH_PLAN_DAYS} giorni): l'utente la vede in Allenamenti → Oggi come "Previsto" e la segna fatta quando la svolge.`,
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        data: { type: 'STRING', description: 'Giorno, formato YYYY-MM-DD.' },
+        tipo: { type: 'STRING', description: 'Tipo, massimo 40 caratteri (es. "Corsa").' },
+        min: { type: 'INTEGER', description: 'Minuti previsti, da 0 a 1440.' },
+        km: { type: 'NUMBER', description: 'Chilometri previsti, da 0 a 1000.' },
+        nota: { type: 'STRING', description: 'Indicazioni (ritmo, zona…), massimo 300 caratteri.' },
+      },
+      required: ['data', 'tipo'],
     },
   },
   {
@@ -752,12 +842,20 @@ ${list}`;
 // Ogni strumento restituisce un oggetto per Gemini; gli errori sono { errore } e non fermano la richiesta.
 // deno-lint-ignore no-explicit-any
 async function coachRunTool(ctx: CoachCtx, name: string, args: Record<string, any>): Promise<unknown> {
+  if (COACH_WRITE_TOOLS.has(name) && ctx.azioni.length >= COACH_MAX_WRITES) {
+    return { errore: `Limite di ${COACH_MAX_WRITES} scritture per messaggio raggiunto: riassumi quello che hai fatto e chiedi all'utente di continuare in un nuovo messaggio.` };
+  }
   try {
     switch (name) {
       case 'storico_allenamenti': return await toolStorico(ctx, args);
       case 'schede': return await toolSchede(ctx, args);
       case 'cardio': return await toolCardio(ctx, args);
       case 'proponi_scheda': return await toolProponi(ctx, args);
+      case 'modifica_scheda': return await toolModificaScheda(ctx, args);
+      case 'archivia_scheda': return await toolArchiviaScheda(ctx, args);
+      case 'registra_allenamento': return await toolRegistraAllenamento(ctx, args);
+      case 'registra_cardio': return await toolCardioScrivi(ctx, args, 'fatto');
+      case 'pianifica_cardio': return await toolCardioScrivi(ctx, args, 'previsto');
       case 'leggi_note': return await toolLeggiNote(ctx, args);
       case 'salva_nota': return await toolSalvaNota(ctx, args);
       case 'aggiorna_nota': return await toolAggiornaNota(ctx, args);
@@ -818,20 +916,247 @@ async function toolSchede(ctx: CoachCtx, args: Record<string, any>) {
   return { schede };
 }
 
+// Colonna mancante (cardio_logs.stato senza sql/07): 42703 da Postgres, PGRST204 da PostgREST (insert/update).
+function isMissingColumn(err: { code?: string; message?: string } | null | undefined, col: string) {
+  if (!err) return false;
+  const msg = err.message ?? '';
+  return (err.code === '42703' || err.code === 'PGRST204' || /column .* does not exist|could not find the '.*' column/i.test(msg))
+    && msg.includes(col);
+}
+const SQL07 = { errore: 'serve lo SQL 07: chiedi all\'utente di eseguire supabase/sql/07-coach-poteri.sql su Supabase' };
+
+// Previsti futuri inclusi (fino a +COACH_CARDIO_AHEAD giorni). Senza sql/07 (niente colonna stato): solo il
+// passato, tutto "fatto".
 // deno-lint-ignore no-explicit-any
 async function toolCardio(ctx: CoachCtx, args: Record<string, any>) {
-  const dal = romeDay().minus(coachDays(args.giorni));
-  const { data, error } = await ctx.db.from('cardio_logs').select('data, tipo, min, km, kcal, nota')
-    .gte('data', dal).order('data', { ascending: true }).limit(200);
-  if (error) return dbError(error);
+  const day = romeDay();
+  const dal = day.minus(coachDays(args.giorni));
+  const fino = day.minus(-COACH_CARDIO_AHEAD);
+  let noStato = false;
+  let r = await ctx.db.from('cardio_logs').select('id, data, tipo, min, km, kcal, nota, stato')
+    .gte('data', dal).lte('data', fino).order('data', { ascending: true }).limit(200);
+  if (r.error && isMissingColumn(r.error, 'stato')) {
+    noStato = true;
+    r = await ctx.db.from('cardio_logs').select('id, data, tipo, min, km, kcal, nota')
+      .gte('data', dal).lte('data', day.iso).order('data', { ascending: true }).limit(200);
+  }
+  if (r.error) return dbError(r.error);
   // deno-lint-ignore no-explicit-any
-  const attivita = (data ?? []).map((c: any) => {
-    const o: Record<string, unknown> = { data: c.data, tipo: c.tipo || null };
+  const attivita = (r.data ?? []).map((c: any) => {
+    const o: Record<string, unknown> = { id: c.id, data: c.data, stato: c.stato === 'previsto' ? 'previsto' : 'fatto', tipo: c.tipo || null };
     for (const k of ['min', 'km', 'kcal']) if (c[k] != null) o[k] = Number(c[k]);
     if (typeof c.nota === 'string' && c.nota.trim()) o.nota = clean(c.nota, 200);
     return o;
   });
-  return { dal, attivita };
+  return { dal, fino: noStato ? day.iso : fino, attivita, ...(noStato ? { nota: 'cardio previsto non disponibile (manca lo SQL 07)' } : {}) };
+}
+
+// ── date e numeri per le scritture ──
+// 'YYYY-MM-DD' valido (2026-02-30 no) → stesso testo, altrimenti ''.
+function coachDs(v: unknown) {
+  const s = typeof v === 'string' ? v.trim() : '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return '';
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  return new Date(t).toISOString().slice(0, 10) === s ? s : '';
+}
+// Giorni da oggi (Roma) a ds: 0 = oggi, < 0 passato.
+function daysFromToday(ds: string) {
+  return Math.round((Date.parse(ds + 'T00:00:00Z') - Date.parse(romeDay().iso + 'T00:00:00Z')) / 86400_000);
+}
+// Ora locale di Roma (hh:mm del giorno ds) → istante UTC (ms). L'offset (1 o 2 ore) si ricava da romeParts.
+function romeTimeMs(ds: string, hh: number, mm = 0) {
+  const [y, m, d] = ds.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  const off = ((romeParts(new Date(guess)).hour - hh) + 24) % 24;
+  return guess - off * 3600_000;
+}
+// Numero facoltativo ≥ 0 e ≤ max (null se assente); intero se int. undefined = valore non valido.
+function optNum(v: unknown, max: number, int: boolean): number | null | undefined {
+  if (v == null || v === '') return null;
+  const n = wkParseNum(v);
+  if (!Number.isFinite(n) || n < 0 || n > max) return undefined;
+  return int ? Math.round(n) : Math.round(n * 100) / 100;
+}
+// Nome di esercizio per i confronti, come normName del client: minuscole, senza accenti, spazi singoli.
+const exKey = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const planId = (v: unknown) => typeof v === 'string' ? v.trim().replace(/^\[|\]$/g, '') : '';
+
+// ── modifica_scheda: unisce i campi passati, stessa validazione di proponi_scheda ──
+// Gli esercizi nuovi con lo stesso nome di uno di prima ne riprendono l'id (wkNormExercises tiene gli id validi
+// e unici), così "Ultima volta" e le sessioni restano collegate. Scheda attiva → i suoi giorni vengono tolti
+// alle altre attive (come l'editor dell'app), che restano attive anche senza giorni.
+// deno-lint-ignore no-explicit-any
+async function toolModificaScheda(ctx: CoachCtx, args: Record<string, any>) {
+  const id = planId(args.id);
+  if (!UUID_RE.test(id)) return { errore: 'id della scheda non valido (usa quello dello strumento schede)' };
+  const { data: cur, error } = await ctx.db.from('workout_plans').select('id, nome, giorni, esercizi, stato, fonte, nota_coach').eq('id', id).maybeSingle();
+  if (error) return dbError(error);
+  if (!cur) return { errore: `Scheda ${id} non trovata` };
+  if (cur.stato === 'archiviata') return { errore: 'La scheda è archiviata e non si può modificare: l\'utente può riattivarla in Allenamenti → Schede (Riattiva), oppure proponine una nuova con proponi_scheda.' };
+  let esercizi = Array.isArray(cur.esercizi) ? cur.esercizi : [];
+  if (args.esercizi !== undefined) {
+    const old = esercizi.filter(wkIsObj);
+    const used = new Set<string>();
+    esercizi = Array.isArray(args.esercizi) ? args.esercizi.map((e: unknown) => {
+      if (!wkIsObj(e)) return e;
+      const prev = old.find(o => typeof o.id === 'string' && !used.has(o.id) && exKey(o.nome) === exKey(e.nome));
+      const { id: _drop, ...rest } = e; // id inventati dal modello: no
+      if (prev) { used.add(prev.id); return { ...rest, id: prev.id }; }
+      return rest;
+    }) : args.esercizi;
+  }
+  const raw = {
+    nome: args.nome !== undefined ? args.nome : cur.nome,
+    giorni: args.giorni !== undefined ? args.giorni : (cur.giorni ?? []),
+    esercizi,
+    stato: cur.stato, fonte: cur.fonte,
+    nota_coach: args.nota !== undefined ? args.nota : cur.nota_coach,
+  };
+  const v = wkValidatePlan(raw);
+  if (!v.ok) return { errore: v.errors.slice(0, 20) };
+  const p = wkNormalizePlan(raw);
+  const up = await ctx.db.from('workout_plans').update({ nome: p.nome, giorni: p.giorni, esercizi: p.esercizi, nota_coach: p.nota_coach })
+    .eq('id', id).select('id');
+  if (up.error) return dbError(up.error);
+  if (!up.data?.length) return { errore: `Scheda ${id} non trovata` };
+  const spostati: { scheda: string; giorni_tolti: number[] }[] = [];
+  if (cur.stato === 'attiva' && p.giorni.length) {
+    const { data: others, error: oErr } = await ctx.db.from('workout_plans').select('id, nome, giorni').eq('stato', 'attiva').neq('id', id);
+    if (oErr) return { ok: true, id, avviso: 'Scheda salvata, ma non ho potuto controllare le altre schede attive: ' + dbError(oErr).errore };
+    for (const o of others ?? []) {
+      const g: number[] = Array.isArray(o.giorni) ? o.giorni : [];
+      const tolti = g.filter(x => p.giorni.includes(x));
+      if (!tolti.length) continue;
+      const r2 = await ctx.db.from('workout_plans').update({ giorni: g.filter(x => !p.giorni.includes(x)) }).eq('id', o.id);
+      if (!r2.error) spostati.push({ scheda: o.nome, giorni_tolti: tolti });
+    }
+  }
+  ctx.azioni.push({ tipo: 'scheda', op: 'modificata', id, titolo: p.nome });
+  return { ok: true, id, stato: cur.stato, giorni: p.giorni, ...(spostati.length ? { giorni_tolti_ad_altre_schede: spostati } : {}) };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolArchiviaScheda(ctx: CoachCtx, args: Record<string, any>) {
+  const id = planId(args.id);
+  if (!UUID_RE.test(id)) return { errore: 'id della scheda non valido (usa quello dello strumento schede)' };
+  const { data: cur, error } = await ctx.db.from('workout_plans').select('id, nome, stato').eq('id', id).maybeSingle();
+  if (error) return dbError(error);
+  if (!cur) return { errore: `Scheda ${id} non trovata` };
+  if (cur.stato === 'archiviata') return { ok: true, id, messaggio: 'Era già archiviata.' };
+  const up = await ctx.db.from('workout_plans').update({ stato: 'archiviata' }).eq('id', id).select('id');
+  if (up.error) return dbError(up.error);
+  if (!up.data?.length) return { errore: `Scheda ${id} non trovata` };
+  ctx.azioni.push({ tipo: 'scheda', op: 'archiviata', id, titolo: cur.nome });
+  return { ok: true, id, messaggio: 'Archiviata: l\'utente la ritrova tra le archiviate in Allenamenti → Schede e può riattivarla.' };
+}
+
+// ── registra_allenamento ──
+// Nuova sessione: esercizi nel formato del client ({ id 'eN', nome, gruppo null, recupero 90, nota '',
+// serie [{ reps, kg, fatto: true, ts: null }] }), scheda_id null, inizio alle COACH_WORKOUT_HOUR di Roma di quel
+// giorno e fine = inizio + minuti (oggi, se quella fine è ancora futura: fine = adesso, inizio = adesso − minuti).
+// Sessione esistente: solo aggiunte (serie in coda all'esercizio con lo stesso nome, esercizi nuovi in fondo) entro
+// PLAN_LIMITS; riposo → false; inizio mancante → impostato; fine mancante su un giorno passato → impostata
+// (oggi una sessione aperta resta aperta: l'utente potrebbe allenarsi in questo momento).
+// deno-lint-ignore no-explicit-any
+async function toolRegistraAllenamento(ctx: CoachCtx, args: Record<string, any>) {
+  const ds = coachDs(args.data);
+  if (!ds) return { errore: 'data non valida: usa il formato YYYY-MM-DD' };
+  const diff = daysFromToday(ds);
+  if (diff > 0) return { errore: 'data futura: si registrano solo allenamenti già svolti (oggi o prima)' };
+  if (diff < -COACH_PAST_DAYS) return { errore: `data troppo vecchia: al massimo ${COACH_PAST_DAYS} giorni fa` };
+  const v = wkValidatePlan({ nome: 'x', esercizi: args.esercizi });
+  if (!v.ok) return { errore: v.errors.slice(0, 20) };
+  const add = wkNormExercises(args.esercizi);
+  const minN = wkParseNum(args.minuti);
+  const minuti = Number.isFinite(minN) ? wkClamp(Math.round(minN), 1, 600) : COACH_WORKOUT_MIN;
+  const nota = wkCleanText(args.nota, PLAN_LIMITS.nota);
+  let ini = romeTimeMs(ds, COACH_WORKOUT_HOUR), fin = ini + minuti * 60_000;
+  if (fin > Date.now()) { fin = Date.now(); ini = fin - minuti * 60_000; }
+
+  const { data: cur, error } = await ctx.db.from('workout_sessions').select('id, scheda_nome, inizio, fine, riposo, nota, esercizi').eq('data', ds).maybeSingle();
+  if (error) return dbError(error);
+
+  // deno-lint-ignore no-explicit-any
+  const list: any[] = cur && Array.isArray(cur.esercizi) ? cur.esercizi.filter(wkIsObj).map((e: any) => ({ ...e, serie: Array.isArray(e.serie) ? [...e.serie] : [] })) : [];
+  const used = new Set(list.map(e => String(e.id ?? '')));
+  let k = 1, serieAggiunte = 0;
+  const avvisi: string[] = [];
+  for (const e of add) {
+    const sets = e.serie.map(s => ({ reps: s.reps, kg: s.kg, fatto: true, ts: null }));
+    const match = list.find(x => exKey(x.nome) === exKey(e.nome));
+    if (match) {
+      const room = PLAN_LIMITS.serie - match.serie.length;
+      if (room < sets.length) avvisi.push(`${e.nome}: massimo ${PLAN_LIMITS.serie} serie, ${sets.length - Math.max(0, room)} non aggiunte`);
+      const ok = sets.slice(0, Math.max(0, room));
+      match.serie.push(...ok); serieAggiunte += ok.length;
+      continue;
+    }
+    if (list.length >= PLAN_LIMITS.esercizi) { avvisi.push(`${e.nome}: massimo ${PLAN_LIMITS.esercizi} esercizi, non aggiunto`); continue; }
+    while (used.has('e' + k)) k++;
+    const id = 'e' + k; used.add(id);
+    list.push({ id, nome: e.nome, gruppo: null, recupero: e.recupero, nota: '', serie: sets });
+    serieAggiunte += sets.length;
+  }
+  if (!serieAggiunte) return { errore: 'Nessuna serie aggiunta', avvisi };
+
+  let sid = '', titolo = '';
+  if (!cur) {
+    titolo = wkCleanLine(args.scheda_nome, PLAN_LIMITS.nome) || 'Registrato dal Coach';
+    const ins = await ctx.db.from('workout_sessions').insert({
+      data: ds, scheda_id: null, scheda_nome: titolo, inizio: new Date(ini).toISOString(), fine: new Date(fin).toISOString(),
+      riposo: false, nota: nota || null, esercizi: list,
+    }).select('id').single();
+    if (ins.error) return dbError(ins.error);
+    sid = ins.data.id;
+  } else {
+    titolo = cur.scheda_nome || wkCleanLine(args.scheda_nome, PLAN_LIMITS.nome) || 'Allenamento';
+    const patch: Record<string, unknown> = { esercizi: list, riposo: false };
+    if (!cur.scheda_nome) patch.scheda_nome = titolo;
+    const curIni = Date.parse(cur.inizio ?? '');
+    if (!Number.isFinite(curIni)) patch.inizio = new Date(ini).toISOString();
+    if (!cur.fine && diff < 0) {
+      const start = Number.isFinite(curIni) ? curIni : ini;
+      patch.fine = new Date(Math.max(start, Number.isFinite(curIni) ? start + minuti * 60_000 : fin)).toISOString();
+    }
+    if (nota) patch.nota = cur.nota ? clean(cur.nota + '\n' + nota, 1000) : nota;
+    const up = await ctx.db.from('workout_sessions').update(patch).eq('id', cur.id).select('id');
+    if (up.error) return dbError(up.error);
+    if (!up.data?.length) return { errore: 'Sessione non trovata' };
+    sid = cur.id;
+  }
+  ctx.azioni.push({ tipo: 'allenamento', id: sid, data: ds, titolo });
+  return { ok: true, data: ds, sessione: cur ? 'esistente, aggiornata' : 'nuova', serie_aggiunte: serieAggiunte, ...(avvisi.length ? { avvisi } : {}) };
+}
+
+// ── registra_cardio (stato 'fatto') / pianifica_cardio (stato 'previsto') ──
+// Limiti come il modulo dell'app (tipo ≤ 40, nota ≤ 300, numeri ≥ 0) con tetti ragionevoli. Senza sql/07 l'insert
+// fallisce su stato (o sul check di fonte 'coach'): { errore: 'serve lo SQL 07' }.
+// deno-lint-ignore no-explicit-any
+async function toolCardioScrivi(ctx: CoachCtx, args: Record<string, any>, stato: 'fatto' | 'previsto') {
+  const ds = coachDs(args.data);
+  if (!ds) return { errore: 'data non valida: usa il formato YYYY-MM-DD' };
+  const diff = daysFromToday(ds);
+  if (stato === 'fatto' && diff > 0) return { errore: 'data futura: per un cardio da fare usa pianifica_cardio' };
+  if (stato === 'fatto' && diff < -COACH_PAST_DAYS) return { errore: `data troppo vecchia: al massimo ${COACH_PAST_DAYS} giorni fa` };
+  if (stato === 'previsto' && diff < 0) return { errore: 'data passata: si pianifica solo per oggi o per un giorno futuro (per un cardio già svolto usa registra_cardio)' };
+  if (stato === 'previsto' && diff > COACH_PLAN_DAYS) return { errore: `data troppo lontana: al massimo fra ${COACH_PLAN_DAYS} giorni` };
+  const tipo = wkCleanLine(args.tipo, 40);
+  if (!tipo) return { errore: 'tipo mancante (es. "Corsa")' };
+  const min = optNum(args.min, 1440, true), km = optNum(args.km, 1000, false);
+  const kcal = stato === 'fatto' ? optNum(args.kcal, 20000, true) : null;
+  if (min === undefined) return { errore: 'min: minuti interi da 0 a 1440' };
+  if (km === undefined) return { errore: 'km: da 0 a 1000' };
+  if (kcal === undefined) return { errore: 'kcal: intere da 0 a 20000' };
+  const nota = wkCleanText(args.nota, 300);
+  const { data, error } = await ctx.db.from('cardio_logs')
+    .insert({ data: ds, tipo, min, km, kcal, nota: nota || null, fonte: 'coach', stato }).select('id').single();
+  if (error) {
+    if (isMissingColumn(error, 'stato') || (error.code === '23514' && /fonte/.test(error.message ?? ''))) return SQL07;
+    return dbError(error);
+  }
+  ctx.azioni.push({ tipo: 'cardio', op: stato === 'fatto' ? 'registrato' : 'previsto', id: data.id, data: ds, titolo: tipo });
+  return { ok: true, id: data.id, data: ds, stato };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -962,9 +1287,15 @@ async function coachCall(requested: string, system: string, contents: unknown[],
 // Testo di ripiego quando Gemini non scrive nulla.
 function coachFallbackText(azioni: CoachAction[]) {
   if (!azioni.length) return 'Non sono riuscito a rispondere, riprova.';
-  return 'Fatto:\n' + azioni.map(a => a.tipo === 'proposta'
-    ? `- proposta la scheda «${a.titolo}» (la trovi in Allenamenti → Schede)`
-    : `- nota «${a.titolo}» ${a.op}`).join('\n');
+  return 'Fatto:\n' + azioni.map(a => {
+    switch (a.tipo) {
+      case 'proposta': return `- proposta la scheda «${a.titolo}» (la trovi in Allenamenti → Schede)`;
+      case 'nota': return `- nota «${a.titolo}» ${a.op}`;
+      case 'scheda': return `- scheda «${a.titolo}» ${a.op}`;
+      case 'allenamento': return `- allenamento registrato il ${a.data}`;
+      case 'cardio': return `- cardio «${a.titolo}» ${a.op === 'previsto' ? 'pianificato' : 'registrato'} il ${a.data}`;
+    }
+  }).join('\n');
 }
 
 async function coachChat(admin: SupabaseClient, userId: string, token: string, body: Body) {

@@ -1,12 +1,13 @@
 import { todayStr, offsetDate, fmtHeaderDate, showToast, plural, p2, setSS, settingsGroupHTML } from './utils.js';
 import { curScreen, selectedDate, calcPct, updateTopProgressBar } from './state.js';
 import {
-  WK, esc, wkPref, wkSetPref, wkPutSession, wkAddCardio, wkDelCardio, wkLoadAll, wkFlushAll,
+  WK, esc, wkPref, wkSetPref, wkPutSession, wkAddCardio, wkUpdateCardio, wkDelCardio, wkLoadAll, wkFlushAll,
   wkPending, wkReady, wkRetryNow, wkProposals, wkActivePlans, wkLogoutData, initWorkoutSync
 } from './allenamenti-sync.js';
 import {
   planForDay, sessionFromPlan, sessionStatus, isSessionActive, effectiveEnd, supersetMarks, lastTimeFor, formatLastTime,
-  sessionStats, fmtClock, fmtKg, parseNum, normReps, normKg, toMs
+  sessionStats, fmtClock, fmtKg, parseNum, normReps, normKg, toMs,
+  CARDIO_LIMITS, cardioStato, isCardioDone, splitCardio, cardioPlanStatus, cardioFromForm
 } from './allenamenti-data.js';
 import { schedeHTML, schedeAction, schedeInput, resetSchede, daysHTML } from './allenamenti-schede.js';
 import { restGet, restStart, restAdd, restClear, restPaint, audioUnlock, wakeSupported, wakeSync, timerReset } from './allenamenti-timer.js';
@@ -30,7 +31,8 @@ const wkConfirm = o => (openAppDialog ? openAppDialog(o) : Promise.resolve(false
 const $ = id => document.getElementById(id);
 const WKUI = {
   seg: 'oggi', date: null, followToday: true, picker: false,
-  cardioForm: false, cardio: { tipo: '', min: '', km: '', kcal: '', nota: '' },
+  // modulo cardio: false | 'add' (svolto) | 'plan' (Pianifica cardio) | 'done' (Fatto su un previsto, cardioEdit = id)
+  cardioForm: false, cardioEdit: null, cardio: { tipo: '', min: '', km: '', kcal: '', nota: '' },
   hist: null,           // data aperta nel dettaglio dello Storico
   draft: null,          // { key, s }: sessione proposta dalla scheda del giorno, non ancora salvata
   pending: false, pendingT: 0, pointerDown: false, lastPointer: 0
@@ -133,7 +135,7 @@ function oggiHTML() {
   let h = dateNavHTML(ds) + headHTML(ds, s, st, mode);
   if (WKUI.picker) h += pickerHTML(ds, s);
   if (s && st !== 'riposo' && s.esercizi.length) h += exercisesHTML(ds, s, mode);
-  return h + cardioHTML(ds, mode);
+  return h + cardioHTML(ds);
 }
 function dateNavHTML(ds) {
   const today = todayStr();
@@ -240,23 +242,52 @@ function cardioItemHTML(c, del) {
   return `<div class="wk-cardio"><div class="wk-cardio-main"><span class="wk-cardio-tipo">${esc(c.tipo || 'Cardio')}</span>${cardioLine(c) ? `<span class="wk-cardio-data wk-mono">${esc(cardioLine(c))}</span>` : ''}${c.nota ? `<span class="wk-cardio-nota">${esc(c.nota)}</span>` : ''}</div>
     ${del ? `<button class="wk-tool del" type="button" data-wk="cardio-del" data-id="${esc(c.id)}" aria-label="Elimina ${esc(c.tipo || 'cardio')}">✕</button>` : ''}</div>`;
 }
-function cardioHTML(ds, mode) {
-  const list = WK.cardio.filter(c => c.data === ds);
-  let h = '<div class="section-head"><span class="section-label">Cardio</span></div><div class="wk-pad">';
-  h += list.map(c => cardioItemHTML(c, true)).join('');
-  if (mode === 'future') return h + (list.length ? '' : '<p class="wk-empty">Il cardio si segna il giorno stesso.</p>') + '</div>';
-  if (!WKUI.cardioForm) return h + '<button class="btn-sec wk-wide" type="button" data-wk="cardio-open">+ Aggiungi cardio</button></div>';
+// Cardio previsto (stato 'previsto'): tipo · km · min · nota, "non fatto" se il giorno è passato.
+// Fatto (solo oggi/passato) apre il modulo precompilato; ✕ elimina con conferma.
+function cardioPlanHTML(c, ds, today) {
+  const miss = cardioPlanStatus(c, today) === 'non_fatto';
+  const line = [c.km != null && c.km !== '' ? `${fmtKg(c.km)} km` : '', c.min ? `${c.min} min` : ''].filter(Boolean).join(' · ');
+  const name = esc(c.tipo || 'Cardio');
+  return `<div class="wk-cardio plan${miss ? ' miss' : ''}"><div class="wk-cardio-main"><span class="wk-cardio-tipo">${name}${miss ? ' <span class="wk-cardio-miss">non fatto</span>' : ''}</span>${line ? `<span class="wk-cardio-data wk-mono">${esc(line)}</span>` : ''}${c.nota ? `<span class="wk-cardio-nota">${esc(c.nota)}</span>` : ''}</div>
+    ${ds <= today ? `<button class="wk-tool wk-cardio-ok" type="button" data-wk="cardio-done" data-id="${esc(c.id)}" aria-label="Segna come fatto: ${name}">Fatto</button>` : ''}
+    <button class="wk-tool del" type="button" data-wk="cardio-del" data-id="${esc(c.id)}" aria-label="Elimina ${name} previsto">✕</button></div>`;
+}
+// Modulo cardio: kind 'add' (svolto), 'plan' (previsto: niente kcal), 'done' (previsto → fatto, stessa riga)
+function cardioFormHTML(kind) {
   const c = WKUI.cardio;
   const num = (f, lbl, mode2) => `<label class="wk-c-field"><span class="form-label">${lbl}</span><input class="form-input" type="text" inputmode="${mode2}" data-cf="${f}" value="${esc(c[f])}" autocomplete="off"></label>`;
-  return h + `<div class="wk-card wk-cardio-form">
+  const head = kind === 'plan' ? 'Pianifica cardio' : kind === 'done' ? 'Com\'è andata? Correggi i valori se serve' : '';
+  return `<div class="wk-card wk-cardio-form">
+    ${head ? `<div class="wk-c-head">${head}</div>` : ''}
     <label class="form-label" for="wk-c-tipo">Tipo</label>
-    <input class="form-input" id="wk-c-tipo" type="text" list="wk-c-tipi" maxlength="40" data-cf="tipo" value="${esc(c.tipo)}" placeholder="Corsa, bici, camminata…" autocomplete="off">
+    <input class="form-input" id="wk-c-tipo" type="text" list="wk-c-tipi" maxlength="${CARDIO_LIMITS.tipo}" data-cf="tipo" value="${esc(c.tipo)}" placeholder="Corsa, bici, camminata…" autocomplete="off">
     <datalist id="wk-c-tipi">${CARDIO_TIPI.map(t => `<option value="${t}"></option>`).join('')}</datalist>
-    <div class="wk-c-grid">${num('min', 'Minuti', 'numeric')}${num('km', 'Km', 'decimal')}${num('kcal', 'Kcal', 'numeric')}</div>
+    <div class="wk-c-grid${kind === 'plan' ? ' two' : ''}">${num('min', 'Minuti', 'numeric')}${num('km', 'Km', 'decimal')}${kind === 'plan' ? '' : num('kcal', 'Kcal', 'numeric')}</div>
     <label class="form-label" for="wk-c-nota">Nota</label>
-    <input class="form-input" id="wk-c-nota" type="text" maxlength="300" data-cf="nota" value="${esc(c.nota)}" placeholder="Facoltativa" autocomplete="off">
-    <div class="form-btns"><button class="btn-sec" type="button" data-wk="cardio-cancel">Annulla</button><button class="btn-pri" type="button" data-wk="cardio-save">Salva</button></div>
-  </div></div>`;
+    <input class="form-input" id="wk-c-nota" type="text" maxlength="${CARDIO_LIMITS.nota}" data-cf="nota" value="${esc(c.nota)}" placeholder="Facoltativa" autocomplete="off">
+    <div class="form-btns"><button class="btn-sec" type="button" data-wk="cardio-cancel">Annulla</button><button class="btn-pri" type="button" data-wk="cardio-save">${kind === 'plan' ? 'Pianifica' : 'Salva'}</button></div>
+  </div>`;
+}
+// Svolti in elenco (✕); previsti nella sottosezione "Previsto". "Aggiungi cardio" (svolto) su oggi e passato,
+// "Pianifica cardio" su oggi e futuro (sui giorni futuri è l'unico comando attivo della sezione).
+function cardioHTML(ds) {
+  const today = todayStr();
+  const { fatti, previsti } = splitCardio(WK.cardio, ds);
+  // il previsto in modifica non c'è più (eliminato altrove, già fatto, altro giorno): modulo chiuso
+  if (WKUI.cardioForm === 'done' && !previsti.some(c => c.id === WKUI.cardioEdit)) closeCardioForm();
+  const form = WKUI.cardioForm;
+  let h = '<div class="section-head"><span class="section-label">Cardio</span></div><div class="wk-pad">';
+  h += fatti.map(c => cardioItemHTML(c, true)).join('');
+  if (previsti.length) {
+    h += '<div class="wk-c-sub">Previsto</div>' + previsti.map(c => (form === 'done' && WKUI.cardioEdit === c.id ? cardioFormHTML('done') : cardioPlanHTML(c, ds, today))).join('');
+  }
+  if (form === 'add' || form === 'plan') return h + cardioFormHTML(form) + '</div>';
+  if (form === 'done') return h + '</div>';
+  const canAdd = ds <= today, canPlan = ds >= today;
+  if (!canAdd && !fatti.length && !previsti.length) h += '<p class="wk-empty">Il cardio svolto si segna il giorno stesso; intanto puoi pianificarlo.</p>';
+  const btns = (canAdd ? '<button class="btn-sec" type="button" data-wk="cardio-open">+ Aggiungi cardio</button>' : '')
+    + (canPlan ? '<button class="btn-sec" type="button" data-wk="cardio-plan">Pianifica cardio</button>' : '');
+  return h + `<div class="wk-cardio-btns">${btns}</div></div>`;
 }
 
 // ── Storico ──
@@ -266,12 +297,12 @@ function storicoHTML() {
   const today = todayStr();
   const dates = new Set();
   for (const [ds, s] of Object.entries(WK.sessions)) if (counts(sessionStatus(s))) dates.add(ds);
-  WK.cardio.forEach(c => { if (c.data) dates.add(c.data); });
+  WK.cardio.forEach(c => { if (c.data && isCardioDone(c)) dates.add(c.data); }); // i previsti non sono storico
   const list = [...dates].filter(ds => ds <= today).sort().reverse();
   if (!list.length) return '<p class="wk-empty">Ancora nessun allenamento registrato. Le sessioni che fai in «Oggi» e il cardio compaiono qui.</p>';
   return '<div class="wk-hist-list">' + list.map(ds => {
     const s = WK.sessions[ds], st = s ? sessionStatus(s) : 'nessuna';
-    const cardio = WK.cardio.filter(c => c.data === ds);
+    const cardio = splitCardio(WK.cardio, ds).fatti;
     let name = 'Cardio', meta = [];
     if (counts(st)) {
       const x = sessionStats(s);
@@ -288,7 +319,7 @@ function storicoHTML() {
 }
 function histDetailHTML(ds) {
   const s = WK.sessions[ds], st = s ? sessionStatus(s) : 'nessuna';
-  const cardio = WK.cardio.filter(c => c.data === ds);
+  const cardio = splitCardio(WK.cardio, ds).fatti;
   let h = `<div class="wk-pad"><button class="wk-back" type="button" data-wk="hist-back">‹ Storico</button></div>
     <div class="wk-card wk-head"><div class="wk-hd-date">${esc(fmtDay(ds))}</div>`;
   if (counts(st)) {
@@ -313,7 +344,7 @@ function histDetailHTML(ds) {
 // ── Azioni ──
 function setDate(ds) {
   WKUI.date = ds; WKUI.followToday = ds === todayStr();
-  WKUI.picker = false; WKUI.cardioForm = false;
+  WKUI.picker = false; WKUI.cardioForm = false; WKUI.cardioEdit = null;
   rerender();
   const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
 }
@@ -398,18 +429,34 @@ function setRestDay(on) {
   wkPutSession(ds, s);
   rerender();
 }
+const emptyCardioForm = () => ({ tipo: '', min: '', km: '', kcal: '', nota: '' });
+function closeCardioForm() { WKUI.cardioForm = false; WKUI.cardioEdit = null; WKUI.cardio = emptyCardioForm(); }
+function openCardioForm(kind, c) {
+  WKUI.cardioForm = kind; WKUI.cardioEdit = c ? c.id : null;
+  WKUI.cardio = c
+    ? { tipo: c.tipo || '', min: c.min != null ? String(c.min) : '', km: c.km != null && c.km !== '' ? fmtKg(c.km) : '', kcal: c.kcal != null ? String(c.kcal) : '', nota: c.nota || '' }
+    : emptyCardioForm();
+  rerender();
+  const t = $('wk-c-tipo'); if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'nearest' }); }
+}
+// 'add' → nuova riga fatta (oggi/passato); 'plan' → nuova riga prevista (oggi/futuro, fonte 'app');
+// 'done' → la riga prevista WKUI.cardioEdit diventa 'fatto' con i valori del modulo (stessa riga, upsert su id)
 function saveCardio() {
-  const c = WKUI.cardio, ds = WKUI.date;
-  const int = v => { const n = parseNum(v); return Number.isFinite(n) && n >= 0 ? Math.round(n) : null; };
-  const kmN = parseNum(c.km);
-  const row = {
-    data: ds, tipo: c.tipo.trim().slice(0, 40), min: int(c.min),
-    km: Number.isFinite(kmN) && kmN >= 0 ? Math.round(kmN * 100) / 100 : null,
-    kcal: int(c.kcal), nota: c.nota.trim().slice(0, 300)
-  };
-  if (!row.tipo && row.min == null && row.km == null) { showToast('Scrivi almeno il tipo o la durata', 'warn'); return; }
-  wkAddCardio(row);
-  WKUI.cardioForm = false; WKUI.cardio = { tipo: '', min: '', km: '', kcal: '', nota: '' };
+  const kind = WKUI.cardioForm, ds = WKUI.date, today = todayStr();
+  const row = cardioFromForm(WKUI.cardio, kind === 'plan' ? 'previsto' : 'fatto');
+  if (!row) { showToast('Scrivi almeno il tipo o la durata', 'warn'); return; }
+  if (kind === 'done') {
+    if (ds > today) return;
+    if (!wkUpdateCardio(WKUI.cardioEdit, row)) showToast('Cardio previsto non trovato: forse è stato eliminato', 'warn');
+    else showToast('Cardio fatto 💪', 'info', 2000);
+  } else if (kind === 'plan') {
+    if (ds < today) return;
+    wkAddCardio(Object.assign({ data: ds }, row));
+  } else {
+    if (ds > today) return;
+    wkAddCardio(Object.assign({ data: ds }, row));
+  }
+  closeCardioForm();
   rerender();
 }
 
@@ -438,13 +485,22 @@ async function onClick(e) {
       break;
     case 'rest-add': restAdd(15); tickEnsure(); break;
     case 'rest-skip': case 'rest-ok': restClear(); break;
-    case 'cardio-open': WKUI.cardioForm = true; rerender(); { const t = $('wk-c-tipo'); if (t) t.focus({ preventScroll: true }); } break;
-    case 'cardio-cancel': WKUI.cardioForm = false; rerender(); break;
+    case 'cardio-open': openCardioForm('add'); break;
+    case 'cardio-plan': openCardioForm('plan'); break;
+    case 'cardio-done': {
+      const c = WK.cardio.find(x => x.id === b.dataset.id);
+      if (c && cardioStato(c) === 'previsto') openCardioForm('done', c);
+      break;
+    }
+    case 'cardio-cancel': closeCardioForm(); rerender(); break;
     case 'cardio-save': saveCardio(); break;
     case 'cardio-del': {
       const c = WK.cardio.find(x => x.id === b.dataset.id); if (!c) return;
-      if (!(await wkConfirm({ title: 'Eliminare il cardio?', msg: `${c.tipo || 'Cardio'}${cardioLine(c) ? ' · ' + cardioLine(c) : ''}`, okLabel: 'Elimina' }))) return;
-      wkDelCardio(c.id); rerender();
+      const prev = cardioStato(c) === 'previsto';
+      if (!(await wkConfirm({ title: prev ? 'Eliminare il cardio previsto?' : 'Eliminare il cardio?', msg: `${c.tipo || 'Cardio'}${cardioLine(c) ? ' · ' + cardioLine(c) : ''}`, okLabel: 'Elimina' }))) return;
+      wkDelCardio(c.id);
+      if (WKUI.cardioEdit === c.id) closeCardioForm();
+      rerender();
       break;
     }
     case 'hist': WKUI.hist = b.dataset.d; rerender(); sc.scrollTop = 0; break;
@@ -510,6 +566,7 @@ function wkSyncInfo() {
   const time = WK.sync.at ? new Date(WK.sync.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
   if (!WK.uid) return ['offline', 'non connesso'];
   if (WK.missing) return ['offline', 'solo su questo dispositivo'];
+  if (WK.noStato && n) return ['err', `${n} da salvare · serve lo SQL 07`];
   if (WK.sync.status === 'err') return ['err', n ? `errore · ${n} da salvare` : 'errore di sincronizzazione'];
   if (WK.sync.status === 'syncing' || n) return ['syncing', n ? `${n} da salvare` : 'sincronizzazione…'];
   if (WK.sync.status === 'ok') return ['ok', 'sincronizzato' + (time ? ' · ' + time : '')];
@@ -540,6 +597,18 @@ function wkOpenSegment(seg) {
     const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
   }
 }
+// Segmento Oggi su una data (Coach: "🏋️ Allenamento registrato" / "🏃 Cardio …" → quel giorno, via hook di app.js
+// che poi chiama goScreen('allenamenti')). Data non valida → oggi.
+function wkOpenDate(ds) {
+  const d = typeof ds === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ds) ? ds : todayStr();
+  WKUI.seg = 'oggi'; WKUI.hist = null; WKUI.picker = false;
+  closeCardioForm();
+  WKUI.date = d; WKUI.followToday = d === todayStr();
+  if (curScreen === 'allenamenti') {
+    rerender();
+    const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
+  }
+}
 // app.js a ogni cambio di schermata (goScreen, swipe del carosello)
 function wkScreenChanged() {
   if (curScreen !== 'allenamenti') { WKUI.picker = false; clearTimeout(WKUI.pendingT); WKUI.pending = false; }
@@ -560,7 +629,7 @@ function wkResetUI() {
   clearTimeout(WKUI.pendingT);
   if (TICK) { clearInterval(TICK); TICK = 0; }
   timerReset();
-  Object.assign(WKUI, { seg: 'oggi', date: null, followToday: true, picker: false, cardioForm: false, cardio: { tipo: '', min: '', km: '', kcal: '', nota: '' }, hist: null, draft: null, pending: false });
+  Object.assign(WKUI, { seg: 'oggi', date: null, followToday: true, picker: false, cardioForm: false, cardioEdit: null, cardio: emptyCardioForm(), hist: null, draft: null, pending: false });
   resetSchede();
   const body = $('allenamenti-body'); if (body) body.innerHTML = '';
   restPaint(true); // recupero già azzerato: barra #wk-rest nascosta e vuota
@@ -601,7 +670,9 @@ function wkSettingsHTML() {
         <div class="form-btns" style="margin-top:0"><button class="btn-sec" id="wk-set-sync-btn" type="button" onclick="wkSyncNow()">Riprova ora</button></div>
       </div>`, WK.missing
       ? 'Le tabelle degli allenamenti non ci sono ancora su Supabase: esegui supabase/sql/05-allenamenti.sql nello SQL Editor, poi tocca «Riprova ora». Fino ad allora schede, sessioni e cardio restano solo su questo dispositivo.'
-      : 'Schede, sessioni e cardio hanno tabelle proprie su Supabase e si salvano da soli.');
+      : WK.noStato
+        ? 'Su Supabase manca la colonna del cardio previsto: esegui supabase/sql/07-coach-poteri.sql nello SQL Editor, poi tocca «Riprova ora». Fino ad allora il cardio previsto resta solo su questo dispositivo (quello svolto si salva normalmente).'
+        : 'Schede, sessioni e cardio hanno tabelle proprie su Supabase e si salvano da soli.');
 }
 // Solo la parte allenamenti della pagina (#wk-set-main, settings.js): la sezione del Coach (#coach-set) resta
 function refreshWkSettings() {
@@ -651,5 +722,5 @@ function initAllenamenti() {
 export {
   setAllenamentiHooks, initAllenamenti, renderAllenamenti, wkOnRemote, wkOnStatus, wkScreenChanged, wkOnLogout, wkResetUI,
   wkUpdateBadge, wkSettingsHTML, wkSettingsRootVal, wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow,
-  wkOpenSegment
+  wkOpenSegment, wkOpenDate
 };

@@ -8,6 +8,7 @@ import {
   planForDay, normalizePlan, validatePlan, supersetMarks,
   lastTimeFor, formatLastTime, sessionFromPlan,
   effectiveEnd, sessionStatus, isSessionActive, workoutPctItem, sessionStats,
+  CARDIO_LIMITS, cardioStato, isCardioDone, splitCardio, cardioPlanStatus, cardioFromForm,
   restRemaining, fmtClock
 } from '../js/allenamenti-data.js';
 
@@ -418,4 +419,53 @@ test('fmtClock: m:ss sotto l\'ora, h:mm:ss sopra', () => {
   assert.equal(fmtClock(H + 125000), '1:02:05');
   assert.equal(fmtClock(-5), '0:00');
   assert.equal(fmtClock(NaN), '0:00');
+});
+
+// ── Cardio (v39: stato 'fatto' | 'previsto') ──
+test('cardioStato / isCardioDone: senza stato (righe vecchie, cache) = fatto', () => {
+  assert.equal(cardioStato({ id: 'a' }), 'fatto');
+  assert.equal(cardioStato({ id: 'a', stato: 'fatto' }), 'fatto');
+  assert.equal(cardioStato({ id: 'a', stato: 'previsto' }), 'previsto');
+  assert.equal(cardioStato({ id: 'a', stato: 'boh' }), 'fatto');
+  assert.equal(cardioStato(null), 'fatto');
+  assert.equal(isCardioDone({ stato: 'previsto' }), false);
+  assert.equal(isCardioDone({}), true);
+  assert.equal(isCardioDone(null), false);
+});
+
+test('splitCardio: fatti e previsti di un giorno, in ordine; senza ds tutti i giorni', () => {
+  const list = [
+    { id: '1', data: TODAY, tipo: 'Corsa' },
+    { id: '2', data: TODAY, tipo: 'Bici', stato: 'previsto' },
+    { id: '3', data: THU, tipo: 'Nuoto', stato: 'previsto' },
+    { id: '4', data: TODAY, tipo: 'Camminata', stato: 'fatto' },
+    null
+  ];
+  const t = splitCardio(list, TODAY);
+  assert.deepEqual(t.fatti.map(c => c.id), ['1', '4']);
+  assert.deepEqual(t.previsti.map(c => c.id), ['2']);
+  assert.deepEqual(splitCardio(list, WED), { fatti: [], previsti: [] });
+  const all = splitCardio(list);
+  assert.deepEqual(all.previsti.map(c => c.id), ['2', '3']);
+  assert.deepEqual(splitCardio('no', TODAY), { fatti: [], previsti: [] });
+});
+
+test('cardioPlanStatus: previsto oggi/futuro, non_fatto nel passato, fatto resta fatto', () => {
+  assert.equal(cardioPlanStatus({ data: PAST_TUE, stato: 'previsto' }, TODAY), 'non_fatto');
+  assert.equal(cardioPlanStatus({ data: TODAY, stato: 'previsto' }, TODAY), 'previsto');
+  assert.equal(cardioPlanStatus({ data: THU, stato: 'previsto' }, TODAY), 'previsto');
+  assert.equal(cardioPlanStatus({ data: PAST_TUE }, TODAY), 'fatto');
+  assert.equal(cardioPlanStatus({ data: PAST_TUE, stato: 'fatto' }, TODAY), 'fatto');
+});
+
+test('cardioFromForm: numeri dal modulo, limiti, kcal null per i previsti, vuoto → null', () => {
+  assert.deepEqual(cardioFromForm({ tipo: '  Corsa   lenta ', min: '32,4', km: '5,555', kcal: '310', nota: ' ok ' }),
+    { tipo: 'Corsa lenta', min: 32, km: 5.56, kcal: 310, nota: 'ok', stato: 'fatto' });
+  assert.deepEqual(cardioFromForm({ tipo: 'Bici', min: '', km: '20', kcal: '500', nota: '' }, 'previsto'),
+    { tipo: 'Bici', min: null, km: 20, kcal: null, nota: '', stato: 'previsto' });
+  assert.deepEqual(cardioFromForm({ tipo: '', min: '-5', km: 'x', kcal: '-1', nota: '' }), null);
+  assert.equal(cardioFromForm({ tipo: '', min: '10' }).min, 10);
+  assert.equal(cardioFromForm({ tipo: 'x'.repeat(60) }).tipo.length, CARDIO_LIMITS.tipo);
+  assert.equal(cardioFromForm({ tipo: 'Corsa', nota: 'n'.repeat(400) }).nota.length, CARDIO_LIMITS.nota);
+  assert.equal(cardioFromForm(null), null);
 });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   COACH_MSGS_MAX, COACH_NOTE_TITLE_MAX, COACH_NOTE_TEXT_MAX, COACH_SUGGESTIONS,
-  escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget,
+  escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget, isWorkoutAction, shortDs,
   normalizeMessage, sortMessages, mergeHistory, appendMessages,
   coachTextBlocks, coachTextHTML, coachErrorMessage,
   ambitoLabel, normalizeNote, normalizeNotes, validateNoteDraft, coachModelValue
@@ -67,6 +67,31 @@ test('actionLabel / actionTarget', () => {
   assert.equal(actionTarget({ tipo: 'proposta' }), 'schede');
   assert.equal(actionTarget({ tipo: 'nota' }), 'note');
   assert.equal(actionTarget({ tipo: 'altro' }), null);
+});
+
+test('azioni v39: scheda modificata/archiviata, allenamento e cardio con data', () => {
+  assert.deepEqual(normalizeAction({ tipo: 'scheda', id: 's1', titolo: 'Petto', op: 'archiviata' }), { tipo: 'scheda', id: 's1', titolo: 'Petto', op: 'archiviata' });
+  assert.equal(normalizeAction({ tipo: 'scheda', id: 's1', titolo: 'Petto', op: 'cancellata' }).op, 'modificata');
+  assert.deepEqual(normalizeAction({ tipo: 'allenamento', id: 'x', data: '2026-12-01', titolo: 'Petto' }), { tipo: 'allenamento', id: 'x', data: '2026-12-01', titolo: 'Petto' });
+  assert.equal(normalizeAction({ tipo: 'allenamento', data: '2026-02-30' }).data, '');
+  assert.deepEqual(normalizeAction({ tipo: 'cardio', id: 'c', data: '2026-12-03', titolo: 'Corsa', op: 'previsto' }), { tipo: 'cardio', id: 'c', data: '2026-12-03', titolo: 'Corsa', op: 'previsto' });
+  assert.equal(normalizeAction({ tipo: 'cardio', op: 'boh' }).op, 'registrato');
+
+  const T = '2026-12-01';
+  assert.equal(actionLabel({ tipo: 'scheda', titolo: 'Petto', op: 'modificata' }, T), '✏️ Scheda modificata «Petto»');
+  assert.equal(actionLabel({ tipo: 'scheda', titolo: 'Petto', op: 'archiviata' }, T), '🗄️ Scheda archiviata «Petto»');
+  assert.equal(actionLabel({ tipo: 'allenamento', data: '2026-12-01', titolo: 'Petto' }, T), '🏋️ Allenamento registrato · 1 dic');
+  assert.equal(actionLabel({ tipo: 'cardio', data: '2026-12-03', titolo: 'Corsa', op: 'previsto' }, T), '🏃 Cardio previsto · 3 dic «Corsa»');
+  assert.equal(actionLabel({ tipo: 'cardio', data: '2025-11-28', titolo: 'Bici', op: 'registrato' }, T), '🏃 Cardio registrato · 28 nov 2025 «Bici»');
+  assert.equal(actionLabel({ tipo: 'allenamento', data: '' }, T), '🏋️ Allenamento registrato');
+
+  assert.equal(actionTarget({ tipo: 'scheda' }), 'schede');
+  assert.equal(actionTarget({ tipo: 'allenamento' }), 'giorno');
+  assert.equal(actionTarget({ tipo: 'cardio' }), 'giorno');
+  assert.deepEqual(['proposta', 'scheda', 'allenamento', 'cardio', 'nota', 'x'].map(t => isWorkoutAction({ tipo: t })), [true, true, true, true, false, false]);
+  assert.equal(isWorkoutAction(null), false);
+  assert.equal(shortDs('2026-01-09', T), '9 gen');
+  assert.equal(shortDs('boh', T), '');
 });
 
 // ── messaggi e cronologia ──

@@ -7,7 +7,7 @@ import { todayStr, offsetDate } from '../js/utils.js';
 import { sb, setCurUser } from '../js/state.js';
 import {
   WK, wkInitUser, wkLogoutData, wkPctFor, wkTodayActive, wkProposals, wkPending,
-  setWkSyncHooks, wkLoadAll, wkFlushAll, wkAcceptProposal
+  setWkSyncHooks, wkLoadAll, wkFlushAll, wkAcceptProposal, wkAddCardio, wkUpdateCardio
 } from '../js/allenamenti-sync.js';
 
 const TODAY = todayStr();
@@ -160,4 +160,64 @@ test('race: Accetta con una SELECT partita prima in volo → la scheda archiviat
   await load;
   assert.equal(WK.plans.find(p => p.id === 'a').stato, 'archiviata');
   assert.equal(WK.plans.find(p => p.id === 'p').stato, 'attiva');
+});
+
+// ── Cardio previsto (v39) ──
+// Supabase finto che registra gli upsert di cardio_logs; noStato = server senza la colonna stato (sql/07 non eseguito)
+function cardioDb({ noStato = false } = {}) {
+  const ups = [];
+  sb.from = () => {
+    const st = { op: 'select', payload: null };
+    const run = async () => {
+      if (st.op !== 'upsert') return { data: [], error: null };
+      ups.push(st.payload);
+      if (noStato && 'stato' in st.payload) return { data: null, error: { code: 'PGRST204', message: "Could not find the 'stato' column of 'cardio_logs' in the schema cache" } };
+      return { data: null, error: null };
+    };
+    const q = {
+      select: () => q, eq: () => q, order: () => q,
+      upsert: p => { st.op = 'upsert'; st.payload = p; return q; },
+      delete: () => { st.op = 'delete'; return q; },
+      maybeSingle: () => run(),
+      then: (res, rej) => run().then(res, rej)
+    };
+    return q;
+  };
+  return ups;
+}
+
+test('cardio previsto: wkUpdateCardio rende fatta la STESSA riga (upsert su id, stato incluso)', async () => {
+  wkInitUser('u1'); setCurUser({ id: 'u1' });
+  const ups = cardioDb();
+  const c = wkAddCardio({ data: TODAY, tipo: 'Corsa', km: 5, min: null, kcal: null, nota: '', stato: 'previsto' });
+  assert.equal(await wkFlushAll(), true);
+  assert.equal(ups[0].stato, 'previsto');
+  wkUpdateCardio(c.id, { tipo: 'Corsa', km: 5.2, min: 31, kcal: 300, nota: '', stato: 'fatto' });
+  assert.equal(await wkFlushAll(), true);
+  assert.equal(ups.length, 2);
+  assert.equal(ups[1].id, c.id);
+  assert.equal(ups[1].stato, 'fatto');
+  assert.equal(ups[1].km, 5.2);
+  assert.equal(WK.cardio.length, 1);
+  assert.equal(wkUpdateCardio('nessuno', { stato: 'fatto' }), null);
+  // la cache conserva lo stato
+  assert.equal(JSON.parse(localStorage.getItem('dayflow_wk_cardio')).items[0].stato, 'fatto');
+});
+
+test('cardio senza colonna stato sul server: i fatti partono senza stato, i previsti restano in locale', async () => {
+  wkInitUser('u1'); setCurUser({ id: 'u1' });
+  const ups = cardioDb({ noStato: true });
+  wkAddCardio({ data: TODAY, tipo: 'Corsa', km: 5, stato: 'fatto' });
+  assert.equal(await wkFlushAll(), true);
+  assert.equal(WK.noStato, true);
+  assert.deepEqual(ups.map(p => 'stato' in p), [true, false]); // primo tentativo con stato, poi senza
+  const prev = wkAddCardio({ data: offsetDate(TODAY, 2), tipo: 'Bici', stato: 'previsto' });
+  assert.equal(await wkFlushAll(), false); // resta da salvare
+  assert.equal(ups.length, 2);             // nessun nuovo upsert
+  assert.equal(wkPending(), 1);
+  assert.equal(WK.sync.status === 'err', false);
+  wkUpdateCardio(prev.id, { stato: 'fatto' }); // segnato fatto: ora parte (senza stato)
+  assert.equal(await wkFlushAll(), true);
+  assert.equal(ups.length, 3);
+  assert.equal('stato' in ups[2], false);
 });

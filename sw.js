@@ -1,4 +1,4 @@
-const CACHE = 'dayflow-v38';
+const CACHE = 'dayflow-v39';
 const STATIC = [
   './',
   './index.html',

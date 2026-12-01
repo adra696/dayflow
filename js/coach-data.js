@@ -24,30 +24,59 @@ const escCoach = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
 // ── Azioni (pulsanti sotto la risposta) ──
-// { tipo: 'proposta', id, titolo } | { tipo: 'nota', id, titolo, op }; tipi sconosciuti → null (scartate).
+// { tipo: 'proposta', id, titolo } | { tipo: 'nota', id, titolo, op } | { tipo: 'scheda', id, titolo, op }
+// | { tipo: 'allenamento', id, data, titolo } | { tipo: 'cardio', id, data, titolo, op }; tipi sconosciuti → null.
+// data = 'YYYY-MM-DD' valida o '' (il pulsante porta allora ad Allenamenti → Oggi di oggi).
+const COACH_SCHEDA_OPS = ['modificata', 'archiviata'];
+const COACH_CARDIO_OPS = ['registrato', 'previsto'];
+const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+function actionDs(v) {
+  const s = str(v).trim(), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.toISOString().slice(0, 10) === s ? s : '';
+}
+// '2026-12-03' → '3 dic' ('3 dic 2025' se l'anno è diverso da quello di todayDs; senza todayDs l'anno corrente)
+function shortDs(ds, todayDs) {
+  const s = actionDs(ds);
+  if (!s) return '';
+  const y = +s.slice(0, 4), cur = actionDs(todayDs) ? +todayDs.slice(0, 4) : new Date().getFullYear();
+  return `${+s.slice(8, 10)} ${MESI[+s.slice(5, 7) - 1]}${y !== cur ? ' ' + y : ''}`;
+}
 function normalizeAction(a) {
   if (!a || typeof a !== 'object') return null;
   const id = str(a.id).trim(), titolo = str(a.titolo).trim().slice(0, 200);
   if (a.tipo === 'proposta') return { tipo: 'proposta', id, titolo };
   if (a.tipo === 'nota') return { tipo: 'nota', id, titolo, op: COACH_NOTE_OPS.includes(a.op) ? a.op : 'salvata' };
+  if (a.tipo === 'scheda') return { tipo: 'scheda', id, titolo, op: COACH_SCHEDA_OPS.includes(a.op) ? a.op : 'modificata' };
+  if (a.tipo === 'allenamento') return { tipo: 'allenamento', id, data: actionDs(a.data), titolo };
+  if (a.tipo === 'cardio') return { tipo: 'cardio', id, data: actionDs(a.data), titolo, op: COACH_CARDIO_OPS.includes(a.op) ? a.op : 'registrato' };
   return null;
 }
 function normalizeActions(list) { return Array.isArray(list) ? list.map(normalizeAction).filter(Boolean) : []; }
-// Testo del pulsante (non escapato: chi lo mette in HTML usa escCoach)
-function actionLabel(a) {
+// Testo del pulsante (non escapato: chi lo mette in HTML usa escCoach). todayDs: solo per l'anno della data breve.
+function actionLabel(a, todayDs) {
   const t = a && a.titolo ? ` «${a.titolo}»` : '';
   if (!a) return '';
+  const d = a.data ? shortDs(a.data, todayDs) : '';
   if (a.tipo === 'proposta') return `📋 Proposta scheda${t}`;
   if (a.tipo === 'nota') return `📝 Nota ${COACH_NOTE_OPS.includes(a.op) ? a.op : 'salvata'}${t}`;
+  if (a.tipo === 'scheda') return a.op === 'archiviata' ? `🗄️ Scheda archiviata${t}` : `✏️ Scheda modificata${t}`;
+  if (a.tipo === 'allenamento') return `🏋️ Allenamento registrato${d ? ' · ' + d : ''}`;
+  if (a.tipo === 'cardio') return `🏃 Cardio ${a.op === 'previsto' ? 'previsto' : 'registrato'}${d ? ' · ' + d : ''}${t}`;
   return '';
 }
 // Dove porta il pulsante: 'schede' (Allenamenti → Schede) | 'note' (Impostazioni → Allenamenti → Note del Coach)
+// | 'giorno' (Allenamenti → Oggi sulla data dell'azione)
 function actionTarget(a) {
   if (!a) return null;
-  if (a.tipo === 'proposta') return 'schede';
+  if (a.tipo === 'proposta' || a.tipo === 'scheda') return 'schede';
   if (a.tipo === 'nota') return 'note';
+  if (a.tipo === 'allenamento' || a.tipo === 'cardio') return 'giorno';
   return null;
 }
+// Azioni che cambiano i dati di Allenamenti (dopo la risposta il client ricarica le tabelle)
+function isWorkoutAction(a) { return !!a && ['proposta', 'scheda', 'allenamento', 'cardio'].includes(a.tipo); }
 
 // ── Messaggi ──
 // Riga di coach_messages (o di messaggi del server, o della cache) → { id|null, ruolo, testo, azioni, created_at|null }
@@ -226,8 +255,8 @@ function coachModelValue(v) { const s = str(v).trim(); return COACH_MODEL_RE.tes
 
 export {
   COACH_TEXT_MAX, COACH_MSGS_MAX, COACH_NOTE_TITLE_MAX, COACH_NOTE_TEXT_MAX, COACH_MODEL_RE, COACH_AMBITI, COACH_NOTE_OPS,
-  COACH_SUGGESTIONS,
-  escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget,
+  COACH_SUGGESTIONS, COACH_SCHEDA_OPS, COACH_CARDIO_OPS,
+  escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget, isWorkoutAction, shortDs,
   normalizeMessage, sortMessages, mergeHistory, appendMessages,
   coachTextBlocks, coachInlineHTML, coachBlocksHTML, coachTextHTML,
   coachErrorMessage,

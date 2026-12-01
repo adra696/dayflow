@@ -37,7 +37,7 @@ import {
 import { WK, setWkSyncHooks, wkInitUser, wkLoadAll, wkFlushAll, wkPctFor, wkTodayActive } from './allenamenti-sync.js';
 import {
   setAllenamentiHooks, initAllenamenti, renderAllenamenti, wkOnRemote, wkOnStatus, wkScreenChanged, wkOnLogout, wkResetUI,
-  wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow, wkOpenSegment
+  wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow, wkOpenSegment, wkOpenDate
 } from './allenamenti.js';
 import { COACH, setCoachHooks, initCoach, coachInitUser, coachOnLogout, renderCoach } from './coach.js';
 
@@ -54,7 +54,11 @@ setArticleHooks({ openSettings, renderFeedTopicsSheet });
 // Schermate secondarie: render registrati per id, fn(reason) con reason 'show' | 'remote' (vedi launcher.js).
 setLauncherHooks({ goScreen, secondaryRenders: { allenamenti: renderAllenamenti, coach: renderCoach } });
 // Coach: conferme, Impostazioni → Allenamenti (note), "📋 Proposta scheda" → Allenamenti sul segmento Schede
-setCoachHooks({ openAppDialog, openSettings, openWorkoutSchede: () => { wkOpenSegment('schede'); goScreen('allenamenti'); } });
+setCoachHooks({
+  openAppDialog, openSettings,
+  openWorkoutSchede: () => { wkOpenSegment('schede'); goScreen('allenamenti'); },
+  openWorkoutDate: ds => { wkOpenDate(ds); goScreen('allenamenti'); }
+});
 // Allenamenti: conferme col dialog dell'app; dopo un caricamento remoto ridisegno non distruttivo + apertura automatica
 setAllenamentiHooks({ openAppDialog });
 setWkSyncHooks({

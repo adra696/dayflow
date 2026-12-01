@@ -473,6 +473,50 @@ function sessionStats(session, now) {
   return { serieFatte, serieTotali, durataMs, volumeKg: Math.round(volume * 100) / 100 };
 }
 
+// ── Cardio ─────────────────────────────────────────────────────────────────
+// Riga cardio_logs: { id, data, tipo, min, km, kcal, nota, fonte, stato, created_at }.
+// stato 'fatto' (svolto) | 'previsto' (pianificato, sql/07); righe vecchie o di cache senza stato = 'fatto'.
+
+const CARDIO_LIMITS = Object.freeze({ tipo: 40, nota: 300 });
+
+function cardioStato(c) { return isObj(c) && c.stato === 'previsto' ? 'previsto' : 'fatto'; }
+const isCardioDone = c => isObj(c) && cardioStato(c) === 'fatto';
+
+// Cardio di un giorno (ds) diviso in { fatti, previsti }, nell'ordine dell'elenco. ds assente = tutti i giorni.
+function splitCardio(list, ds) {
+  const fatti = [], previsti = [];
+  for (const c of Array.isArray(list) ? list : []) {
+    if (!isObj(c) || (ds != null && c.data !== ds)) continue;
+    (cardioStato(c) === 'previsto' ? previsti : fatti).push(c);
+  }
+  return { fatti, previsti };
+}
+
+// Stato da mostrare: 'fatto' | 'previsto' (oggi o futuro) | 'non_fatto' (previsto di un giorno passato).
+function cardioPlanStatus(c, todayDs) {
+  if (cardioStato(c) === 'fatto') return 'fatto';
+  return typeof c.data === 'string' && typeof todayDs === 'string' && c.data < todayDs ? 'non_fatto' : 'previsto';
+}
+
+// Modulo cardio dell'app → campi della riga, o null se vuoto (né tipo, né minuti, né km).
+// f = { tipo, min, km, kcal, nota } come testi; min/kcal interi ≥ 0, km ≥ 0 a 2 decimali (anche "5,5"),
+// tipo ≤ 40, nota ≤ 300. stato 'previsto' → kcal null (non si prevedono).
+function cardioFromForm(f, stato = 'fatto') {
+  const src = isObj(f) ? f : {};
+  const int = v => { const n = parseNum(v); return Number.isFinite(n) && n >= 0 ? Math.round(n) : null; };
+  const kmN = parseNum(src.km);
+  const row = {
+    tipo: cleanLine(src.tipo, CARDIO_LIMITS.tipo),
+    min: int(src.min),
+    km: Number.isFinite(kmN) && kmN >= 0 ? Math.round(kmN * 100) / 100 : null,
+    kcal: stato === 'previsto' ? null : int(src.kcal),
+    nota: cleanText(src.nota, CARDIO_LIMITS.nota),
+    stato: stato === 'previsto' ? 'previsto' : 'fatto'
+  };
+  if (!row.tipo && row.min == null && row.km == null) return null;
+  return row;
+}
+
 // ── Timer ──────────────────────────────────────────────────────────────────
 
 // Recupero: endsAt = ora di fine (ms o ISO, salvata in localStorage) → { ms, secs, done, overSecs }:
@@ -503,5 +547,6 @@ export {
   planForDay, normalizePlan, validatePlan, supersetMarks,
   lastTimeFor, formatLastTime, sessionFromPlan,
   effectiveEnd, sessionStatus, isSessionActive, workoutPctItem, sessionStats,
+  CARDIO_LIMITS, cardioStato, isCardioDone, splitCardio, cardioPlanStatus, cardioFromForm,
   restRemaining, fmtClock
 };
