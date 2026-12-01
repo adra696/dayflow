@@ -4,11 +4,15 @@ import { S, curScreen, curUser, getDay, persist, sb, selectedDate, setAllDaysLoa
 // Dipendenze "verso l'alto" (schermate, Discover, Impostazioni) usate dal corpo di questo file:
 // sync.js importa solo utils.js e state.js (niente cicli), app.js le registra con setSyncHooks() all'avvio.
 let FEED, FEED_TOPICS_LS, ensureEventi, normalizeTopic, renderCalDay, renderCalStrip, renderCalendario,
-  renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSettingsSync, updateOggiStats;
+  renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSecondary, renderSettingsSync, updateOggiStats;
 function setSyncHooks(h) {
   ({ FEED, FEED_TOPICS_LS, ensureEventi, normalizeTopic, renderCalDay, renderCalStrip, renderCalendario,
-    renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSettingsSync, updateOggiStats } = h);
+    renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSecondary, renderSettingsSync, updateOggiStats } = h);
 }
+// Ramo "schermata secondaria" dei re-render dopo un caricamento remoto: se è aperta una secondaria
+// (Allenamenti…) la ridisegna il suo render registrato nel launcher, con reason 'remote' (render non
+// distruttivo). Per le tab principali non fa nulla. Ritorna true se ha ridisegnato.
+function rerenderSecondary() { return renderSecondary ? renderSecondary(curScreen, 'remote') : false; }
 
 let syncDebounce = null;
 let pendingSync = new Set(); // giorni con modifiche non ancora confermate da Supabase (in coda o falliti)
@@ -20,7 +24,7 @@ const RETRY = { until: 0, delay: 0, running: false }; // backoff dei retry autom
 // Epoca di sessione: incrementata al logout. Ogni operazione di sync/load la cattura all'avvio e,
 // dopo ogni await, se è cambiata esce senza toccare stato (coda, S, indicatori): una risposta
 // della sessione precedente non può mai agire sulla sessione nuova.
-let syncEpoch = 0;
+let syncEpoch = 0; // esportata in sola lettura: la usa anche allenamenti-sync.js (stessa epoca, stesso logout)
 let genSeq = 0; // contatore monotono per dirtyGen: mai riusato, nemmeno dopo il logout
 const SYNC_INFO = { status: 'offline', msg: 'non ancora sincronizzato' }; // ultimo esito, mostrato in Impostazioni
 
@@ -131,7 +135,7 @@ async function sbLoadHabits() {
         renderPlan();
       } else if (curScreen === 'recap') {
         renderDiscover();
-      }
+      } else rerenderSecondary();
     }
   } catch (e) { console.error('sbLoadHabits', e); }
 }
@@ -249,6 +253,7 @@ async function loadWindowForDate(ds) {
       if (curScreen === 'plan') renderPlan();
       else if (curScreen === 'oggi') renderOggi();
       else if (curScreen === 'recap') renderDiscover();
+      else rerenderSecondary();
     }
   }
 }
@@ -266,6 +271,7 @@ function sbLoadAllDaysInBackground() {
         persist();
         if (curScreen === 'oggi') renderOggi();
         else if (curScreen === 'calendario') renderCalendario();
+        else rerenderSecondary();
       }
     } catch (e) {
       console.error('sbLoadAllDaysInBackground error', e);
@@ -347,6 +353,7 @@ function dropPendingDay(ds) {
 // Ridisegna la schermata attiva se mostra il giorno cambiato dal remoto
 function refreshDayViews(ds) {
   if (curScreen === 'calendario') { renderCalStrip(); renderCalDay(); }
+  else if (rerenderSecondary()) return; // secondaria aperta: non dipende da selectedDate
   else if (ds !== selectedDate) return;
   else if (curScreen === 'plan') renderPlan();
   else if (curScreen === 'oggi') { renderHOggiList(getDay(ds), ds); updateOggiStats(ds); }
@@ -449,7 +456,7 @@ function bumpSyncEpoch() { syncEpoch++; }
 // ── INIT ──────────────────────────────────────────────────
 
 export {
-  syncDebounce, pendingSync, dirtyGen, habitsDirty, PENDING_LS, restoredPending, RETRY, SYNC_INFO, eventiColumnOk, dayInflight,
+  syncDebounce, pendingSync, dirtyGen, habitsDirty, PENDING_LS, restoredPending, RETRY, SYNC_INFO, eventiColumnOk, dayInflight, syncEpoch,
   setSyncDebounce, setHabitsDirty, setHabitsInflight, bumpSyncEpoch, setSyncHooks,
   adoptRemoteDay, sbSaveHabits, sbLoadHabits, sbLoadDay, sbLoadAllDays, sbLoadDaysRange, loadWindowForDate, sbLoadAllDaysInBackground,
   scheduleSync, restorePendingQueue, retryPendingSync, hasUnsyncedChanges, flushAllSync, noteSync, sbSaveFeedTopics, sbLoadFeedTopics

@@ -3,8 +3,9 @@ import { syncDebounce, setSyncDebounce, bumpSyncEpoch, dayInflight, setHabitsInf
 import { closeSettings } from './settings.js';
 
 // Dipendenze "verso l'alto" (app.js): registrate da app.js con setAuthHooks() all'avvio.
-let initApp, closeAppDialog;
-function setAuthHooks(h) { ({ initApp, closeAppDialog } = h); }
+// onLogout = pulizia dei moduli con dati propri (Allenamenti: timer, Wake Lock, cache dayflow_wk_*).
+let initApp, closeAppDialog, onLogout;
+function setAuthHooks(h) { ({ initApp, closeAppDialog, onLogout } = h); }
 
 // ── AUTH ───────────────────────────────────────────────────
 function switchTab(tab) {
@@ -46,6 +47,7 @@ async function doLogout() {
   clearTimeout(syncDebounce); setSyncDebounce(null);
   // chiude l'epoca: upload/load ancora in volo della sessione vengono ignorati al loro ritorno
   bumpSyncEpoch(); dayInflight.clear(); setHabitsInflight(null); RETRY.running = false;
+  if (onLogout) onLogout(); // dopo l'epoca: gli upload allenamenti in volo non scrivono più nulla
   closeAppDialog(false);
   closeSettings(false);
   try { await sb.auth.signOut(); } catch (e) { console.error('signOut', e); }

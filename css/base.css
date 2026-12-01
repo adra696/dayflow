@@ -227,6 +227,17 @@ textarea:focus-visible {
   display: none;
 }
 
+/* #screen-stack: carosello #screen-area + schermate secondarie sopra (js/launcher.js). z-index 0 = contesto
+   di impilamento proprio, così la nav (dopo nel DOM) e la sua maniglia restano sopra le secondarie */
+#screen-stack {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  position: relative;
+  z-index: 0
+}
+
 .screen {
   display: flex;
   flex-direction: column;
@@ -240,6 +251,38 @@ textarea:focus-visible {
   overflow-y: auto;
   overflow-x: hidden;
   box-sizing: border-box;
+}
+
+/* Schermata secondaria (Allenamenti…): fuori dallo scroll-snap, copre il carosello a tutta altezza, sotto la nav */
+.screen.screen-secondary {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg);
+  scroll-snap-align: none;
+  animation: secIn .2s var(--ease-out)
+}
+
+.screen.screen-secondary[hidden] {
+  display: none
+}
+
+@keyframes secIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px)
+  }
+
+  to {
+    opacity: 1;
+    transform: none
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.screen-secondary {
+    animation: none
+  }
 }
 
 @keyframes slideUp {
@@ -265,7 +308,12 @@ textarea:focus-visible {
   flex-shrink: 0;
   padding: 6px 8px;
   padding-bottom: calc(6px + env(safe-area-inset-bottom));
-  gap: 4px
+  gap: 4px;
+  /* contenitore della maniglia del menu schermate (absolute, fuori dalla griglia) */
+  position: relative;
+  /* trascinamento in su da tutta la nav = apre il menu schermate (js/launcher.js): niente pan verticale del
+     browser, così il touchmove resta annullabile; tap, pan orizzontale e pinch-zoom restano (desktop.css: auto) */
+  touch-action: pan-x pinch-zoom
 }
 
 /* nasconde elementi sidebar-only su mobile */
@@ -1506,7 +1554,8 @@ textarea:focus-visible {
 
 /* TAP TARGETS — area di tocco ≥44×44 senza cambiare l'aspetto: pseudo-elemento trasparente.
    Le espansioni restano nello spazio libero tra i controlli (es. pri-toggle 5px + slot-del 6px < gap 12px),
-   così nessun controllo ruba i tap al vicino. */
+   così nessun controllo ruba i tap al vicino. Eccezione voluta: .launch-handle (56×21, sotto), perché sopra la
+   nav c'è il contenuto delle schermate; il suo gesto di apertura vive su tutta la nav (js/launcher.js). */
 .icon-btn,
 .date-nav-arrow,
 .cal-arrow,
@@ -1533,7 +1582,8 @@ textarea:focus-visible {
 .modal-close::after,
 .feed-vbtn::after,
 .topic-edit::after,
-.topic-del::after {
+.topic-del::after,
+.launch-handle::after {
   content: '';
   position: absolute
 }
@@ -1566,6 +1616,17 @@ textarea:focus-visible {
   bottom: -6px;
   left: -2px;
   right: -2px
+}
+
+/* launch-handle (pillola 36×5 a cavallo del bordo della nav, è già absolute): 56×21 che finisce dove iniziano
+   le tab (6px sotto il bordo) e sale di 14px sul contenuto: non tocca le tab e ruba al massimo una striscia
+   sottile in basso al centro delle schermate. Il trascinamento in su funziona da tutta la nav. */
+.launch-handle::after {
+  left: 50%;
+  bottom: -4px;
+  width: 56px;
+  height: 21px;
+  transform: translateX(-50%)
 }
 
 /* slot-del: 6px a sinistra (verso pri-toggle), il resto a destra nel padding della riga */
@@ -1973,6 +2034,191 @@ textarea:focus-visible {
 /* Voce Impostazioni nella sidebar: solo desktop (su mobile la bottom nav resta a 4 colonne) */
 .nav-btn.nav-settings {
   display: none
+}
+
+/* Sezione "Altro" (schermate secondarie) nella sidebar: solo desktop; su mobile c'è il menu a maniglia */
+.nav-group,
+.nav-btn.nav-secondary {
+  display: none
+}
+
+/* MENU SCHERMATE (js/launcher.js, solo mobile) — maniglia sul bordo alto della bottom nav e pannello dal basso
+   con una riga di icone. Sopra la nav, sotto modali/sheet/impostazioni (100 < 105 < 110). */
+.launch-handle {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: var(--border3);
+  cursor: pointer;
+  touch-action: none;
+  z-index: 1;
+  transition: background .18s ease
+}
+
+.launch-handle:active {
+  background: var(--text3)
+}
+
+/* puntino: è aperta una schermata secondaria (nessuna tab evidenziata) */
+.launch-dot {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: none
+}
+
+.launch-handle.on-secondary .launch-dot {
+  display: block
+}
+
+.launch-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 105;
+  display: none;
+  pointer-events: none
+}
+
+.launch-overlay.show {
+  display: block
+}
+
+.launch-overlay.open {
+  pointer-events: auto
+}
+
+.launch-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity .28s var(--ease-out)
+}
+
+.launch-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border2);
+  border-radius: 20px 20px 0 0;
+  box-shadow: var(--hairline), 0 -10px 40px rgba(0, 0, 0, 0.5);
+  padding: 8px 6px calc(14px + env(safe-area-inset-bottom));
+  transform: translate3d(0, 100%, 0);
+  transition: transform .28s var(--ease-out);
+  touch-action: none
+}
+
+.launch-overlay.open .launch-backdrop {
+  opacity: 1
+}
+
+.launch-overlay.open .launch-sheet {
+  transform: none
+}
+
+/* trascinamento: posizione inline dal JS (rAF), niente transizioni */
+.launch-overlay.dragging .launch-sheet,
+.launch-overlay.dragging .launch-backdrop {
+  transition: none
+}
+
+.launch-overlay.dragging .launch-sheet {
+  will-change: transform
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-sheet,
+  .launch-backdrop {
+    transition: none
+  }
+}
+
+.launch-grab {
+  width: 36px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--border3);
+  margin: 0 auto 12px
+}
+
+/* una sola riga: scorre in orizzontale se le schermate non ci stanno (5 × 68px ci stanno da 375px) */
+.launch-row {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x
+}
+
+.launch-row::-webkit-scrollbar {
+  display: none
+}
+
+.launch-item {
+  flex: 1 0 68px;
+  min-width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 4px;
+  background: none;
+  border: none;
+  border-radius: var(--r-md);
+  color: var(--text2);
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: transform .12s ease, color .18s ease
+}
+
+.launch-item:active {
+  transform: scale(.94)
+}
+
+.launch-ico {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 24px;
+  line-height: 1
+}
+
+.launch-lbl {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+
+.launch-item.on {
+  color: var(--text);
+  font-weight: 500
+}
+
+.launch-item.on .launch-ico {
+  background: var(--accent-soft);
+  border-color: rgba(139, 140, 248, 0.45)
 }
 
 /* DIALOG di conferma (sopra impostazioni e sheet) */

@@ -1,7 +1,7 @@
 import { todayStr, offsetDate, setSS, withTimeout } from './utils.js';
 import {
-  S, sb, SK, curUser, curScreen, selectedDate, isProgrammaticScroll, SETTINGS, DLG,
-  setCurUser, setCurScreen, setSelectedDateOnly, setIsProgrammaticScroll, setStateHooks,
+  S, sb, SK, curUser, curScreen, lastMainScreen, selectedDate, isProgrammaticScroll, SETTINGS, DLG,
+  setCurUser, setCurScreen, setLastMainScreen, setSelectedDateOnly, setIsProgrammaticScroll, setStateHooks,
   load, persist, setSelectedDate, toggleFocusMode, toggleSidebar, exportBackup
 } from './state.js';
 import {
@@ -29,15 +29,41 @@ import {
   setFeedTtsVoice, testFeedTtsVoice, refreshTtsVoices, setFeedTtsEngine, setFeedTtsCloudVoice, testFeedTtsCloud, refreshTtsCloudVoices
 } from './discover-settings.js';
 import { openSettings, closeSettings, settingsOverlayClick, settingsGo, settingsOpenPage, settingsBack, renderSettingsSync, settingsSyncNow } from './settings.js';
+import {
+  setLauncherHooks, initLauncher, screenById, isMainScreen, mainScreenIds, renderSecondary, showSecondaryScreen,
+  isLauncherOpen, closeLauncher
+} from './launcher.js';
+import { WK, setWkSyncHooks, wkInitUser, wkLoadAll, wkFlushAll, wkPctFor, wkTodayActive } from './allenamenti-sync.js';
+import {
+  setAllenamentiHooks, initAllenamenti, renderAllenamenti, wkOnRemote, wkOnStatus, wkScreenChanged, wkOnLogout, wkResetUI,
+  wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow
+} from './allenamenti.js';
 
 // ── HOOK (dipendenze verso l'alto) ─────────────────────────
-// state.js, sync.js, auth.js, discover-state.js e discover-article.js chiamano funzioni di moduli che
+// state.js, sync.js, auth.js, discover-state.js, discover-article.js e launcher.js chiamano funzioni di moduli che
 // non possono importare (ciclo). Le registriamo qui, prima di qualunque bootstrap: i moduli sono già tutti valutati.
-setStateHooks({ ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList });
-setSyncHooks({ FEED, FEED_TOPICS_LS, ensureEventi, normalizeTopic, renderCalDay, renderCalStrip, renderCalendario, renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSettingsSync, updateOggiStats });
-setAuthHooks({ initApp, closeAppDialog });
+setStateHooks({ ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList, workoutPct: wkPctFor });
+setSyncHooks({ FEED, FEED_TOPICS_LS, ensureEventi, normalizeTopic, renderCalDay, renderCalStrip, renderCalendario, renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSecondary, renderSettingsSync, updateOggiStats });
+setAuthHooks({ initApp, closeAppDialog, onLogout: wkOnLogout });
 setDiscoverHooks({ renderFeedSettings, renderTtsSettings, articleToolsInner });
 setArticleHooks({ openSettings, renderFeedTopicsSheet });
+// Schermate secondarie: render registrati per id, fn(reason) con reason 'show' | 'remote' (vedi launcher.js).
+setLauncherHooks({ goScreen, secondaryRenders: { allenamenti: renderAllenamenti } });
+// Allenamenti: conferme col dialog dell'app; dopo un caricamento remoto ridisegno non distruttivo + apertura automatica
+setAllenamentiHooks({ openAppDialog });
+setWkSyncHooks({
+  onRemote: kinds => { wkOnRemote(kinds); if (kinds.includes('sessions')) autoOpenWorkout(); },
+  onStatus: wkOnStatus,
+  onUserReset: wkResetUI // wkInitUser con un altro utente ancora in memoria: schermata, bozze e recupero a zero
+});
+
+// Apertura automatica di Allenamenti: all'avvio se la sessione di oggi in cache è in corso; di nuovo quando
+// arrivano le sessioni dal cloud, ma solo se l'utente non ha ancora cambiato schermata (entro 20 s dall'avvio).
+let autoOpenUntil = 0;
+function autoOpenWorkout() {
+  if (Date.now() > autoOpenUntil || curScreen !== 'oggi' || SETTINGS.open || DLG.open) return;
+  if (wkTodayActive()) goScreen('allenamenti');
+}
 
 async function initApp(user) {
   if (curUser && curUser.id === user.id) return;
@@ -46,13 +72,22 @@ async function initApp(user) {
   // Coda di sync della sessione precedente: ripristinata PRIMA di qualunque load remoto
   // (renderOggi/sbLoadHabits/finestra iniziale), così adoptRemoteDay e sbLoadHabits la rispettano.
   restorePendingQueue();
+  wkInitUser(user.id); // cache allenamenti dell'utente: subito disponibili per apertura automatica e %
   document.getElementById('auth-screen').classList.add('hidden');
   document.getElementById('shell').style.display = 'flex';
   if (window.innerWidth >= 768) {
     const saved = localStorage.getItem('sidebarExpanded');
     if (saved === 'true') document.getElementById('nav').classList.add('expanded');
   }
-  goScreen('oggi', true, false);
+  const autoWk = wkTodayActive();
+  if (autoWk) {
+    // Allenamenti si apre sopra il carosello, che deve stare su Oggi (lastMainScreen) e non sulla pagina 0
+    // (Pianifica): scroll istantaneo senza render, Oggi si disegna quando ci si torna.
+    setLastMainScreen('oggi');
+    scrollCarousel('oggi', 'instant');
+  }
+  goScreen(autoWk ? 'allenamenti' : 'oggi', true, false);
+  autoOpenUntil = autoWk ? 0 : Date.now() + 20000;
   setSS('sd-oggi', 'st-oggi-sync', 'syncing', 'sincronizzazione...');
   await withTimeout(sbLoadHabits(), 8000);
   
@@ -64,10 +99,8 @@ async function initApp(user) {
     for (const [ds, remote] of Object.entries(windowDays)) adoptRemoteDay(ds, remote);
     persist();
   }
-  if (curScreen === 'oggi') renderOggi();
-  else if (curScreen === 'plan') renderPlan();
-  else if (curScreen === 'recap') renderDiscover();
-  else if (curScreen === 'calendario') renderCalendario();
+  if (isMainScreen(curScreen)) renderMainScreen(curScreen);
+  else renderSecondary(curScreen, 'remote'); // secondaria aperta nel frattempo: render non distruttivo
 
   setSS('sd-oggi', 'st-oggi-sync', windowDays ? 'ok' : 'err', windowDays ? 'sincronizzato' : 'locale — nessuna rete');
   noteSync(windowDays ? 'ok' : 'err', windowDays ? undefined : 'dati locali — nessuna rete');
@@ -78,6 +111,9 @@ async function initApp(user) {
   sbLoadAllDaysInBackground();
   // Argomenti Discover dal profilo (non bloccante, fallback localStorage)
   sbLoadFeedTopics();
+  // Allenamenti (non bloccante: l'apertura usa già la cache di wkInitUser): prima l'upload di quello che era
+  // in sospeso, poi schede/sessioni/cardio dal cloud, così la SELECT non parte prima dell'upload
+  wkFlushAll(15000).then(() => wkLoadAll(true));
 }
 
 // ── AUTH LISTENER ─────────────────────────────────────────
@@ -88,6 +124,11 @@ sb.auth.onAuthStateChange(async (event, session) => {
     }
   } else if (event === 'SIGNED_OUT') {
     setCurUser(null);
+    // Uscita non passata da doLogout (sessione scaduta/revocata, altra scheda): via schermata, bozze, recupero e
+    // dati allenamenti dalla memoria; le cache dayflow_wk_* restano (legate all'uid, come i giorni in dayflow_v3).
+    // Dopo doLogout WK.uid è già null: niente da fare.
+    if (WK.uid !== null) wkOnLogout({ keepCache: true });
+    closeLauncher(false, true);
     document.getElementById('shell').style.display = 'none';
     document.getElementById('auth-screen').classList.remove('hidden');
   }
@@ -101,6 +142,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
     if (error) {
       // Sessione corrotta: pulisci e mostra login
       bumpSyncEpoch(); dayInflight.clear(); setHabitsInflight(null); RETRY.running = false;
+      wkOnLogout();
       await sb.auth.signOut();
       localStorage.removeItem(SK);
       localStorage.removeItem(PENDING_LS);
@@ -115,43 +157,65 @@ sb.auth.onAuthStateChange(async (event, session) => {
 })();
 
 // ── NAVIGATION ────────────────────────────────────────────
-function goScreen(name, keepDate = true, smooth = true) {
+// Tab principali (registro in launcher.js, main: true) = pagine del carosello #screen-area.
+// Schermate secondarie (main: false) = sopra il carosello, che resta fermo su lastMainScreen; nessuna tab
+// della bottom nav evidenziata (su desktop sì la voce della sidebar), puntino sulla maniglia.
+function renderMainScreen(name) {
+  if (name === 'plan') renderPlan();
+  else if (name === 'oggi') renderOggi();
+  else if (name === 'recap') renderDiscover();
+  else if (name === 'calendario') renderCalendario();
+}
+function markActiveScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.id === 'nav-' + name));
+}
+// Porta il carosello #screen-area sulla tab name, senza render. behavior: 'smooth' | 'instant'
+function scrollCarousel(name, behavior) {
   const screenArea = document.getElementById('screen-area');
+  const index = mainScreenIds().indexOf(name);
+  if (!screenArea || index === -1) return;
+  const doScroll = () => {
+    const width = screenArea.clientWidth;
+    if (width > 0) {
+      const targetLeft = index * width;
+      if (Math.abs(screenArea.scrollLeft - targetLeft) > 5) {
+        setIsProgrammaticScroll(true);
+        screenArea.scrollTo({
+          left: targetLeft,
+          behavior
+        });
+        setTimeout(() => { setIsProgrammaticScroll(false); }, behavior === 'smooth' ? 350 : 50);
+      }
+    } else {
+      requestAnimationFrame(doScroll);
+    }
+  };
+  doScroll();
+}
+function goScreen(name, keepDate = true, smooth = true) {
+  if (!screenById(name)) return;
+  const fromSecondary = !isMainScreen(curScreen);
+  autoOpenUntil = 0; // l'utente (o l'avvio) ha scelto una schermata: niente più apertura automatica
 
   setCurScreen(name);
   if (!keepDate) setSelectedDateOnly(todayStr());
 
-  const screens = ['plan', 'oggi', 'recap', 'calendario'];
-  const index = screens.indexOf(name);
+  if (!isMainScreen(name)) {
+    showSecondaryScreen(name);
+    markActiveScreen(name);
+    renderSecondary(name, 'show');
+    wkScreenChanged();
+    return;
+  }
 
-  const doScroll = () => {
-    if (screenArea && index !== -1) {
-      const width = screenArea.clientWidth;
-      if (width > 0) {
-        const targetLeft = index * width;
-        if (Math.abs(screenArea.scrollLeft - targetLeft) > 5) {
-          setIsProgrammaticScroll(true);
-          screenArea.scrollTo({
-            left: targetLeft,
-            behavior: smooth ? 'smooth' : 'instant'
-          });
-          setTimeout(() => { setIsProgrammaticScroll(false); }, smooth ? 350 : 50);
-        }
-      } else {
-        requestAnimationFrame(doScroll);
-      }
-    }
-  };
-
-  doScroll();
-
-  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
-  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.id === 'nav-' + name));
-
-  if (name === 'plan') renderPlan();
-  if (name === 'oggi') renderOggi();
-  if (name === 'recap') renderDiscover();
-  if (name === 'calendario') renderCalendario();
+  setLastMainScreen(name);
+  showSecondaryScreen(null);
+  wkScreenChanged(); // Allenamenti lasciata: Wake Lock rilasciato, ticker solo se serve
+  // da una secondaria il carosello era coperto: niente scorrimento animato sotto
+  scrollCarousel(name, smooth && !fromSecondary ? 'smooth' : 'instant');
+  markActiveScreen(name);
+  renderMainScreen(name);
 }
 
 // ── DIALOG DI CONFERMA ────────────────────────────────────
@@ -205,7 +269,9 @@ async function requestLogout() {
   });
   if (!go) return;
   setAppDialogBusy('Sincronizzazione…');
-  const flushed = await flushAllSync();
+  // giorni/profilo + allenamenti (tabelle proprie): entrambi devono essere a posto
+  const [flushedDays, flushedWk] = await Promise.all([flushAllSync(), wkFlushAll(10000)]);
+  const flushed = flushedDays && flushedWk;
   if (!DLG.open) return; // chiuso nel frattempo (logout da altra via)
   if (!flushed) {
     noteSync('err');
@@ -226,10 +292,12 @@ document.addEventListener('keydown', e => {
     if (DLG.open) { if (!DLG.busy) { e.preventDefault(); closeAppDialog(false); } return; }
     // Impostazioni: da una sotto-pagina Esc torna al menu, dal menu chiude
     if (SETTINGS.open) { e.preventDefault(); if (SETTINGS.page) settingsBack(); else closeSettings(); }
+    else if (isLauncherOpen()) { e.preventDefault(); closeLauncher(); } // menu schermate (mobile)
     return;
   }
   if (e.key !== 'Tab') return;
-  const root = DLG.open ? document.querySelector('#app-dlg .app-dlg') : SETTINGS.open ? document.querySelector('#settings-panel .settings-sheet') : null;
+  const root = DLG.open ? document.querySelector('#app-dlg .app-dlg') : SETTINGS.open ? document.querySelector('#settings-panel .settings-sheet')
+    : isLauncherOpen() ? document.getElementById('launch-sheet') : null;
   if (!root) return;
   const f = [...root.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null && !el.closest('[inert]'));
   if (!f.length) { e.preventDefault(); return; }
@@ -244,8 +312,10 @@ document.addEventListener('keydown', e => {
   const screenArea = document.getElementById('screen-area');
   if (!screenArea) return;
 
-  const screens = ['plan', 'oggi', 'recap', 'calendario'];
+  const screens = mainScreenIds();
   let isScrollingTimer = null;
+  // tab su cui deve stare il carosello: quella attiva, o l'ultima se è aperta una secondaria
+  const carouselScreen = () => (isMainScreen(curScreen) ? curScreen : lastMainScreen);
 
   screenArea.addEventListener('scroll', () => {
     if (isProgrammaticScroll) return;
@@ -255,28 +325,33 @@ document.addEventListener('keydown', e => {
     const index = Math.round(screenArea.scrollLeft / width);
     const activeName = screens[index];
 
-    if (activeName && activeName !== curScreen) {
+    // Con una secondaria aperta conta solo un cambio di tab vero (non il ri-aggancio dello snap dopo un
+    // resize): in quel caso la secondaria si chiude.
+    if (activeName && activeName !== carouselScreen()) {
       setCurScreen(activeName);
-      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + activeName));
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.id === 'nav-' + activeName));
+      setLastMainScreen(activeName);
+      showSecondaryScreen(null);
+      markActiveScreen(activeName);
+      autoOpenUntil = 0;
+      wkScreenChanged();
 
       clearTimeout(isScrollingTimer);
-      isScrollingTimer = setTimeout(() => {
-        if (activeName === 'plan') renderPlan();
-        else if (activeName === 'oggi') renderOggi();
-        else if (activeName === 'recap') renderDiscover();
-        else if (activeName === 'calendario') renderCalendario();
-      }, 60);
+      isScrollingTimer = setTimeout(() => { renderMainScreen(activeName); }, 60);
     }
   }, { passive: true });
 
+  // Riallinea il carosello alla sua tab (mai alla secondaria, che non sta nel carosello)
   window.addEventListener('resize', () => {
-    const targetScreen = document.getElementById('screen-' + curScreen);
-    if (targetScreen && screenArea) {
-      screenArea.scrollTo({ left: targetScreen.offsetLeft, behavior: 'instant' });
-    }
+    const index = screens.indexOf(carouselScreen());
+    const width = screenArea.clientWidth;
+    if (index !== -1 && width) screenArea.scrollTo({ left: index * width, behavior: 'instant' });
   });
 })();
+
+// Menu schermate: maniglia + pannello (mobile), listener registrati una volta
+initLauncher();
+// Allenamenti: delega dei click/input sulla schermata, ticker/Wake Lock su visibilitychange, retry della sync
+initAllenamenti();
 
 // ── SERVICE WORKER (solo HTTPS) ────────────────────────────
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -362,4 +437,8 @@ Object.assign(window, {
   toggleSidebar,          // state.js
   unfollowFeedStory,      // discover-cloud.js
   voteFeedCard,           // discover-cloud.js
+  wkSetDefaultRest,       // allenamenti.js (Impostazioni → Allenamenti)
+  wkSyncNow,              // allenamenti.js
+  wkToggleSound,          // allenamenti.js
+  wkToggleWakeDefault,    // allenamenti.js
 });

@@ -4,6 +4,7 @@ import { pendingSync, habitsDirty, SYNC_INFO, hasUnsyncedChanges, noteSync, flus
 import { FEED, escFeed, cloudOn, loadFeedTopics } from './discover-state.js';
 import { ttsSupported, ttsEngine } from './discover-tts.js';
 import { renderFeedSettings, renderTtsSettings } from './discover-settings.js';
+import { wkSettingsHTML, wkSettingsRootVal } from './allenamenti.js';
 
 // ── IMPOSTAZIONI (pannello globale) ───────────────────────
 // Schermo pieno su mobile, sheet centrato da 768px. Struttura iOS: pagina radice (#settings-root) con un
@@ -16,12 +17,13 @@ const SETTINGS_PAGES = {
   account: { title: 'Account', icon: '👤' },
   abitudini: { title: 'Abitudini e impegni', icon: '✅' },
   oggi: { title: 'Oggi', icon: '☀️' },
+  allenamenti: { title: 'Allenamenti', icon: '🏋️' },
   discover: { title: 'Discover', icon: '📰' },
   ascolta: { title: 'Ascolta', icon: '🔊' },
   dati: { title: 'Dati', icon: '💾' },
   info: { title: 'Info', icon: 'ℹ️' }
 };
-const SETTINGS_GROUPS = [['account', 'abitudini', 'oggi'], ['discover', 'ascolta'], ['dati', 'info']];
+const SETTINGS_GROUPS = [['account', 'abitudini', 'oggi', 'allenamenti'], ['discover', 'ascolta'], ['dati', 'info']];
 // id storici delle sezioni (prima del menu) → pagina
 const SETTINGS_ALIAS = { impegni: 'abitudini', tts: 'ascolta' };
 let settingsUid = null; // utente per cui sono state costruite le sotto-pagine (bozze come il profilo dei gusti)
@@ -266,6 +268,7 @@ function settingsRootVal(id) {
     return `<span aria-hidden="true">${nHab} · ${nImp}</span><span class="settings-sr">${plural(nHab, 'abitudine', 'abitudini')}, ${plural(nImp, 'impegno', 'impegni')}</span>`;
   }
   if (id === 'oggi') return focusMode ? 'Focus attivo' : 'Focus spento';
+  if (id === 'allenamenti') return escFeed(wkSettingsRootVal());
   if (id === 'discover') {
     if (!FEED.topics.length) loadFeedTopics(); // come renderDiscover(): solo lettura di localStorage/default
     return plural(FEED.topics.length, 'argomento', 'argomenti');
@@ -335,6 +338,8 @@ function renderSettingsPage(id) {
           <button class="set-switch" id="set-focus" type="button" role="switch" aria-checked="${focusMode}" aria-labelledby="set-focus-lbl" onclick="toggleFocusMode()"></button>
         </div>
       </div>`, 'Nasconde le voci già completate nella schermata Oggi (come il bottone "focus").');
+  } else if (id === 'allenamenti') {
+    el.innerHTML = wkSettingsHTML(); // recupero di default, suono, schermo acceso, stato sync (allenamenti.js)
   } else if (id === 'dati') {
     el.innerHTML = settingsGroupHTML('Backup', `
       <div class="settings-row">

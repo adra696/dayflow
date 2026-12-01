@@ -1,9 +1,10 @@
 import { todayStr, p2, pctColor, showToast } from './utils.js';
 
-// Dipendenze "verso l'alto" (schermate e sync) usate da setSelectedDate / toggleFocusMode / ensureSlotArrays:
+// Dipendenze "verso l'alto" (schermate e sync) usate da setSelectedDate / toggleFocusMode / ensureSlotArrays / calcPct:
 // state.js importa solo utils.js, quindi non le importa; app.js le registra con setStateHooks() all'avvio.
-let ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList;
-function setStateHooks(h) { ({ ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList } = h); }
+// workoutPct(ds) → { total, done } | null: voce "allenamento" di calcPct (allenamenti-sync.js); assente → nessuna voce.
+let ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList, workoutPct;
+function setStateHooks(h) { ({ ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList, workoutPct } = h); }
 
 // ── SUPABASE ──────────────────────────────────────────────
 const SUPA_URL = 'https://iqlxjazrshqzqrltkjoz.supabase.co';
@@ -21,11 +22,12 @@ const SK = 'dayflow_v3';
 let S = { habits: [], days: {}, impegniRicorrenti: [] };
 let curUser = null;
 let curScreen = 'oggi';
+let lastMainScreen = 'oggi'; // ultima tab principale del carosello (resta valida mentre è aperta una schermata secondaria)
 let isProgrammaticScroll = false;
 let selectedDate = todayStr();
 let mMode = 'list', editId = null;
 
-const APP_VERSION = 'v32'; // = numero di CACHE in sw.js (test/version.test.js): va alzato insieme a ogni release
+const APP_VERSION = 'v33'; // = numero di CACHE in sw.js (test/version.test.js): va alzato insieme a ogni release
 const SETTINGS = { open: false, trigger: null, page: null, rootScroll: 0 }; // pannello Impostazioni globale (page = sotto-pagina visibile, null = menu)
 const DLG = { open: false, resolve: null, busy: false, keepOpen: false, trigger: null }; // dialog di conferma
 let allDaysLoaded = false;
@@ -35,6 +37,7 @@ let allDaysLoaded = false;
 function setS(v) { S = v; }
 function setCurUser(v) { curUser = v; }
 function setCurScreen(v) { curScreen = v; }
+function setLastMainScreen(v) { lastMainScreen = v; }
 function setIsProgrammaticScroll(v) { isProgrammaticScroll = v; }
 function setSelectedDateOnly(v) { selectedDate = v; } // sola assegnazione: setSelectedDate() ridisegna e carica anche la finestra remota
 function setMMode(v) { mMode = v; }
@@ -147,6 +150,10 @@ function calcPct(ds) {
     if (day.impegniRicorrentiCompletati && day.impegniRicorrentiCompletati[r.id]) done++;
   });
 
+  // Allenamento (tabelle proprie, hook): 0/0 riposo o nessuna scheda, 1/0 da fare o in corso, 1/1 fatto
+  const w = workoutPct ? workoutPct(ds) : null;
+  if (w && w.total > 0) { total += w.total; done += Math.min(w.done, w.total); }
+
   if (total === 0) return 0;
   return Math.round((done / total) * 100);
 }
@@ -220,9 +227,9 @@ function exportBackup() {
 }
 
 export {
-  SUPA_URL, SUPA_KEY, sb, SK, S, curUser, curScreen, isProgrammaticScroll, selectedDate, mMode, editId, APP_VERSION, SETTINGS, DLG,
+  SUPA_URL, SUPA_KEY, sb, SK, S, curUser, curScreen, lastMainScreen, isProgrammaticScroll, selectedDate, mMode, editId, APP_VERSION, SETTINGS, DLG,
   lastTopPct, focusMode,
-  setS, setCurUser, setCurScreen, setIsProgrammaticScroll, setSelectedDateOnly, setMMode, setEditId, setAllDaysLoaded, setLastTopPct,
+  setS, setCurUser, setCurScreen, setLastMainScreen, setIsProgrammaticScroll, setSelectedDateOnly, setMMode, setEditId, setAllDaysLoaded, setLastTopPct,
   setStateHooks, setSelectedDate, load, persist, getDay, ensureSlotArrays, atdDoneCount, activeHabits, getImpegniDelGiorno,
   calcPct, calcAvg, updateTopProgressBar, toggleFocusMode, calcHabitStreak, toggleSidebar, exportBackup
 };

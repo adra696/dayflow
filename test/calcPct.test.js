@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { S, setStateHooks, getDay, calcPct, calcAvg } from '../js/state.js';
 import { ensureEventi } from '../js/calendario.js';
 import { todayStr, offsetDate } from '../js/utils.js';
+import { workoutPctItem } from '../js/allenamenti-data.js';
 
 setStateHooks({ ensureEventi });
 
@@ -92,6 +93,51 @@ test('calcPct: mix abitudine + compito + impegno, arrotondato', () => {
   d.abitudini.a = { completato: true };
   d.attivitaDelGiorno.compiti = ['x', '', ''];
   assert.equal(calcPct(MON), 33); // 1 su 3
+});
+
+test('calcPct: voce allenamento dall\'hook workoutPct (1/1 fatto, 1/0 da fare, 0/0 o null = nessuna voce)', () => {
+  S.habits = [habit('a')];
+  getDay(MON).abitudini.a = { completato: true };
+  let item = { total: 1, done: 1 };
+  setStateHooks({ ensureEventi, workoutPct: () => item });
+  try {
+    assert.equal(calcPct(MON), 100);               // abitudine + allenamento fatto
+    item = { total: 1, done: 0 };
+    assert.equal(calcPct(MON), 50);                // allenamento da fare / in corso
+    item = { total: 0, done: 0 };
+    assert.equal(calcPct(MON), 100);               // riposo o nessuna scheda: nessuna voce
+    item = null;
+    assert.equal(calcPct(MON), 100);
+  } finally { setStateHooks({ ensureEventi }); }
+});
+
+test('calcPct: senza hook workoutPct nessuna voce allenamento; il giorno mai aperto resta null', () => {
+  S.habits = [habit('a')];
+  getDay(MON);
+  assert.equal(calcPct(MON), 0);
+  setStateHooks({ ensureEventi, workoutPct: () => ({ total: 1, done: 1 }) });
+  try { assert.equal(calcPct(TUE), null); } finally { setStateHooks({ ensureEventi }); }
+});
+
+test('calcPct: hook con workoutPctItem reale (sessione finita, riposo, passato senza sessione)', () => {
+  const TODAY = '2024-01-02';
+  const plans = [{ id: 'p', nome: 'Petto', giorni: [1, 2, 3], stato: 'attiva', esercizi: [] }];
+  const sessions = {
+    [MON]: { data: MON, inizio: '2024-01-01T17:00:00Z', fine: '2024-01-01T18:00:00Z', riposo: false, esercizi: [] },
+    [TUE]: { data: TUE, riposo: true, esercizi: [] }
+  };
+  const now = Date.parse('2024-01-02T12:00:00Z');
+  setStateHooks({ ensureEventi, workoutPct: ds => workoutPctItem(ds, TODAY, sessions[ds] || null, plans, now) });
+  try {
+    S.habits = [habit('a')];
+    getDay(MON); getDay(TUE); getDay(WED); getDay('2023-12-27');
+    assert.equal(calcPct(MON), 50);          // abitudine non fatta + allenamento finito
+    assert.equal(calcPct(TUE), 0);           // riposo: solo l'abitudine
+    assert.equal(calcPct(WED), 0);           // futuro con scheda: 0 su 2
+    delete sessions[MON];
+    assert.equal(calcPct(MON), 0);           // passato senza sessione: nessuna voce, il passato non si riscrive
+    assert.equal(calcPct('2023-12-27'), 0);
+  } finally { setStateHooks({ ensureEventi }); }
 });
 
 test('calcAvg: media solo sui giorni aperti; i giorni mai aperti non contano', () => {
