@@ -1,4 +1,4 @@
-const CACHE = 'dayflow-v33';
+const CACHE = 'dayflow-v36';
 const STATIC = [
   './',
   './index.html',
@@ -26,6 +26,7 @@ const STATIC = [
   './js/discover.js',
   './js/discover-topics.js',
   './js/discover-settings.js',
+  './js/theme.js',
   './js/settings.js',
   './js/launcher.js',
   './js/allenamenti-data.js',

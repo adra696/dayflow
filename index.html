@@ -28,6 +28,10 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/screens.css">
   <link rel="stylesheet" href="css/desktop.css">
+  <!-- Prima del primo paint: tema scelto in Impostazioni → Aspetto (vedi js/theme.js) e, se c'è una sessione
+       Supabase salvata, html.has-session nasconde il modulo di login finché app.js non ha controllato la sessione
+       (tolta da app.js; dopo 5 s si toglie comunque, così il login ricompare se l'avvio si blocca) -->
+  <script>(function () { var r = document.documentElement; try { var t = JSON.parse(localStorage.getItem('dayflow_theme') || 'null'); if (t && t.theme && t.theme !== 'grafite') r.dataset.theme = t.theme; if (t && t.accent && t.accent !== 'viola') r.dataset.accent = t.accent; } catch (e) { } try { if (localStorage.getItem('sb-iqlxjazrshqzqrltkjoz-auth-token')) { r.classList.add('has-session'); setTimeout(function () { r.classList.remove('has-session'); }, 5000); } } catch (e) { } })();</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="modulepreload" href="js/utils.js">
   <link rel="modulepreload" href="js/state.js">
@@ -45,6 +49,7 @@
   <link rel="modulepreload" href="js/discover.js">
   <link rel="modulepreload" href="js/discover-topics.js">
   <link rel="modulepreload" href="js/discover-settings.js">
+  <link rel="modulepreload" href="js/theme.js">
   <link rel="modulepreload" href="js/settings.js">
   <link rel="modulepreload" href="js/launcher.js">
   <link rel="modulepreload" href="js/allenamenti-data.js">
@@ -154,6 +159,7 @@
             <button class="icon-btn settings-btn" onclick="openSettings()" aria-label="Impostazioni" title="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg></button>
           </div>
         </div>
+        <div id="hoggi-tasks"></div>
         <div class="section-head"><span class="section-label" id="habit-count-lbl">Abitudini</span><button class="focus-btn" id="focus-toggle-btn" onclick="toggleFocusMode()">focus</button></div>
         <div id="hoggi-list"></div>
       </div>

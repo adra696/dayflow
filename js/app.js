@@ -28,6 +28,7 @@ import {
   setFeedModel, setFeedModelFromInput, setFeedArea, saveFeedProfile, regenFeedProfile, removeFeedPref,
   setFeedTtsVoice, testFeedTtsVoice, refreshTtsVoices, setFeedTtsEngine, setFeedTtsCloudVoice, testFeedTtsCloud, refreshTtsCloudVoices
 } from './discover-settings.js';
+import { applyTheme, setTheme, setAccent } from './theme.js';
 import { openSettings, closeSettings, settingsOverlayClick, settingsGo, settingsOpenPage, settingsBack, renderSettingsSync, settingsSyncNow } from './settings.js';
 import {
   setLauncherHooks, initLauncher, screenById, isMainScreen, mainScreenIds, renderSecondary, showSecondaryScreen,
@@ -64,6 +65,9 @@ function autoOpenWorkout() {
   if (Date.now() > autoOpenUntil || curScreen !== 'oggi' || SETTINGS.open || DLG.open) return;
   if (wkTodayActive()) goScreen('allenamenti');
 }
+
+// Tema: gli attributi su <html> li mette già lo script inline in <head>; qui allinea <meta name="theme-color">
+applyTheme();
 
 async function initApp(user) {
   if (curUser && curUser.id === user.id) return;
@@ -153,6 +157,9 @@ sb.auth.onAuthStateChange(async (event, session) => {
     }
   } catch (e) {
     console.error('getSession error', e);
+  } finally {
+    // Sessione controllata: initApp ha già nascosto il login, altrimenti il modulo torna visibile
+    document.documentElement.classList.remove('has-session');
   }
 })();
 
@@ -417,7 +424,9 @@ Object.assign(window, {
   setFeedTtsVoice,        // discover-settings.js
   setFeedTtsCloudVoice,   // discover-settings.js
   setFeedTtsEngine,       // discover-settings.js
+  setAccent,              // theme.js
   setSelectedDate,        // state.js
+  setTheme,               // theme.js
   settingsBack,           // settings.js
   settingsGo,             // settings.js
   settingsOpenPage,       // settings.js
