@@ -1,0 +1,167 @@
+// Funzioni pure del Coach (js/coach-data.js): modulo senza import, quindi niente test/setup.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  COACH_MSGS_MAX, COACH_NOTE_TITLE_MAX, COACH_NOTE_TEXT_MAX, COACH_SUGGESTIONS,
+  escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget,
+  normalizeMessage, sortMessages, mergeHistory, appendMessages,
+  coachTextBlocks, coachTextHTML, coachErrorMessage,
+  ambitoLabel, normalizeNote, normalizeNotes, validateNoteDraft, coachModelValue
+} from '../js/coach-data.js';
+
+const T = s => `2026-12-01T10:00:${String(s).padStart(2, '0')}.000Z`;
+const msg = (id, ruolo, s, extra = {}) => ({ id, ruolo, testo: `${ruolo} ${s}`, azioni: [], created_at: T(s), ...extra });
+
+// ── escape e blocchi ──
+test('escCoach: tutti i caratteri pericolosi', () => {
+  assert.equal(escCoach(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');
+  assert.equal(escCoach(null), '');
+});
+
+test('coachTextBlocks: paragrafi, elenchi puntati e numerati, titoletti', () => {
+  const b = coachTextBlocks('Ciao!\nSeconda riga\n\n- uno\n* due\n• tre\n\n1. primo\n2) secondo\n\n## Note\nFine');
+  assert.deepEqual(b, [
+    { type: 'p', text: 'Ciao!\nSeconda riga' },
+    { type: 'ul', items: ['uno', 'due', 'tre'] },
+    { type: 'ol', items: ['primo', 'secondo'] },
+    { type: 'h', text: 'Note' },
+    { type: 'p', text: 'Fine' }
+  ]);
+});
+
+test('coachTextBlocks: elenco subito dopo un paragrafo, riga rientrata = continuazione, CRLF', () => {
+  assert.deepEqual(coachTextBlocks('Ecco:\r\n- a\r\n  segue\r\n- b\r\nDopo'), [
+    { type: 'p', text: 'Ecco:' },
+    { type: 'ul', items: ['a segue', 'b'] },
+    { type: 'p', text: 'Dopo' }
+  ]);
+  assert.deepEqual(coachTextBlocks(''), []);
+  // "**grassetto**" a inizio riga non è un elenco; "-5 kg" nemmeno
+  assert.deepEqual(coachTextBlocks('**Squat** 3x8\n-5 kg'), [{ type: 'p', text: '**Squat** 3x8\n-5 kg' }]);
+});
+
+test('coachTextHTML: tutto escapato, solo grassetto e struttura come HTML', () => {
+  const h = coachTextHTML('<script>alert(1)</script> **forte**\n\n- <b>x</b>\n- "y"');
+  assert.equal(h, '<p>&lt;script&gt;alert(1)&lt;/script&gt; <strong>forte</strong></p><ul><li>&lt;b&gt;x&lt;/b&gt;</li><li>&quot;y&quot;</li></ul>');
+  assert.ok(!/<(script|b|img)/i.test(coachTextHTML('<img src=x onerror=alert(1)>\n- <b>z</b>')));
+  assert.equal(coachTextHTML('a\nb'), '<p>a<br>b</p>');
+  assert.equal(coachTextHTML('## <i>T</i>'), '<p class="coach-h">&lt;i&gt;T&lt;/i&gt;</p>');
+});
+
+// ── azioni ──
+test('normalizeAction: proposta, nota con op, tipi sconosciuti scartati', () => {
+  assert.deepEqual(normalizeAction({ tipo: 'proposta', id: 'p1', titolo: ' Gambe B ' }), { tipo: 'proposta', id: 'p1', titolo: 'Gambe B' });
+  assert.deepEqual(normalizeAction({ tipo: 'nota', id: 'n1', titolo: 'Spalla', op: 'aggiornata' }), { tipo: 'nota', id: 'n1', titolo: 'Spalla', op: 'aggiornata' });
+  assert.equal(normalizeAction({ tipo: 'nota', id: 'n1', titolo: 'x', op: 'boh' }).op, 'salvata');
+  assert.equal(normalizeAction({ tipo: 'pasto', id: 'x' }), null);
+  assert.equal(normalizeAction(null), null);
+  assert.deepEqual(normalizeActions([{ tipo: 'x' }, { tipo: 'proposta', id: 'a', titolo: 'A' }]), [{ tipo: 'proposta', id: 'a', titolo: 'A' }]);
+  assert.deepEqual(normalizeActions('no'), []);
+});
+
+test('actionLabel / actionTarget', () => {
+  assert.equal(actionLabel({ tipo: 'proposta', id: 'p', titolo: 'Gambe B' }), '📋 Proposta scheda «Gambe B»');
+  assert.equal(actionLabel({ tipo: 'nota', id: 'n', titolo: 'Spalla', op: 'salvata' }), '📝 Nota salvata «Spalla»');
+  assert.equal(actionLabel({ tipo: 'nota', id: 'n', titolo: 'Spalla', op: 'archiviata' }), '📝 Nota archiviata «Spalla»');
+  assert.equal(actionLabel({ tipo: 'nota', id: 'n', titolo: '', op: 'aggiornata' }), '📝 Nota aggiornata');
+  assert.equal(actionTarget({ tipo: 'proposta' }), 'schede');
+  assert.equal(actionTarget({ tipo: 'nota' }), 'note');
+  assert.equal(actionTarget({ tipo: 'altro' }), null);
+});
+
+// ── messaggi e cronologia ──
+test('normalizeMessage: ruolo, testo, azioni solo sul coach, id e data validi', () => {
+  assert.deepEqual(normalizeMessage({ id: 'a', ruolo: 'coach', testo: 'ok', azioni: [{ tipo: 'proposta', id: 'p', titolo: 'X' }, { tipo: 'zzz' }], created_at: T(1) }),
+    { id: 'a', ruolo: 'coach', testo: 'ok', azioni: [{ tipo: 'proposta', id: 'p', titolo: 'X' }], created_at: T(1) });
+  assert.deepEqual(normalizeMessage({ id: null, ruolo: 'utente', testo: 'ciao', azioni: [{ tipo: 'proposta', id: 'p' }], created_at: 'boh' }),
+    { id: null, ruolo: 'utente', testo: 'ciao', azioni: [], created_at: null });
+  assert.equal(normalizeMessage({ ruolo: 'admin', testo: 'x' }), null);
+  assert.equal(normalizeMessage({ ruolo: 'coach' }), null);
+  assert.equal(normalizeMessage({ ruolo: 'coach', testo: 'x'.repeat(9000) }).testo.length, 8000);
+});
+
+test('sortMessages: ordine cronologico, a parità utente prima del coach', () => {
+  const out = sortMessages([msg('c', 'coach', 5), msg('u', 'utente', 5), msg('z', 'coach', 1)]);
+  assert.deepEqual(out.map(m => m.id), ['z', 'u', 'c']);
+});
+
+test('mergeHistory: il remoto è autorevole, restano le righe senza id e quelle in keepIds', () => {
+  const cache = [msg('a', 'utente', 1), msg('b', 'coach', 2), msg(null, 'utente', 3), msg(null, 'coach', 4), msg('n1', 'utente', 9), msg('n2', 'coach', 10)];
+  const remote = [msg('a', 'utente', 1), msg('b', 'coach', 2, { testo: 'remota' })];
+  const out = mergeHistory(cache, remote, { keepIds: new Set(['n1', 'n2']) });
+  assert.deepEqual(out.map(m => m.id), ['a', 'b', null, null, 'n1', 'n2']);
+  assert.equal(out[1].testo, 'remota'); // a parità di id vince il remoto
+  // senza keepIds le righe con id assenti dal remoto (cancellate altrove) spariscono
+  assert.deepEqual(mergeHistory(cache, remote).map(m => m.id), ['a', 'b', null, null]);
+  // chat svuotata altrove: remoto vuoto
+  assert.deepEqual(mergeHistory([msg('a', 'utente', 1)], []), []);
+});
+
+test('mergeHistory: dedupe per id, righe non valide scartate, ultime max', () => {
+  const remote = [msg('a', 'utente', 1), msg('a', 'utente', 1), { ruolo: 'x' }];
+  assert.deepEqual(mergeHistory([], remote).map(m => m.id), ['a']);
+  const many = Array.from({ length: 70 }, (_, i) => ({ id: 'm' + i, ruolo: i % 2 ? 'coach' : 'utente', testo: 't', created_at: new Date(Date.parse(T(0)) + i * 1000).toISOString() }));
+  const out = mergeHistory(null, many);
+  assert.equal(out.length, COACH_MSGS_MAX);
+  assert.equal(out[0].id, 'm20');
+  assert.equal(mergeHistory([], many, { max: 3 }).length, 3);
+});
+
+test('appendMessages: aggiunge in coda senza doppioni, ultime max', () => {
+  const base = [msg('a', 'utente', 1), msg('b', 'coach', 2)];
+  const out = appendMessages(base, [msg('b', 'coach', 2), msg('c', 'utente', 3), msg(null, 'coach', 4), { bad: 1 }]);
+  assert.deepEqual(out.map(m => m.id), ['a', 'b', 'c', null]);
+  assert.equal(appendMessages(base, [msg('c', 'utente', 3)], 2).length, 2);
+});
+
+// ── errori ──
+test('coachErrorMessage: codici del server, rete, timeout', () => {
+  const m = (e, o) => coachErrorMessage(e, o).msg;
+  assert.match(m({ code: 'http', status: 503, detail: 'dayflow-coach-off' }), /supabase\/sql\/06-coach\.sql/);
+  assert.match(m({ code: 'http', status: 429, detail: 'dayflow-rate' }), /Troppi messaggi/);
+  assert.match(m({ code: 'http', status: 401, detail: 'dayflow-auth' }), /Sessione scaduta/);
+  assert.equal(coachErrorMessage({ code: 'http', status: 401 }).retry, false);
+  assert.match(m({ code: 'network' }, { online: false }), /Sei offline/);
+  assert.match(m({ code: 'network' }), /Connessione/);
+  assert.match(m({ code: 'timeout' }), /in tempo/);
+  assert.match(m({ code: 'http', status: 504, detail: 'Gemini non ha risposto in tempo' }), /in tempo/);
+  assert.match(m({ code: 'http', status: 429, detail: 'Resource exhausted' }), /Gemini/);
+  assert.match(m({ code: 'http', status: 400, detail: 'testo mancante' }), /testo mancante/);
+  assert.match(m({ code: 'http', status: 502 }), /errore 502/);
+  assert.match(m(null), /storto/);
+  // il server che risponde "coach off" vince anche se il dispositivo si dice offline
+  assert.match(m({ code: 'http', status: 503, detail: 'dayflow-coach-off' }, { online: false }), /06-coach/);
+});
+
+// ── note ──
+test('normalizeNote / normalizeNotes: ambito valido, limiti, più recenti prima', () => {
+  assert.deepEqual(normalizeNote({ id: 'n', ambito: 'boh', titolo: '  T  ', testo: 'x', archiviata: 1, created_at: T(1) }),
+    { id: 'n', ambito: 'generale', titolo: 'T', testo: 'x', archiviata: true, created_at: T(1), updated_at: T(1) });
+  assert.equal(normalizeNote({ titolo: 'senza id' }), null);
+  assert.equal(normalizeNote({ id: 'n', titolo: 'x'.repeat(200), testo: 'y'.repeat(5000) }).titolo.length, COACH_NOTE_TITLE_MAX);
+  const list = normalizeNotes([{ id: 'a', titolo: 'A', updated_at: T(1) }, null, { id: 'b', titolo: 'B', updated_at: T(5) }]);
+  assert.deepEqual(list.map(n => n.id), ['b', 'a']);
+  assert.equal(ambitoLabel('nutrizione'), 'Nutrizione');
+  assert.equal(ambitoLabel('x'), 'Generale');
+});
+
+test('validateNoteDraft: titolo obbligatorio, limiti della tabella', () => {
+  assert.deepEqual(validateNoteDraft({ titolo: ' Spalla ', testo: ' dolore ', ambito: 'allenamento' }),
+    { ok: true, errors: [], value: { titolo: 'Spalla', testo: 'dolore', ambito: 'allenamento' } });
+  assert.equal(validateNoteDraft({ titolo: '', testo: '' }).ok, false);
+  assert.equal(validateNoteDraft({ titolo: 'x'.repeat(COACH_NOTE_TITLE_MAX + 1) }).ok, false);
+  assert.equal(validateNoteDraft({ titolo: 'x', testo: 'y'.repeat(COACH_NOTE_TEXT_MAX + 1) }).ok, false);
+  assert.equal(validateNoteDraft({ titolo: 'x', ambito: 'boh' }).value.ambito, 'generale');
+});
+
+test('coachModelValue: regex del server, vuoto = come Discover', () => {
+  assert.equal(coachModelValue('gemini-2.5-flash'), 'gemini-2.5-flash');
+  assert.equal(coachModelValue(' gemini-3-pro-preview '), 'gemini-3-pro-preview');
+  assert.equal(coachModelValue(''), '');
+  assert.equal(coachModelValue('../evil'), '');
+  assert.equal(coachModelValue(null), '');
+});
+
+test('COACH_SUGGESTIONS: i tre suggerimenti dello stato vuoto', () => {
+  assert.equal(COACH_SUGGESTIONS.length, 3);
+});

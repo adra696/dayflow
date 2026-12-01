@@ -126,7 +126,9 @@ Al posto del connettore Claude: la chat sta **dentro DayFlow** e usa Gemini tram
   - `coach_notes (id, user_id, ambito 'allenamento'|'nutrizione'|'generale', titolo, testo, archiviata, created_at, updated_at)`: la memoria del Coach tra una chat e l'altra; visibili e modificabili anche in app (Impostazioni → Allenamenti → Note del Coach).
   - `coach_messages (id, user_id, ruolo 'utente'|'coach', testo, azioni jsonb, created_at)`: cronologia della chat.
   - RLS `user_id = auth.uid()` su entrambe.
-- **Modello**: quello scelto nelle impostazioni Discover (default Flash); da valutare un modello più forte solo per il Coach.
+- **Modello**: selettore dedicato "Modello Coach" in Impostazioni → Allenamenti (`localStorage` `dayflow_coach_model`; vuoto = modello di Discover, default Flash), inviato alla funzione che lo valida con la stessa regex e passa per `callGemini()` (fallback modello). `thinkingConfig` come il proxy. Nel ciclo strumenti la funzione rimanda a Gemini il `content` del modello **intero** (parti `functionCall` con le loro `thoughtSignature`), obbligatorio per Gemini 3 e innocuo per 2.5.
+- **Risposta**: tutta insieme (niente streaming). In attesa, indicatore "Il Coach sta pensando…".
+- **Cronologia**: ultime 30 battute di `coach_messages` a ogni messaggio; il resto della memoria sta nelle note.
 
 ## 5. File toccati (fase 1)
 

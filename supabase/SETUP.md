@@ -139,6 +139,29 @@ select sum(inserted) from public.feed_runs where kind = 'tts' and started_at >= 
 
 ---
 
+## 9. Allenamenti e Coach
+
+1. **Allenamenti** (fase 1): SQL Editor → nuova query → incolla tutto `sql/05-allenamenti.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `tabelle = 3`, `policy = 12`, `trigger = 2`, `funzione = 1`.
+2. **Coach** (fase 2, dopo il passo 1): SQL Editor → nuova query → incolla tutto `sql/06-coach.sql` → **Run** (se compare l'avviso RLS, scegli l'opzione che lo attiva). Si può rieseguire. L'ultima query deve restituire `tabelle = 2`, `policy = 7`, `trigger = 1`.
+   Crea `coach_notes` (memoria del Coach: note per ambito `allenamento` / `nutrizione` / `generale`, archiviabili) e `coach_messages` (cronologia della chat, con le azioni del Coach in `azioni`). RLS: ognuno vede e scrive solo le proprie righe, anche quando scrive la funzione (usa il JWT dell'utente).
+3. Ripubblica la funzione: **Edge Functions** → `generate-feed` → scheda **Code** → incolla tutto il nuovo `functions/generate-feed/index.ts` → **Deploy**. Verify JWT resta disattivato. Il segreto `SUPABASE_ANON_KEY` c'è già in ogni Edge Function: non va aggiunto.
+
+Come funziona il **mode `coach`** (JWT dell'utente, massimo 60 messaggi all'ora):
+- Richiesta `{ mode: 'coach', text, model? }`: `text` da 1 a 2000 caratteri; `model` facoltativo (altrimenti `GEMINI_MODEL` o `gemini-2.5-flash`), con lo stesso sostituto automatico se è ritirato.
+- La funzione legge le ultime 30 battute di `coach_messages` e le note attive di `coach_notes`, poi chiama Gemini con gli strumenti `storico_allenamenti`, `schede`, `cardio`, `proponi_scheda` (scheda validata come nell'app e inserita in `workout_plans` con `stato = 'proposta'`, `fonte = 'coach'`, al massimo 3 per messaggio), `leggi_note`, `salva_nota`, `aggiorna_nota`, `archivia_nota`; al massimo 5 giri di strumenti, poi una risposta solo testo. Tutte le letture e scritture usano il **JWT dell'utente** (valgono le RLS); nessuno strumento cancella o modifica schede, sessioni o cardio.
+- Risposta `200 { testo, azioni, messaggi, model }`: `azioni` = `[{ tipo: 'proposta', id, titolo }` | `{ tipo: 'nota', id, titolo, op: 'salvata' | 'aggiornata' | 'archiviata' }]`, `messaggi` = le due righe salvate in `coach_messages` (utente e coach: `id, ruolo, testo, azioni, created_at`), header `x-dayflow-model` con il modello usato. Se Gemini fallisce non viene salvato nessun messaggio (ma le note/proposte scritte prima dell'errore restano).
+- Errori (`{ error: { message } }`): `503 dayflow-coach-off` (manca `sql/06-coach.sql`), `429 dayflow-rate` (più di 60 messaggi in un'ora), `401 dayflow-auth`, `400` testo mancante o troppo lungo, `500` se manca `SUPABASE_ANON_KEY`; gli errori di Gemini tornano con il loro status (429, 5xx…).
+- Ogni messaggio (anche fallito) è registrato in `feed_runs` con `kind = 'coach'` e `detail` = modello, `rounds`, strumenti chiamati, token (`usage`) ed eventuale errore.
+
+Controllo:
+
+```sql
+select started_at, ok, ms, detail->>'model' as model, detail->'rounds' as giri, detail->'tools' as strumenti, detail->>'error' as errore
+from public.feed_runs where kind = 'coach' order by started_at desc limit 20;
+```
+
+---
+
 ## Note
 
 - **Quota Gemini**: ogni generazione fa una chiamata con ricerca per argomento. Al mattino, con 4 argomenti, sono 4 chiamate, più una per ogni storia seguita (massimo 6) e una senza ricerca per il profilo dei gusti (al massimo una a settimana). Le richieste "more" e "profile" dall'app sono al massimo 6 all'ora ciascuna.

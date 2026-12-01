@@ -130,7 +130,7 @@ body {
   -webkit-touch-callout: none
 }
 
-/* eccezioni: dove si scrive e dove si legge un testo da poter copiare (articolo e chat di Discover) */
+/* eccezioni: dove si scrive e dove si legge un testo da poter copiare (articolo e chat di Discover, chat e note del Coach) */
 input,
 textarea,
 [contenteditable],
@@ -138,7 +138,9 @@ textarea,
 .article h3,
 .article p,
 .art-tldr li,
-.chat-msg {
+.chat-msg,
+.coach-bubble,
+.coach-note-text {
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default

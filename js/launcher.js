@@ -12,7 +12,8 @@ const SCREENS = [
   { id: 'oggi', label: 'Oggi', icon: '☀️', main: true },
   { id: 'recap', label: 'Discover', icon: '📰', main: true },
   { id: 'calendario', label: 'Calendario', icon: '📅', main: true },
-  { id: 'allenamenti', label: 'Allenamenti', icon: '🏋️', main: false }
+  { id: 'allenamenti', label: 'Allenamenti', icon: '🏋️', main: false },
+  { id: 'coach', label: 'Coach', icon: '💬', main: false }
 ];
 
 function screenById(id) { return SCREENS.find(s => s.id === id) || null; }

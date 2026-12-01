@@ -404,4 +404,18 @@
     border-radius: 50%;
     background: var(--orange);
   }
+
+  /* Coach: stessi margini laterali delle altre schermate, campo senza spazio per la maniglia (solo mobile) */
+  .coach-log {
+    padding: 4px 40px 16px;
+  }
+
+  .coach-composer {
+    padding: 12px 40px 16px;
+  }
+
+  .coach-bubble,
+  .coach-acts {
+    max-width: 75%;
+  }
 }

@@ -530,6 +530,16 @@ function wkOnRemote(kinds) {
   wakeSync(); tickEnsure();
   refreshWkSettings();
 }
+// Segmento da mostrare all'apertura (Coach: "📋 Proposta scheda" → Schede, tramite hook di app.js che poi
+// chiama goScreen('allenamenti')). Se la schermata è già aperta la ridisegna subito, in cima.
+function wkOpenSegment(seg) {
+  if (!['oggi', 'schede', 'storico'].includes(seg)) return;
+  WKUI.seg = seg; WKUI.hist = null; WKUI.picker = false;
+  if (curScreen === 'allenamenti') {
+    rerender();
+    const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
+  }
+}
 // app.js a ogni cambio di schermata (goScreen, swipe del carosello)
 function wkScreenChanged() {
   if (curScreen !== 'allenamenti') { WKUI.picker = false; clearTimeout(WKUI.pendingT); WKUI.pending = false; }
@@ -593,9 +603,10 @@ function wkSettingsHTML() {
       ? 'Le tabelle degli allenamenti non ci sono ancora su Supabase: esegui supabase/sql/05-allenamenti.sql nello SQL Editor, poi tocca «Riprova ora». Fino ad allora schede, sessioni e cardio restano solo su questo dispositivo.'
       : 'Schede, sessioni e cardio hanno tabelle proprie su Supabase e si salvano da soli.');
 }
+// Solo la parte allenamenti della pagina (#wk-set-main, settings.js): la sezione del Coach (#coach-set) resta
 function refreshWkSettings() {
-  const el = $('settings-pg-allenamenti');
-  if (el && !el.hidden && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) el.innerHTML = wkSettingsHTML();
+  const pg = $('settings-pg-allenamenti'), el = $('wk-set-main');
+  if (pg && el && !pg.hidden && !(document.activeElement && el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) el.innerHTML = wkSettingsHTML();
 }
 function wkSetDefaultRest(v) { const n = parseInt(v, 10); if (Number.isFinite(n)) wkSetPref('restDefault', Math.max(0, Math.min(600, n))); }
 function wkToggleSound() { wkSetPref('sound', !wkPref('sound')); refreshWkSettings(); }
@@ -639,5 +650,6 @@ function initAllenamenti() {
 
 export {
   setAllenamentiHooks, initAllenamenti, renderAllenamenti, wkOnRemote, wkOnStatus, wkScreenChanged, wkOnLogout, wkResetUI,
-  wkUpdateBadge, wkSettingsHTML, wkSettingsRootVal, wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow
+  wkUpdateBadge, wkSettingsHTML, wkSettingsRootVal, wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow,
+  wkOpenSegment
 };

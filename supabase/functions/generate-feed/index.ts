@@ -18,6 +18,9 @@
 //      "Ascolta": 200 { audio: base64 MP3, chars, voice } (limite MAX_TTS_PER_HOUR a utente e
 //      TTS_MONTH_CAP caratteri al mese per tutto il progetto);
 //    { mode: 'tts-voices' } → { voices: [{ name, gender }], monthChars, cap, defaultVoice }.
+//    { mode: 'coach', text, model? } → Coach di Allenamenti (Gemini con strumenti, letture e
+//      scritture con il JWT dell'utente, quindi con le sue RLS): 200 { testo, azioni, messaggi, model }
+//      (limite MAX_COACH_PER_HOUR; 503 'dayflow-coach-off' se manca sql/06-coach.sql).
 //
 // Al mattino, per ogni utente: profilo dei gusti (se serve), notizie, poi le storie seguite
 // (feed_follows): le novità finiscono in feed_items con follow_id valorizzato.
@@ -42,6 +45,7 @@ const THINKING = Deno.env.get('GEMINI_THINKING') || 'off';
 const CRON_SECRET = Deno.env.get('FEED_CRON_SECRET') ?? '';
 const SB_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SB_SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const SB_ANON = Deno.env.get('SUPABASE_ANON_KEY') ?? ''; // client del Coach con il JWT dell'utente
 const API = 'https://generativelanguage.googleapis.com/v1beta/';
 const TTS_KEY = Deno.env.get('GOOGLE_TTS_KEY') ?? '';
 // Service account (JSON della chiave, preferito): alcuni progetti rifiutano le chiavi API con
@@ -70,6 +74,18 @@ const TTS_MAX_CHARS = 1500;      // per richiesta (il limite di Google è 5000 b
 const TTS_MONTH_CAP = Number(Deno.env.get('TTS_MONTH_CAP')) || 900_000; // tutti gli utenti insieme
 const MAX_TTS_PER_HOUR = 400;    // pezzi di articolo a utente
 const TTS_VOICES_TTL = 24 * 3600_000;
+// Coach (Allenamenti)
+const MAX_COACH_PER_HOUR = 60;   // messaggi a utente
+const COACH_TEXT_MAX = 2000;     // caratteri del messaggio dell'utente
+const COACH_HISTORY = 30;        // battute precedenti mandate a Gemini
+const COACH_NOTES_MAX = 50;      // note attive nella systemInstruction
+const COACH_NOTE_PROMPT_CHARS = 800; // testo di ogni nota nella systemInstruction (intero con leggi_note)
+const COACH_MAX_ROUNDS = 5;      // giri di strumenti per messaggio, poi una risposta senza strumenti
+const COACH_MAX_PROPOSALS = 3;   // proposte di scheda per messaggio
+const COACH_CALL_TIMEOUT = 60_000;
+const COACH_DEADLINE_MS = 80_000; // oltre, niente altri strumenti: si chiede subito la risposta
+const COACH_TEMPERATURE = 0.6;
+const COACH_SESSIONS_MAX = 60;   // sessioni restituite da storico_allenamenti
 
 const TYPES = ['notizia', 'analisi', 'curiosita', 'da_tenere_docchio'] as const;
 const AREAS: Record<string, string> = {
@@ -112,6 +128,22 @@ const SOURCE_RULES = `FONTI:
 - Preferisci testate giornalistiche affermate, agenzie di stampa e fonti primarie (enti, aziende, studi, documenti ufficiali).
 - Evita aggregatori, blog SEO, siti che ripubblicano comunicati stampa, contenuti sponsorizzati.
 - Stesso fatto riportato da più testate = UNA sola voce, basata su tutte quelle fonti (non una voce per testata).`;
+
+// Istruzioni del Coach (mode 'coach'); data di oggi e note salvate sono aggiunte da coachSystem().
+const COACH_PROMPT = `Sei il personal trainer di DayFlow, un'app per abitudini e allenamenti. Parli con una sola persona, l'utente dell'app.
+
+COME LAVORI:
+- Prima di proporre una scheda o dei carichi consulta le note salvate e lo storico con gli strumenti (storico_allenamenti, schede, cardio, leggi_note). Non inventare dati: se uno strumento non restituisce nulla, dillo.
+- Progressione dei carichi basata su quanto l'utente ha fatto davvero (le ultime serie FATTE nello storico), non sui valori previsti dalla scheda.
+- Le schede entrano solo come PROPOSTE (strumento proponi_scheda): l'utente le vede in Allenamenti → Schede e decide se accettarle. Dillo quando ne proponi una. Se proponi_scheda restituisce errori, correggi e riprova.
+- Salva come nota (salva_nota) i fatti stabili utili in futuro: obiettivi, infortuni, preferenze, attrezzatura, disponibilità di tempo e giorni. Se una nota esistente è superata aggiornala (aggiorna_nota) o archiviala (archivia_nota) invece di crearne un doppione. Non salvare chiacchiere o cose che valgono solo oggi.
+- Non puoi cancellare né modificare schede, sessioni o cardio: se l'utente lo chiede, spiegagli come farlo nell'app.
+- Niente consigli medici: per dolori, infortuni o problemi di salute suggerisci di sentire un medico o un fisioterapista.
+
+COME RISPONDI:
+- In italiano, in breve, con tono diretto e incoraggiante, senza sensi di colpa.
+- Testo semplice: niente markdown pesante (niente titoli, grassetti o tabelle); al massimo elenchi con righe che iniziano con "- ".
+- Pesi in kg, ripetizioni come "kg×ripetizioni" (es. 60×8). Giorni della settimana: 1 = lunedì … 7 = domenica.`;
 
 const DEFAULT_TOPICS: Topic[] = [
   { id: 'tech', label: 'Tech' }, { id: 'sport', label: 'Sport' },
@@ -169,12 +201,13 @@ Deno.serve(async req => {
   const { data: userData, error: authErr } = await admin.auth.getUser(token);
   const user = userData?.user;
   if (authErr || !user) return json({ error: { message: 'dayflow-auth' } }, 401);
-  const MODES = ['proxy', 'models', 'profile', 'tts', 'tts-voices'];
+  const MODES = ['proxy', 'models', 'profile', 'tts', 'tts-voices', 'coach'];
   const mode = typeof body.mode === 'string' && MODES.includes(body.mode) ? body.mode : 'more';
   if ((mode === 'tts' || mode === 'tts-voices') && !TTS_ON) return json({ error: { message: 'dayflow-tts-off' } }, 503);
   // tts-voices: niente limite orario (elenco in cache, nessun costo) e nessuna riga in feed_runs
   if (mode !== 'tts-voices') {
-    const limit = mode === 'more' || mode === 'profile' ? MAX_MORE_PER_HOUR : mode === 'tts' ? MAX_TTS_PER_HOUR : MAX_PROXY_PER_HOUR;
+    const limit = mode === 'more' || mode === 'profile' ? MAX_MORE_PER_HOUR : mode === 'tts' ? MAX_TTS_PER_HOUR
+      : mode === 'coach' ? MAX_COACH_PER_HOUR : MAX_PROXY_PER_HOUR;
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await admin.from('feed_runs').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('kind', mode).gte('started_at', since);
@@ -183,6 +216,7 @@ Deno.serve(async req => {
   try {
     if (mode === 'tts') return await synthTts(admin, user.id, body);
     if (mode === 'tts-voices') return await ttsVoices();
+    if (mode === 'coach') return await coachChat(admin, user.id, token, body);
     if (mode === 'proxy') return await proxyGemini(admin, user.id, body);
     if (mode === 'models') return await listModels(admin, user.id);
     if (mode === 'profile') {
@@ -388,6 +422,626 @@ async function ttsVoices() {
   let monthChars: number | null = null;
   try { monthChars = await ttsMonthChars(); } catch (e) { console.error('tts quota', e); }
   return json({ voices: ttsVoiceCache.voices, monthChars, cap: TTS_MONTH_CAP, defaultVoice: TTS_DEFAULT_VOICE });
+}
+
+// ── Coach ──────────────────────────────────────────────────────────────────
+// body: { mode: 'coach', text (1..2000 caratteri), model? } → 200 { testo, azioni, messaggi, model }
+// + header x-dayflow-model. Gemini con function calling, ciclo strumenti lato server (max
+// COACH_MAX_ROUNDS giri, poi una risposta senza strumenti). Tabelle coach/workout/cardio lette e
+// scritte con un client che usa il JWT dell'utente (RLS attive, niente service role); feed_runs
+// resta su admin. I due messaggi vanno in coach_messages solo se Gemini risponde: se fallisce non
+// si salva nulla (il client ripropone il testo), ma le scritture degli strumenti già fatte restano.
+// Errori: 400 testo mancante/troppo lungo, 503 'dayflow-coach-off' (manca sql/06-coach.sql),
+// 500 SUPABASE_ANON_KEY mancante, errori di Gemini con il loro status ({ error: { message } }).
+
+type CoachNote = { id: string; ambito: string; titolo: string; testo: string };
+type CoachAction = { tipo: 'proposta'; id: string; titolo: string } | { tipo: 'nota'; id: string; titolo: string; op: 'salvata' | 'aggiornata' | 'archiviata' };
+type CoachCtx = { db: SupabaseClient; notes: CoachNote[]; azioni: CoachAction[]; proposals: number };
+class CoachOff extends Error {}
+
+const COACH_AMBITI = ['allenamento', 'nutrizione', 'generale'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Strumenti per Gemini (tipi dello schema in maiuscolo). I limiti numerici sono nelle descrizioni:
+// i valori sono comunque ripuliti da coachRunTool.
+const COACH_TOOLS = [{ functionDeclarations: [
+  {
+    name: 'storico_allenamenti',
+    description: 'Sessioni di allenamento registrate negli ultimi N giorni, dalla più vecchia alla più recente: data, scheda, riposo, durata in minuti, nota e per ogni esercizio le serie FATTE davvero ("kg×ripetizioni") e quante erano previste. Usalo prima di proporre carichi o progressioni.',
+    parameters: { type: 'OBJECT', properties: {
+      giorni: { type: 'INTEGER', description: 'Quanti giorni indietro guardare, da 1 a 120 (default 28).' },
+    } },
+  },
+  {
+    name: 'schede',
+    description: 'Schede di allenamento dell\'utente con esercizi, gruppo di superserie, recupero in secondi e serie (ripetizioni e kg). Senza stato: quelle attive e le proposte in attesa.',
+    parameters: { type: 'OBJECT', properties: {
+      stato: { type: 'STRING', enum: ['attiva', 'proposta', 'archiviata'], description: 'Solo le schede in questo stato.' },
+    } },
+  },
+  {
+    name: 'cardio',
+    description: 'Attività cardio registrate negli ultimi N giorni: data, tipo, minuti, km, kcal, nota.',
+    parameters: { type: 'OBJECT', properties: {
+      giorni: { type: 'INTEGER', description: 'Quanti giorni indietro guardare, da 1 a 120 (default 28).' },
+    } },
+  },
+  {
+    name: 'proponi_scheda',
+    description: 'Crea una PROPOSTA di scheda: l\'utente la vede in Allenamenti → Schede e decide se accettarla (accettandola diventa attiva e sostituisce le schede attive negli stessi giorni). Massimo 3 per messaggio. Se la risposta contiene "errore", correggi e riprova.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        nome: { type: 'STRING', description: 'Nome della scheda, massimo 80 caratteri (es. "Gambe B").' },
+        giorni: { type: 'ARRAY', items: { type: 'INTEGER' }, description: 'Giorni della settimana: 1 = lunedì … 7 = domenica.' },
+        esercizi: {
+          type: 'ARRAY',
+          description: 'Da 1 a 20 esercizi, nell\'ordine di esecuzione.',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              nome: { type: 'STRING', description: 'Nome dell\'esercizio, massimo 80 caratteri.' },
+              gruppo: { type: 'STRING', description: 'Etichetta di superserie (massimo 20 caratteri): esercizi CONSECUTIVI con lo stesso gruppo formano una superserie. Ometti se non è una superserie.' },
+              recupero: { type: 'INTEGER', description: 'Recupero dopo ogni serie, in secondi, da 0 a 600 (default 90).' },
+              nota: { type: 'STRING', description: 'Indicazioni di esecuzione, massimo 500 caratteri.' },
+              serie: {
+                type: 'ARRAY',
+                description: 'Da 1 a 10 serie.',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    reps: { type: 'INTEGER', description: 'Ripetizioni, intero da 0 a 100.' },
+                    kg: { type: 'NUMBER', description: 'Carico in kg da 0 a 500 a passi di 0,25 (0 = corpo libero).' },
+                  },
+                  required: ['reps', 'kg'],
+                },
+              },
+            },
+            required: ['nome', 'serie'],
+          },
+        },
+        nota: { type: 'STRING', description: 'Spiegazione per l\'utente: perché questa scheda e come progredire. Massimo 2000 caratteri.' },
+      },
+      required: ['nome', 'giorni', 'esercizi', 'nota'],
+    },
+  },
+  {
+    name: 'leggi_note',
+    description: 'Note salvate su questo utente, testo completo, più recenti prima.',
+    parameters: { type: 'OBJECT', properties: {
+      ambito: { type: 'STRING', enum: COACH_AMBITI, description: 'Solo le note di questo ambito.' },
+      archiviate: { type: 'BOOLEAN', description: 'true per includere anche le note archiviate.' },
+    } },
+  },
+  {
+    name: 'salva_nota',
+    description: 'Salva una nuova nota stabile sull\'utente (obiettivi, infortuni, preferenze, attrezzatura, disponibilità). Se esiste già una nota sullo stesso tema usa aggiorna_nota.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        ambito: { type: 'STRING', enum: COACH_AMBITI, description: 'Default "generale".' },
+        titolo: { type: 'STRING', description: 'Titolo breve, massimo 120 caratteri.' },
+        testo: { type: 'STRING', description: 'Contenuto, massimo 4000 caratteri.' },
+      },
+      required: ['ambito', 'titolo', 'testo'],
+    },
+  },
+  {
+    name: 'aggiorna_nota',
+    description: 'Sostituisce il testo (e se serve il titolo) di una nota esistente.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'STRING', description: 'id della nota (quello tra parentesi quadre).' },
+        testo: { type: 'STRING', description: 'Nuovo testo completo, massimo 4000 caratteri.' },
+        titolo: { type: 'STRING', description: 'Nuovo titolo, massimo 120 caratteri (facoltativo).' },
+      },
+      required: ['id', 'testo'],
+    },
+  },
+  {
+    name: 'archivia_nota',
+    description: 'Archivia una nota superata: non sarà più nel contesto (non viene cancellata).',
+    parameters: { type: 'OBJECT', properties: { id: { type: 'STRING', description: 'id della nota.' } }, required: ['id'] },
+  },
+] }];
+
+// ── validazione schede: tenere allineato a js/allenamenti-data.js ──
+// (PLAN_LIMITS, normalizePlan, validatePlan e le loro funzioni di supporto: la funzione non può
+// importare file del repo. Stesso formato di esercizi e stessi id "e1", "e2"… del client.)
+const PLAN_LIMITS = Object.freeze({
+  nome: 80, esercizi: 20, serie: 10, repsMax: 100, kgMax: 500, kgStep: 0.25,
+  recuperoMax: 600, recuperoDefault: 90, gruppo: 20, nota: 500, notaCoach: 2000,
+});
+const PLAN_STATI = ['attiva', 'proposta', 'archiviata'];
+const PLAN_FONTI = ['app', 'coach'];
+const wkClamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+// deno-lint-ignore no-explicit-any
+const wkIsObj = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+const wkIsIntIn = (n: number, a: number, b: number) => Number.isInteger(n) && n >= a && n <= b;
+function wkParseNum(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') { const s = v.trim().replace(',', '.'); return s === '' ? NaN : Number(s); }
+  return NaN;
+}
+function wkNormReps(v: unknown, fallback = 0) {
+  const n = wkParseNum(v);
+  return Number.isFinite(n) ? wkClamp(Math.round(n), 0, PLAN_LIMITS.repsMax) : fallback;
+}
+function wkNormKg(v: unknown, fallback = 0) {
+  const n = wkParseNum(v);
+  if (!Number.isFinite(n)) return fallback;
+  return wkClamp(Math.round(n / PLAN_LIMITS.kgStep) * PLAN_LIMITS.kgStep, 0, PLAN_LIMITS.kgMax);
+}
+const wkIsKg = (n: number) => Number.isFinite(n) && n >= 0 && n <= PLAN_LIMITS.kgMax &&
+  Math.abs(n / PLAN_LIMITS.kgStep - Math.round(n / PLAN_LIMITS.kgStep)) < 1e-9;
+function wkNormRecupero(v: unknown) {
+  const n = wkParseNum(v);
+  return Number.isFinite(n) ? wkClamp(Math.round(n), 0, PLAN_LIMITS.recuperoMax) : PLAN_LIMITS.recuperoDefault;
+}
+const wkCleanLine = (v: unknown, max: number) => (typeof v === 'string' || typeof v === 'number')
+  ? String(v).replace(/\s+/g, ' ').trim().slice(0, max) : '';
+const wkCleanText = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : '';
+function wkNormGiorni(v: unknown) {
+  if (!Array.isArray(v)) return [];
+  const set = new Set(v.map(wkParseNum).filter(n => wkIsIntIn(n, 1, 7)));
+  return [...set].sort((a, b) => a - b);
+}
+const wkCleanId = (v: unknown) => (typeof v === 'string' || typeof v === 'number') ? String(v).trim().slice(0, 40) : '';
+function wkNormExercises(list: unknown) {
+  const raw = Array.isArray(list) ? list.slice(0, PLAN_LIMITS.esercizi) : [];
+  const used = new Set<string>();
+  const ids = raw.map(e => {
+    const id = wkCleanId(wkIsObj(e) ? e.id : null);
+    if (!id || used.has(id)) return '';
+    used.add(id);
+    return id;
+  });
+  let k = 1;
+  return raw.map((e, i) => {
+    // deno-lint-ignore no-explicit-any
+    const src: Record<string, any> = wkIsObj(e) ? e : {};
+    let id = ids[i];
+    if (!id) { while (used.has('e' + k)) k++; id = 'e' + k; used.add(id); }
+    const serie = (Array.isArray(src.serie) ? src.serie.slice(0, PLAN_LIMITS.serie) : []).map((s: unknown) => {
+      // deno-lint-ignore no-explicit-any
+      const r: Record<string, any> = wkIsObj(s) ? s : {};
+      return { reps: wkNormReps(r.reps), kg: wkNormKg(r.kg) };
+    });
+    return {
+      id,
+      nome: wkCleanLine(src.nome, PLAN_LIMITS.nome),
+      gruppo: wkCleanLine(src.gruppo, PLAN_LIMITS.gruppo) || null,
+      recupero: wkNormRecupero(src.recupero),
+      nota: wkCleanText(src.nota, PLAN_LIMITS.nota),
+      serie,
+    };
+  });
+}
+// Come normalizePlan del client, senza id/user_id/created_at/updated_at (li crea il database).
+function wkNormalizePlan(p: unknown) {
+  // deno-lint-ignore no-explicit-any
+  const src: Record<string, any> = wkIsObj(p) ? p : {};
+  return {
+    nome: wkCleanLine(src.nome, PLAN_LIMITS.nome),
+    giorni: wkNormGiorni(src.giorni),
+    esercizi: wkNormExercises(src.esercizi),
+    stato: PLAN_STATI.includes(src.stato) ? src.stato as string : 'attiva',
+    fonte: PLAN_FONTI.includes(src.fonte) ? src.fonte as string : 'app',
+    nota_coach: wkCleanText(src.nota_coach, PLAN_LIMITS.notaCoach) || null,
+  };
+}
+function wkValidatePlan(p: unknown): { ok: boolean; errors: string[] } {
+  const L = PLAN_LIMITS;
+  if (!wkIsObj(p)) return { ok: false, errors: ['Scheda mancante'] };
+  const errors: string[] = [];
+
+  const nome = typeof p.nome === 'string' ? p.nome.trim() : '';
+  if (!nome) errors.push('Nome della scheda mancante');
+  else if (nome.length > L.nome) errors.push(`Nome della scheda troppo lungo (massimo ${L.nome} caratteri)`);
+
+  if (p.giorni != null) {
+    if (!Array.isArray(p.giorni) || p.giorni.some((g: unknown) => !wkIsIntIn(wkParseNum(g), 1, 7))) {
+      errors.push('Giorni: solo numeri interi da 1 (lunedì) a 7 (domenica)');
+    }
+  }
+  if (p.stato != null && !PLAN_STATI.includes(p.stato)) errors.push(`Stato non valido: ammessi ${PLAN_STATI.join(', ')}`);
+  if (p.fonte != null && !PLAN_FONTI.includes(p.fonte)) errors.push(`Fonte non valida: ammesse ${PLAN_FONTI.join(', ')}`);
+  if (p.nota_coach != null) {
+    if (typeof p.nota_coach !== 'string') errors.push('Nota del coach: deve essere un testo');
+    else if (p.nota_coach.trim().length > L.notaCoach) errors.push(`Nota del coach troppo lunga (massimo ${L.notaCoach} caratteri)`);
+  }
+
+  if (!Array.isArray(p.esercizi) || !p.esercizi.length) {
+    errors.push('Serve almeno un esercizio');
+    return { ok: false, errors };
+  }
+  if (p.esercizi.length > L.esercizi) errors.push(`Troppi esercizi: massimo ${L.esercizi}`);
+
+  p.esercizi.forEach((e: unknown, i: number) => {
+    if (!wkIsObj(e)) { errors.push(`Esercizio ${i + 1}: formato non valido`); return; }
+    const en = typeof e.nome === 'string' ? e.nome.trim() : '';
+    const tag = `Esercizio ${i + 1}${en ? ` (${en.slice(0, 40)})` : ''}`;
+    if (!en) errors.push(`${tag}: nome mancante`);
+    else if (en.length > L.nome) errors.push(`${tag}: nome troppo lungo (massimo ${L.nome} caratteri)`);
+    if (e.gruppo != null) {
+      if (typeof e.gruppo !== 'string') errors.push(`${tag}: il gruppo di superserie deve essere un testo o null`);
+      else if (e.gruppo.trim().length > L.gruppo) errors.push(`${tag}: gruppo troppo lungo (massimo ${L.gruppo} caratteri)`);
+    }
+    if (e.recupero != null && !wkIsIntIn(wkParseNum(e.recupero), 0, L.recuperoMax)) {
+      errors.push(`${tag}: recupero in secondi, intero da 0 a ${L.recuperoMax}`);
+    }
+    if (e.nota != null) {
+      if (typeof e.nota !== 'string') errors.push(`${tag}: la nota deve essere un testo`);
+      else if (e.nota.trim().length > L.nota) errors.push(`${tag}: nota troppo lunga (massimo ${L.nota} caratteri)`);
+    }
+    if (!Array.isArray(e.serie) || !e.serie.length) { errors.push(`${tag}: serve almeno una serie`); return; }
+    if (e.serie.length > L.serie) errors.push(`${tag}: massimo ${L.serie} serie`);
+    e.serie.forEach((s: unknown, j: number) => {
+      const st = `${tag}, serie ${j + 1}`;
+      if (!wkIsObj(s)) { errors.push(`${st}: formato non valido`); return; }
+      if (!wkIsIntIn(wkParseNum(s.reps), 0, L.repsMax)) errors.push(`${st}: ripetizioni intere da 0 a ${L.repsMax}`);
+      if (s.kg != null && !wkIsKg(wkParseNum(s.kg))) errors.push(`${st}: kg da 0 a ${L.kgMax}, a passi di 0,25`);
+    });
+  });
+
+  return { ok: errors.length === 0, errors };
+}
+// ── fine della parte da tenere allineata ──
+
+// Tabella mancante (sql/05 o sql/06 non eseguito)?
+function isMissingTable(err: { code?: string; message?: string } | null | undefined) {
+  if (!err) return false;
+  return err.code === '42P01' || err.code === 'PGRST205' || /does not exist|could not find the table/i.test(err.message ?? '');
+}
+// Oggi a Roma: ISO, giorno della settimana (1 = lun … 7 = dom) e una data N giorni prima.
+function romeDay() {
+  const { y, m, d } = romeParts();
+  const base = Date.UTC(y, m - 1, d);
+  return {
+    iso: new Date(base).toISOString().slice(0, 10),
+    weekday: ((new Date(base).getUTCDay() + 6) % 7) + 1,
+    minus: (n: number) => new Date(base - n * 86400_000).toISOString().slice(0, 10),
+  };
+}
+const coachDays = (v: unknown) => { const n = Math.round(wkParseNum(v)); return Number.isFinite(n) ? wkClamp(n, 1, 120) : 28; };
+const kgTxt = (v: unknown) => String(Math.round(wkNormKg(v) * 100) / 100);
+
+function coachClient(token: string) {
+  return createClient(SB_URL, SB_ANON, {
+    global: { headers: { Authorization: 'Bearer ' + token } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+// Cronologia (ultime COACH_HISTORY battute, in ordine) e note attive. CoachOff se manca lo SQL 06.
+async function coachLoadContext(db: SupabaseClient) {
+  const [msgs, notes] = await Promise.all([
+    db.from('coach_messages').select('ruolo, testo, created_at').order('created_at', { ascending: false }).limit(COACH_HISTORY),
+    db.from('coach_notes').select('id, ambito, titolo, testo').eq('archiviata', false).order('updated_at', { ascending: false }).limit(COACH_NOTES_MAX),
+  ]);
+  for (const r of [msgs, notes]) {
+    if (isMissingTable(r.error)) throw new CoachOff('dayflow-coach-off');
+    if (r.error) throw new Error('coach: ' + r.error.message);
+  }
+  // deno-lint-ignore no-explicit-any
+  const history = (msgs.data ?? []).slice().reverse().filter((r: any) => typeof r.testo === 'string' && r.testo.trim())
+    // deno-lint-ignore no-explicit-any
+    .map((r: any) => ({ role: r.ruolo === 'coach' ? 'model' : 'user', parts: [{ text: r.testo as string }] }));
+  while (history.length && history[0].role === 'model') history.shift(); // la conversazione parte dall'utente
+  return { history, notes: (notes.data ?? []) as CoachNote[] };
+}
+
+function coachSystem(notes: CoachNote[]) {
+  const day = romeDay();
+  const list = notes.length
+    ? notes.map(n => {
+      const t = n.testo.length > COACH_NOTE_PROMPT_CHARS ? n.testo.slice(0, COACH_NOTE_PROMPT_CHARS) + '… (testo completo con leggi_note)' : n.testo;
+      return `- [${n.id}] (${n.ambito}) ${n.titolo}: ${t.replace(/\s+/g, ' ').trim()}`;
+    }).join('\n')
+    : '(nessuna nota salvata)';
+  return `${COACH_PROMPT}
+
+OGGI: ${romeToday()} (${day.iso}, giorno ${day.weekday} della settimana).
+
+NOTE SALVATE SULL'UTENTE (attive, più recenti prima; l'id è tra parentesi quadre):
+${list}`;
+}
+
+// ── strumenti ──
+// Ogni strumento restituisce un oggetto per Gemini; gli errori sono { errore } e non fermano la richiesta.
+// deno-lint-ignore no-explicit-any
+async function coachRunTool(ctx: CoachCtx, name: string, args: Record<string, any>): Promise<unknown> {
+  try {
+    switch (name) {
+      case 'storico_allenamenti': return await toolStorico(ctx, args);
+      case 'schede': return await toolSchede(ctx, args);
+      case 'cardio': return await toolCardio(ctx, args);
+      case 'proponi_scheda': return await toolProponi(ctx, args);
+      case 'leggi_note': return await toolLeggiNote(ctx, args);
+      case 'salva_nota': return await toolSalvaNota(ctx, args);
+      case 'aggiorna_nota': return await toolAggiornaNota(ctx, args);
+      case 'archivia_nota': return await toolArchiviaNota(ctx, args);
+      default: return { errore: `Strumento sconosciuto: ${name}` };
+    }
+  } catch (e) {
+    return { errore: String((e as Error)?.message ?? e).slice(0, 300) };
+  }
+}
+function dbError(err: { code?: string; message?: string }) {
+  return { errore: isMissingTable(err) ? 'Tabella non disponibile: la funzione non è ancora configurata nel database' : 'Errore del database: ' + clean(err.message, 200) };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolStorico(ctx: CoachCtx, args: Record<string, any>) {
+  const giorni = coachDays(args.giorni);
+  const dal = romeDay().minus(giorni);
+  const { data, error } = await ctx.db.from('workout_sessions').select('data, scheda_nome, inizio, fine, riposo, nota, esercizi')
+    .gte('data', dal).order('data', { ascending: false }).limit(COACH_SESSIONS_MAX);
+  if (error) return dbError(error);
+  // deno-lint-ignore no-explicit-any
+  const sessioni = (data ?? []).slice().reverse().map((s: any) => {
+    const out: Record<string, unknown> = { data: s.data, scheda: s.scheda_nome || null };
+    if (s.riposo) { out.riposo = true; return out; }
+    const ini = Date.parse(s.inizio ?? ''), fin = Date.parse(s.fine ?? '');
+    if (Number.isFinite(ini) && Number.isFinite(fin) && fin >= ini) out.minuti = Math.round((fin - ini) / 60_000);
+    if (typeof s.nota === 'string' && s.nota.trim()) out.nota = clean(s.nota, 300);
+    out.esercizi = (Array.isArray(s.esercizi) ? s.esercizi : []).filter(wkIsObj).map((e: Record<string, unknown>) => {
+      const serie = (Array.isArray(e.serie) ? e.serie : []).filter(wkIsObj);
+      return {
+        nome: wkCleanLine(e.nome, PLAN_LIMITS.nome),
+        fatte: serie.filter(x => x.fatto).map(x => `${kgTxt(x.kg)}×${wkNormReps(x.reps)}`).join(', ') || 'nessuna',
+        previste: serie.length,
+      };
+    });
+    return out;
+  });
+  return { dal, sessioni, ...(sessioni.length >= COACH_SESSIONS_MAX ? { nota: `solo le ultime ${COACH_SESSIONS_MAX} sessioni` } : {}) };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolSchede(ctx: CoachCtx, args: Record<string, any>) {
+  let q = ctx.db.from('workout_plans').select('id, nome, giorni, stato, fonte, nota_coach, esercizi');
+  q = PLAN_STATI.includes(args.stato) ? q.eq('stato', args.stato) : q.in('stato', ['attiva', 'proposta']);
+  const { data, error } = await q.order('updated_at', { ascending: false }).limit(30);
+  if (error) return dbError(error);
+  // deno-lint-ignore no-explicit-any
+  const schede = (data ?? []).map((p: any) => ({
+    id: p.id, nome: p.nome, giorni: p.giorni ?? [], stato: p.stato, fonte: p.fonte,
+    ...(p.nota_coach ? { nota_coach: clean(p.nota_coach, 500) } : {}),
+    esercizi: (Array.isArray(p.esercizi) ? p.esercizi : []).filter(wkIsObj).map((e: Record<string, unknown>) => ({
+      nome: e.nome, gruppo: e.gruppo ?? null, recupero: e.recupero,
+      ...(typeof e.nota === 'string' && e.nota ? { nota: e.nota } : {}),
+      serie: (Array.isArray(e.serie) ? e.serie : []).filter(wkIsObj).map(s => ({ reps: wkNormReps(s.reps), kg: wkNormKg(s.kg) })),
+    })),
+  }));
+  return { schede };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolCardio(ctx: CoachCtx, args: Record<string, any>) {
+  const dal = romeDay().minus(coachDays(args.giorni));
+  const { data, error } = await ctx.db.from('cardio_logs').select('data, tipo, min, km, kcal, nota')
+    .gte('data', dal).order('data', { ascending: true }).limit(200);
+  if (error) return dbError(error);
+  // deno-lint-ignore no-explicit-any
+  const attivita = (data ?? []).map((c: any) => {
+    const o: Record<string, unknown> = { data: c.data, tipo: c.tipo || null };
+    for (const k of ['min', 'km', 'kcal']) if (c[k] != null) o[k] = Number(c[k]);
+    if (typeof c.nota === 'string' && c.nota.trim()) o.nota = clean(c.nota, 200);
+    return o;
+  });
+  return { dal, attivita };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolProponi(ctx: CoachCtx, args: Record<string, any>) {
+  if (ctx.proposals >= COACH_MAX_PROPOSALS) return { errore: `Massimo ${COACH_MAX_PROPOSALS} proposte per messaggio` };
+  const raw = {
+    nome: args.nome, giorni: args.giorni ?? [], esercizi: args.esercizi,
+    stato: 'proposta', fonte: 'coach', nota_coach: args.nota ?? null,
+  };
+  const v = wkValidatePlan(raw);
+  if (!v.ok) return { errore: v.errors.slice(0, 20) };
+  const p = wkNormalizePlan(raw);
+  const { data, error } = await ctx.db.from('workout_plans')
+    .insert({ nome: p.nome, giorni: p.giorni, esercizi: p.esercizi, stato: 'proposta', fonte: 'coach', nota_coach: p.nota_coach })
+    .select('id').single();
+  if (error) return dbError(error);
+  ctx.proposals++;
+  ctx.azioni.push({ tipo: 'proposta', id: data.id, titolo: p.nome });
+  return { ok: true, id: data.id, messaggio: 'Proposta salvata: l\'utente la trova in Allenamenti → Schede e può accettarla o scartarla.' };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolLeggiNote(ctx: CoachCtx, args: Record<string, any>) {
+  let q = ctx.db.from('coach_notes').select('id, ambito, titolo, testo, archiviata, updated_at');
+  if (COACH_AMBITI.includes(args.ambito)) q = q.eq('ambito', args.ambito);
+  if (args.archiviate !== true) q = q.eq('archiviata', false);
+  const { data, error } = await q.order('updated_at', { ascending: false }).limit(100);
+  if (error) return dbError(error);
+  return { note: data ?? [] };
+}
+
+// Titolo e testo di una nota: null + errore se non vanno bene (limiti dello SQL 06).
+function noteFields(titolo: unknown, testo: unknown, titoloRequired: boolean): { titolo?: string; testo: string } | { errore: string } {
+  const t = typeof titolo === 'string' ? titolo.replace(/\s+/g, ' ').trim() : '';
+  if (!t && titoloRequired) return { errore: 'Titolo mancante' };
+  if (t.length > 120) return { errore: 'Titolo troppo lungo (massimo 120 caratteri)' };
+  if (testo != null && typeof testo !== 'string') return { errore: 'Il testo deve essere una stringa' };
+  const x = typeof testo === 'string' ? testo.trim() : '';
+  if (x.length > 4000) return { errore: 'Testo troppo lungo (massimo 4000 caratteri)' };
+  return t ? { titolo: t, testo: x } : { testo: x };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolSalvaNota(ctx: CoachCtx, args: Record<string, any>) {
+  const f = noteFields(args.titolo, args.testo, true);
+  if ('errore' in f) return f;
+  const ambito = COACH_AMBITI.includes(args.ambito) ? args.ambito as string : 'generale';
+  const dup = ctx.notes.find(n => n.titolo.trim().toLowerCase() === f.titolo!.toLowerCase());
+  if (dup) return { errore: `Esiste già la nota [${dup.id}] con questo titolo: usa aggiorna_nota` };
+  const { data, error } = await ctx.db.from('coach_notes').insert({ ambito, titolo: f.titolo, testo: f.testo }).select('id, ambito, titolo, testo').single();
+  if (error) return dbError(error);
+  ctx.notes.push(data as CoachNote);
+  ctx.azioni.push({ tipo: 'nota', id: data.id, titolo: data.titolo, op: 'salvata' });
+  return { ok: true, id: data.id };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolAggiornaNota(ctx: CoachCtx, args: Record<string, any>) {
+  const id = typeof args.id === 'string' ? args.id.trim().replace(/^\[|\]$/g, '') : '';
+  if (!UUID_RE.test(id)) return { errore: 'id della nota non valido' };
+  const f = noteFields(args.titolo, args.testo, false);
+  if ('errore' in f) return f;
+  if (!f.testo) return { errore: 'Testo mancante: per togliere una nota usa archivia_nota' };
+  const { data, error } = await ctx.db.from('coach_notes').update(f).eq('id', id).select('id, titolo');
+  if (error) return dbError(error);
+  if (!data?.length) return { errore: `Nota ${id} non trovata` };
+  ctx.azioni.push({ tipo: 'nota', id, titolo: data[0].titolo, op: 'aggiornata' });
+  return { ok: true, id };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolArchiviaNota(ctx: CoachCtx, args: Record<string, any>) {
+  const id = typeof args.id === 'string' ? args.id.trim().replace(/^\[|\]$/g, '') : '';
+  if (!UUID_RE.test(id)) return { errore: 'id della nota non valido' };
+  const { data, error } = await ctx.db.from('coach_notes').update({ archiviata: true }).eq('id', id).select('id, titolo');
+  if (error) return dbError(error);
+  if (!data?.length) return { errore: `Nota ${id} non trovata` };
+  ctx.notes = ctx.notes.filter(n => n.id !== id);
+  ctx.azioni.push({ tipo: 'nota', id, titolo: data[0].titolo, op: 'archiviata' });
+  return { ok: true, id };
+}
+
+// ── chiamata a Gemini e ciclo strumenti ──
+// Thinking spento (thinkingBudget 0) → 2048 token in uscita; acceso (Gemini 3 'low', Pro,
+// GEMINI_THINKING=model) → 8192, perché i token di ragionamento contano nel limite.
+// Gemini 3 usa la temperatura di default (1.0): Google sconsiglia di abbassarla.
+// final = true → toolConfig NONE: solo testo.
+function coachRequest(m: string, system: string, contents: unknown[], final: boolean) {
+  const tc = thinkingConfig(m);
+  const thinkingOff = !!tc && 'thinkingBudget' in tc && tc.thinkingBudget === 0;
+  const gc: Record<string, unknown> = { maxOutputTokens: thinkingOff ? 2048 : 8192 };
+  if (!m.toLowerCase().startsWith('gemini-3')) gc.temperature = COACH_TEMPERATURE;
+  if (tc) gc.thinkingConfig = tc;
+  const req: Record<string, unknown> = { systemInstruction: { parts: [{ text: system }] }, contents, tools: COACH_TOOLS, generationConfig: gc };
+  if (final) req.toolConfig = { functionCallingConfig: { mode: 'NONE' } };
+  return { url: `${API}models/${encodeURIComponent(m)}:generateContent`, body: JSON.stringify(req) };
+}
+
+// deno-lint-ignore no-explicit-any
+type CoachTurn = { ok: true; model: string; content: any; finish: string } | { ok: false; model: string; status: number; message: string };
+// Una chiamata (un nuovo tentativo dopo 2 s su 429/5xx/rete, se c'è tempo). Il contenuto del modello
+// è restituito così com'è: va rimandato invariato nel giro dopo (thoughtSignature di Gemini 3).
+async function coachCall(requested: string, system: string, contents: unknown[], final: boolean, usage: Usage, deadline: number): Promise<CoachTurn> {
+  for (let attempt = 0; ; attempt++) {
+    let res: Response, model = requested;
+    try {
+      ({ res, model } = await callGemini(requested, m => coachRequest(m, system, contents, final), COACH_CALL_TIMEOUT));
+    } catch (e) {
+      const timeout = (e as Error)?.name === 'TimeoutError';
+      if (attempt === 0 && !timeout && Date.now() < deadline) { await sleep(2000); continue; }
+      return { ok: false, model, status: timeout ? 504 : 502, message: timeout ? 'Gemini non ha risposto in tempo' : 'Gemini non raggiungibile' };
+    }
+    const j = await res.json().catch(() => null);
+    if (!res.ok) {
+      if (attempt === 0 && (res.status === 429 || res.status >= 500) && Date.now() < deadline) { await sleep(2000); continue; }
+      // 401/403 di Gemini = chiave del server, non la sessione dell'utente: 502 (il client leggerebbe 401 come "sessione scaduta").
+      const status = res.status === 401 || res.status === 403 ? 502 : res.status;
+      return { ok: false, model, status, message: String(j?.error?.message ?? 'HTTP ' + res.status) };
+    }
+    const u = j?.usageMetadata ?? {};
+    usage.prompt += u.promptTokenCount ?? 0; usage.output += u.candidatesTokenCount ?? 0;
+    usage.thinking += u.thoughtsTokenCount ?? 0; usage.tool += u.toolUsePromptTokenCount ?? 0; usage.total += u.totalTokenCount ?? 0;
+    const cand = j?.candidates?.[0] ?? {};
+    return { ok: true, model, content: cand.content ?? null, finish: String(cand.finishReason ?? j?.promptFeedback?.blockReason ?? '') };
+  }
+}
+
+// Testo di ripiego quando Gemini non scrive nulla.
+function coachFallbackText(azioni: CoachAction[]) {
+  if (!azioni.length) return 'Non sono riuscito a rispondere, riprova.';
+  return 'Fatto:\n' + azioni.map(a => a.tipo === 'proposta'
+    ? `- proposta la scheda «${a.titolo}» (la trovi in Allenamenti → Schede)`
+    : `- nota «${a.titolo}» ${a.op}`).join('\n');
+}
+
+async function coachChat(admin: SupabaseClient, userId: string, token: string, body: Body) {
+  const t0 = Date.now();
+  const arrivedAt = new Date(t0).toISOString();
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (!text) return json({ error: { message: 'testo mancante' } }, 400);
+  if (text.length > COACH_TEXT_MAX) return json({ error: { message: `testo troppo lungo (massimo ${COACH_TEXT_MAX} caratteri)` } }, 400);
+  if (!SB_ANON) return json({ error: { message: 'SUPABASE_ANON_KEY mancante nei segreti della funzione' } }, 500);
+  const requested = typeof body.model === 'string' && MODEL_RE.test(body.model) ? body.model : MODEL;
+  const db = coachClient(token);
+
+  let ctxData: Awaited<ReturnType<typeof coachLoadContext>>;
+  try { ctxData = await coachLoadContext(db); }
+  catch (e) {
+    if (e instanceof CoachOff) return json({ error: { message: 'dayflow-coach-off' } }, 503);
+    throw e;
+  }
+  const ctx: CoachCtx = { db, notes: ctxData.notes, azioni: [], proposals: 0 };
+  const system = coachSystem(ctx.notes);
+  const contents: unknown[] = [...ctxData.history, { role: 'user', parts: [{ text }] }];
+  const usage: Usage = { prompt: 0, output: 0, thinking: 0, tool: 0, total: 0 };
+  const toolsUsed: string[] = [];
+  const deadline = t0 + COACH_DEADLINE_MS;
+  let model = requested, rounds = 0, reply = '';
+
+  const log = (ok: boolean, extra: Record<string, unknown>) =>
+    EdgeRuntime.waitUntil(Promise.resolve(admin.from('feed_runs').insert({
+      user_id: userId, kind: 'coach', ms: Date.now() - t0, ok, inserted: 0,
+      detail: { model, ...(model !== requested ? { requested } : {}), rounds, tools: toolsUsed, usage, ...extra },
+    })));
+
+  for (;;) {
+    const final = rounds >= COACH_MAX_ROUNDS || Date.now() > deadline;
+    const turn = await coachCall(model, system, contents, final, usage, deadline);
+    rounds++;
+    model = turn.model;
+    if (!turn.ok) {
+      log(false, { error: turn.message, status: turn.status });
+      return new Response(JSON.stringify({ error: { message: turn.message } }), { status: turn.status, headers: { ...CORS, 'x-dayflow-model': model, 'Content-Type': 'application/json' } });
+    }
+    // deno-lint-ignore no-explicit-any
+    const parts: any[] = Array.isArray(turn.content?.parts) ? turn.content.parts : [];
+    const calls = parts.filter(p => p?.functionCall?.name);
+    if (!calls.length || final) {
+      reply = parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('').trim();
+      if (!reply && turn.finish) console.warn('coach: risposta vuota', turn.finish);
+      break;
+    }
+    contents.push(turn.content); // invariato: comprese le thoughtSignature delle parti functionCall
+    const responses: unknown[] = [];
+    for (const p of calls) {
+      const fc = p.functionCall;
+      toolsUsed.push(String(fc.name));
+      const result = await coachRunTool(ctx, String(fc.name), wkIsObj(fc.args) ? fc.args : {});
+      responses.push({ functionResponse: { name: fc.name, response: { result }, ...(fc.id ? { id: fc.id } : {}) } });
+    }
+    contents.push({ role: 'user', parts: responses });
+  }
+
+  const testo = (reply || coachFallbackText(ctx.azioni)).slice(0, 8000);
+  // Due istanti distinti: con il default now() (ora della transazione) sarebbero uguali.
+  const coachAt = new Date(Math.max(Date.now(), t0 + 1)).toISOString();
+  const rows = [
+    { ruolo: 'utente', testo: text, azioni: [], created_at: arrivedAt },
+    { ruolo: 'coach', testo, azioni: ctx.azioni, created_at: coachAt },
+  ];
+  const { data: saved, error: saveErr } = await db.from('coach_messages').insert(rows).select('id, ruolo, testo, azioni, created_at');
+  if (saveErr) console.error('coach_messages', saveErr.message);
+  // Se il salvataggio fallisce la risposta arriva comunque (gli strumenti hanno già scritto): righe senza id.
+  // deno-lint-ignore no-explicit-any
+  const messaggi = saved?.length === 2 ? [...saved].sort((a: any, b: any) => (a.ruolo === 'utente' ? -1 : 1) - (b.ruolo === 'utente' ? -1 : 1))
+    : rows.map(r => ({ id: null, ...r }));
+  log(true, saveErr ? { saveError: saveErr.message } : {});
+  return new Response(JSON.stringify({ testo, azioni: ctx.azioni, messaggi, model }), {
+    status: 200, headers: { ...CORS, 'x-dayflow-model': model, 'Content-Type': 'application/json' },
+  });
 }
 
 // ── mattino: tutti gli utenti con argomenti salvati ────────────────────────

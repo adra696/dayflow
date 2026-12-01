@@ -37,19 +37,24 @@ import {
 import { WK, setWkSyncHooks, wkInitUser, wkLoadAll, wkFlushAll, wkPctFor, wkTodayActive } from './allenamenti-sync.js';
 import {
   setAllenamentiHooks, initAllenamenti, renderAllenamenti, wkOnRemote, wkOnStatus, wkScreenChanged, wkOnLogout, wkResetUI,
-  wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow
+  wkSetDefaultRest, wkToggleSound, wkToggleWakeDefault, wkSyncNow, wkOpenSegment
 } from './allenamenti.js';
+import { COACH, setCoachHooks, initCoach, coachInitUser, coachOnLogout, renderCoach } from './coach.js';
 
 // ── HOOK (dipendenze verso l'alto) ─────────────────────────
 // state.js, sync.js, auth.js, discover-state.js, discover-article.js e launcher.js chiamano funzioni di moduli che
 // non possono importare (ciclo). Le registriamo qui, prima di qualunque bootstrap: i moduli sono già tutti valutati.
 setStateHooks({ ensureEventi, loadWindowForDate, renderPlan, renderOggi, renderDiscover, renderHOggiList, workoutPct: wkPctFor });
 setSyncHooks({ FEED, FEED_TOPICS_LS, ensureEventi, normalizeTopic, renderCalDay, renderCalStrip, renderCalendario, renderDiscover, renderHOggiList, renderOggi, renderPlan, renderSecondary, renderSettingsSync, updateOggiStats });
-setAuthHooks({ initApp, closeAppDialog, onLogout: wkOnLogout });
+// onLogout: moduli con dati propri (Allenamenti: timer, Wake Lock, cache dayflow_wk_*; Coach: chat in memoria + dayflow_coach_msgs)
+function onLogout(o) { wkOnLogout(o); coachOnLogout(o); }
+setAuthHooks({ initApp, closeAppDialog, onLogout });
 setDiscoverHooks({ renderFeedSettings, renderTtsSettings, articleToolsInner });
 setArticleHooks({ openSettings, renderFeedTopicsSheet });
 // Schermate secondarie: render registrati per id, fn(reason) con reason 'show' | 'remote' (vedi launcher.js).
-setLauncherHooks({ goScreen, secondaryRenders: { allenamenti: renderAllenamenti } });
+setLauncherHooks({ goScreen, secondaryRenders: { allenamenti: renderAllenamenti, coach: renderCoach } });
+// Coach: conferme, Impostazioni → Allenamenti (note), "📋 Proposta scheda" → Allenamenti sul segmento Schede
+setCoachHooks({ openAppDialog, openSettings, openWorkoutSchede: () => { wkOpenSegment('schede'); goScreen('allenamenti'); } });
 // Allenamenti: conferme col dialog dell'app; dopo un caricamento remoto ridisegno non distruttivo + apertura automatica
 setAllenamentiHooks({ openAppDialog });
 setWkSyncHooks({
@@ -77,6 +82,7 @@ async function initApp(user) {
   // (renderOggi/sbLoadHabits/finestra iniziale), così adoptRemoteDay e sbLoadHabits la rispettano.
   restorePendingQueue();
   wkInitUser(user.id); // cache allenamenti dell'utente: subito disponibili per apertura automatica e %
+  coachInitUser(user.id); // cronologia del Coach dalla cache dell'utente
   document.getElementById('auth-screen').classList.add('hidden');
   document.getElementById('shell').style.display = 'flex';
   if (window.innerWidth >= 768) {
@@ -132,6 +138,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
     // dati allenamenti dalla memoria; le cache dayflow_wk_* restano (legate all'uid, come i giorni in dayflow_v3).
     // Dopo doLogout WK.uid è già null: niente da fare.
     if (WK.uid !== null) wkOnLogout({ keepCache: true });
+    if (COACH.uid !== null) coachOnLogout({ keepCache: true });
     closeLauncher(false, true);
     document.getElementById('shell').style.display = 'none';
     document.getElementById('auth-screen').classList.remove('hidden');
@@ -146,7 +153,7 @@ sb.auth.onAuthStateChange(async (event, session) => {
     if (error) {
       // Sessione corrotta: pulisci e mostra login
       bumpSyncEpoch(); dayInflight.clear(); setHabitsInflight(null); RETRY.running = false;
-      wkOnLogout();
+      onLogout();
       await sb.auth.signOut();
       localStorage.removeItem(SK);
       localStorage.removeItem(PENDING_LS);
@@ -359,6 +366,8 @@ document.addEventListener('keydown', e => {
 initLauncher();
 // Allenamenti: delega dei click/input sulla schermata, ticker/Wake Lock su visibilitychange, retry della sync
 initAllenamenti();
+// Coach: delega dei click/tasti sulla schermata e sulla sezione delle impostazioni
+initCoach();
 
 // ── SERVICE WORKER (solo HTTPS) ────────────────────────────
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

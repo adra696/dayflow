@@ -1,0 +1,217 @@
+// ── COACH · funzioni pure (nessun import) ─────────────────
+// Righe di coach_messages / coach_notes (supabase/sql/06-coach.sql), testo del Coach → blocchi HTML sicuri,
+// etichette e destinazioni delle azioni, messaggi d'errore in italiano, merge della cronologia cache + remoto.
+// Usate da js/coach.js e da test/coach.test.js.
+
+const COACH_TEXT_MAX = 2000;      // = COACH_TEXT_MAX della Edge Function (mode 'coach')
+const COACH_MSGS_MAX = 50;        // righe di cronologia tenute in memoria / cache / lette dal cloud
+const COACH_NOTE_TITLE_MAX = 120; // check di coach_notes
+const COACH_NOTE_TEXT_MAX = 4000;
+const COACH_MODEL_RE = /^[a-z0-9][a-z0-9.\-]*$/i; // stessa regex del server e di GEMINI_MODEL_RE
+const COACH_AMBITI = [
+  { id: 'allenamento', label: 'Allenamento' },
+  { id: 'nutrizione', label: 'Nutrizione' },
+  { id: 'generale', label: 'Generale' }
+];
+const COACH_NOTE_OPS = ['salvata', 'aggiornata', 'archiviata'];
+const COACH_SUGGESTIONS = [
+  'Fammi una scheda per 3 giorni a settimana',
+  "Com'è andata l'ultima settimana?",
+  'Ricorda che ho male alla spalla destra'
+];
+
+const escCoach = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v));
+
+// ── Azioni (pulsanti sotto la risposta) ──
+// { tipo: 'proposta', id, titolo } | { tipo: 'nota', id, titolo, op }; tipi sconosciuti → null (scartate).
+function normalizeAction(a) {
+  if (!a || typeof a !== 'object') return null;
+  const id = str(a.id).trim(), titolo = str(a.titolo).trim().slice(0, 200);
+  if (a.tipo === 'proposta') return { tipo: 'proposta', id, titolo };
+  if (a.tipo === 'nota') return { tipo: 'nota', id, titolo, op: COACH_NOTE_OPS.includes(a.op) ? a.op : 'salvata' };
+  return null;
+}
+function normalizeActions(list) { return Array.isArray(list) ? list.map(normalizeAction).filter(Boolean) : []; }
+// Testo del pulsante (non escapato: chi lo mette in HTML usa escCoach)
+function actionLabel(a) {
+  const t = a && a.titolo ? ` «${a.titolo}»` : '';
+  if (!a) return '';
+  if (a.tipo === 'proposta') return `📋 Proposta scheda${t}`;
+  if (a.tipo === 'nota') return `📝 Nota ${COACH_NOTE_OPS.includes(a.op) ? a.op : 'salvata'}${t}`;
+  return '';
+}
+// Dove porta il pulsante: 'schede' (Allenamenti → Schede) | 'note' (Impostazioni → Allenamenti → Note del Coach)
+function actionTarget(a) {
+  if (!a) return null;
+  if (a.tipo === 'proposta') return 'schede';
+  if (a.tipo === 'nota') return 'note';
+  return null;
+}
+
+// ── Messaggi ──
+// Riga di coach_messages (o di messaggi del server, o della cache) → { id|null, ruolo, testo, azioni, created_at|null }
+function normalizeMessage(r) {
+  if (!r || typeof r !== 'object') return null;
+  const ruolo = r.ruolo === 'coach' ? 'coach' : r.ruolo === 'utente' ? 'utente' : null;
+  if (!ruolo || typeof r.testo !== 'string') return null;
+  const id = typeof r.id === 'string' && r.id ? r.id : null;
+  const t = Date.parse(r.created_at);
+  return {
+    id, ruolo, testo: r.testo.slice(0, 8000),
+    azioni: ruolo === 'coach' ? normalizeActions(r.azioni) : [],
+    created_at: Number.isFinite(t) ? new Date(t).toISOString() : null
+  };
+}
+function msgTime(m) { const t = Date.parse(m && m.created_at); return Number.isFinite(t) ? t : 0; }
+// Ordine cronologico; a parità di istante l'utente prima del coach (righe salvate nella stessa transazione)
+function sortMessages(list) {
+  return list.map((m, i) => ({ m, i })).sort((a, b) => (msgTime(a.m) - msgTime(b.m))
+    || ((a.m.ruolo === 'utente' ? 0 : 1) - (b.m.ruolo === 'utente' ? 0 : 1)) || (a.i - b.i)).map(x => x.m);
+}
+// Cronologia da mostrare = righe remote (le ultime N, autorevoli) + righe della cache che il remoto non può avere:
+// senza id (il server non è riuscito a salvarle) o con id in keepIds (arrivate da un invio mentre la SELECT era in
+// volo). Le altre righe della cache con id assenti dal remoto sono state cancellate ("Svuota chat" da un altro
+// dispositivo) o sono uscite dalla finestra: via. Dedupe per id, ordine cronologico, ultime max.
+function mergeHistory(cache, remote, { keepIds = null, max = COACH_MSGS_MAX } = {}) {
+  const keep = keepIds instanceof Set ? keepIds : new Set(keepIds || []);
+  const out = [], seen = new Set();
+  for (const r of Array.isArray(remote) ? remote : []) {
+    const m = normalizeMessage(r);
+    if (!m || (m.id && seen.has(m.id))) continue;
+    if (m.id) seen.add(m.id);
+    out.push(m);
+  }
+  for (const r of Array.isArray(cache) ? cache : []) {
+    const m = normalizeMessage(r);
+    if (!m) continue;
+    if (m.id ? (seen.has(m.id) || !keep.has(m.id)) : false) continue;
+    if (m.id) seen.add(m.id);
+    out.push(m);
+  }
+  return sortMessages(out).slice(-max);
+}
+// Messaggi di una risposta del server aggiunti alla cronologia (dedupe per id), ultime max
+function appendMessages(list, add, max = COACH_MSGS_MAX) {
+  const out = (Array.isArray(list) ? list : []).map(normalizeMessage).filter(Boolean);
+  const ids = new Set(out.filter(m => m.id).map(m => m.id));
+  for (const r of Array.isArray(add) ? add : []) {
+    const m = normalizeMessage(r);
+    if (!m || (m.id && ids.has(m.id))) continue;
+    if (m.id) ids.add(m.id);
+    out.push(m);
+  }
+  return out.slice(-max);
+}
+
+// ── Testo → blocchi sicuri ──
+// Paragrafi (righe vuote), elenchi puntati ("- ", "* ", "• "), elenchi numerati ("1. " / "1) "), titoletti
+// ("## …" → grassetto). In linea solo **grassetto**. Tutto passa da escCoach: nessun HTML del modello arriva al DOM.
+const RE_BULLET = /^\s*[-*•]\s+(.*)$/;
+const RE_NUM = /^\s*\d{1,3}[.)]\s+(.*)$/;
+const RE_HEAD = /^\s*#{1,6}\s+(.*)$/;
+function coachTextBlocks(text) {
+  const lines = str(text).replace(/\r\n?/g, '\n').split('\n');
+  const blocks = [];
+  let para = null, list = null;
+  const endPara = () => { if (para) { blocks.push({ type: 'p', text: para.join('\n') }); para = null; } };
+  const endList = () => { if (list) { blocks.push(list); list = null; } };
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    if (!line.trim()) { endPara(); endList(); continue; }
+    let m;
+    if ((m = RE_BULLET.exec(line)) || (m = RE_NUM.exec(line))) {
+      const type = RE_BULLET.test(line) ? 'ul' : 'ol';
+      endPara();
+      if (list && list.type !== type) endList();
+      if (!list) list = { type, items: [] };
+      list.items.push(m[1].trim());
+      continue;
+    }
+    if ((m = RE_HEAD.exec(line))) { endPara(); endList(); blocks.push({ type: 'h', text: m[1].trim() }); continue; }
+    // riga rientrata subito dopo una voce d'elenco = continuazione della voce
+    if (list && /^\s{2,}\S/.test(raw)) { list.items[list.items.length - 1] += ' ' + line.trim(); continue; }
+    endList();
+    if (!para) para = [];
+    para.push(line.trim());
+  }
+  endPara(); endList();
+  return blocks;
+}
+function coachInlineHTML(s) {
+  return escCoach(s).replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+}
+function coachBlocksHTML(blocks) {
+  return (blocks || []).map(b => {
+    if (b.type === 'ul' || b.type === 'ol') return `<${b.type}>${b.items.map(i => `<li>${coachInlineHTML(i)}</li>`).join('')}</${b.type}>`;
+    if (b.type === 'h') return `<p class="coach-h">${coachInlineHTML(b.text)}</p>`;
+    return `<p>${coachInlineHTML(b.text).replace(/\n/g, '<br>')}</p>`;
+  }).join('');
+}
+function coachTextHTML(text) { return coachBlocksHTML(coachTextBlocks(text)); }
+
+// ── Errori dell'invio → { msg, retry } ──
+// err = errore di feedFnFetch / feedHttpError ({ code: 'http'|'network'|'abort'|'timeout', status, detail }).
+// online = navigator.onLine al momento dell'errore (false → "Sei offline").
+function coachErrorMessage(err, { online = true } = {}) {
+  const e = err || {};
+  const detail = str(e.detail);
+  const status = Number(e.status) || 0;
+  if (detail === 'dayflow-coach-off') return { msg: 'Il Coach non è ancora attivo: esegui supabase/sql/06-coach.sql su Supabase.', retry: true };
+  if (detail === 'dayflow-rate') return { msg: 'Troppi messaggi in un\'ora: riprova più tardi.', retry: true };
+  if (detail === 'dayflow-auth' || status === 401) return { msg: 'Sessione scaduta: esci e accedi di nuovo.', retry: false };
+  if (online === false) return { msg: 'Sei offline: il messaggio non è partito.', retry: true };
+  if (e.code === 'timeout' || status === 504) return { msg: 'Il Coach non ha risposto in tempo: riprova.', retry: true };
+  if (e.code === 'network') return { msg: 'Connessione non riuscita: riprova.', retry: true };
+  if (status === 429) return { msg: 'Gemini ha troppe richieste in questo momento: riprova tra poco.', retry: true };
+  if (status === 400) return { msg: 'Messaggio rifiutato' + (detail ? ': ' + detail : '.'), retry: false };
+  if (status >= 500) return { msg: `Il Coach non è riuscito a rispondere (errore ${status}): riprova.`, retry: true };
+  if (status) return { msg: `Errore ${status}${detail ? ': ' + detail : ''}.`, retry: true };
+  return { msg: 'Qualcosa è andato storto: riprova.', retry: true };
+}
+
+// ── Note ──
+function ambitoLabel(id) { const a = COACH_AMBITI.find(x => x.id === id); return a ? a.label : 'Generale'; }
+function normalizeNote(r) {
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id) return null;
+  return {
+    id: r.id,
+    ambito: COACH_AMBITI.some(a => a.id === r.ambito) ? r.ambito : 'generale',
+    titolo: str(r.titolo).trim().slice(0, COACH_NOTE_TITLE_MAX),
+    testo: str(r.testo).slice(0, COACH_NOTE_TEXT_MAX),
+    archiviata: !!r.archiviata,
+    created_at: r.created_at || null,
+    updated_at: r.updated_at || r.created_at || null
+  };
+}
+// Più recenti prima (updated_at)
+function sortNotes(list) {
+  const t = n => { const v = Date.parse(n.updated_at); return Number.isFinite(v) ? v : 0; };
+  return [...list].sort((a, b) => t(b) - t(a));
+}
+function normalizeNotes(rows) { return sortNotes((Array.isArray(rows) ? rows : []).map(normalizeNote).filter(Boolean)); }
+// Bozza dell'editor → { ok, errors, value: { titolo, testo, ambito } } (limiti = check della tabella)
+function validateNoteDraft(d) {
+  const titolo = str(d && d.titolo).trim(), testo = str(d && d.testo).trim();
+  const ambito = COACH_AMBITI.some(a => a.id === (d && d.ambito)) ? d.ambito : 'generale';
+  const errors = [];
+  if (!titolo) errors.push('Scrivi un titolo');
+  else if (titolo.length > COACH_NOTE_TITLE_MAX) errors.push(`Titolo troppo lungo (massimo ${COACH_NOTE_TITLE_MAX} caratteri)`);
+  if (testo.length > COACH_NOTE_TEXT_MAX) errors.push(`Testo troppo lungo (massimo ${COACH_NOTE_TEXT_MAX} caratteri)`);
+  return { ok: !errors.length, errors, value: { titolo, testo, ambito } };
+}
+
+// ── Modello ──
+// Valore salvato in dayflow_coach_model: '' = come Discover; un nome non valido vale ''.
+function coachModelValue(v) { const s = str(v).trim(); return COACH_MODEL_RE.test(s) ? s : ''; }
+
+export {
+  COACH_TEXT_MAX, COACH_MSGS_MAX, COACH_NOTE_TITLE_MAX, COACH_NOTE_TEXT_MAX, COACH_MODEL_RE, COACH_AMBITI, COACH_NOTE_OPS,
+  COACH_SUGGESTIONS,
+  escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget,
+  normalizeMessage, sortMessages, mergeHistory, appendMessages,
+  coachTextBlocks, coachInlineHTML, coachBlocksHTML, coachTextHTML,
+  coachErrorMessage,
+  ambitoLabel, normalizeNote, normalizeNotes, sortNotes, validateNoteDraft,
+  coachModelValue
+};

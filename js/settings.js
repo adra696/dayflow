@@ -5,6 +5,7 @@ import { FEED, escFeed, cloudOn, loadFeedTopics } from './discover-state.js';
 import { ttsSupported, ttsEngine } from './discover-tts.js';
 import { renderFeedSettings, renderTtsSettings } from './discover-settings.js';
 import { wkSettingsHTML, wkSettingsRootVal } from './allenamenti.js';
+import { renderCoachSettings } from './coach.js';
 import { themeShortLabel, renderThemeSettings } from './theme.js';
 
 // ── IMPOSTAZIONI (pannello globale) ───────────────────────
@@ -343,7 +344,10 @@ function renderSettingsPage(id) {
         </div>
       </div>`, 'Nasconde le voci già completate nella schermata Oggi (come il bottone "focus").');
   } else if (id === 'allenamenti') {
-    el.innerHTML = wkSettingsHTML(); // recupero di default, suono, schermo acceso, stato sync (allenamenti.js)
+    // recupero di default, suono, schermo acceso, stato sync (allenamenti.js) + modello e note del Coach (coach.js):
+    // due contenitori, ciascuno ridisegnato dal suo modulo senza toccare l'altro
+    el.innerHTML = `<div id="wk-set-main">${wkSettingsHTML()}</div><div id="coach-set"></div>`;
+    renderCoachSettings($id('coach-set'));
   } else if (id === 'dati') {
     el.innerHTML = settingsGroupHTML('Backup', `
       <div class="settings-row">
