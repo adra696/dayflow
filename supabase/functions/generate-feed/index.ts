@@ -92,6 +92,8 @@ const COACH_CALL_TIMEOUT = 60_000;
 const COACH_DEADLINE_MS = 80_000; // oltre, niente altri strumenti: si chiede subito la risposta
 const COACH_TEMPERATURE = 0.6;
 const COACH_SESSIONS_MAX = 60;   // sessioni restituite da storico_allenamenti
+const COACH_MOVE_DAYS = 7;       // sposta_allenamento: arrivo tra partenza + 1 e partenza + 7 (= MOVE_MAX_DAYS del client)
+const COACH_HISTORY_PREFILL = 120; // sposta_allenamento: sessioni lette per precompilare le serie ("ultima volta")
 
 const TYPES = ['notizia', 'analisi', 'curiosita', 'da_tenere_docchio'] as const;
 const AREAS: Record<string, string> = {
@@ -143,7 +145,9 @@ COME LAVORI:
 - Progressione dei carichi basata su quanto l'utente ha fatto davvero (le ultime serie FATTE nello storico), non sui valori previsti dalla scheda.
 - Una scheda NUOVA entra come PROPOSTA (strumento proponi_scheda): l'utente la vede in Allenamenti → Schede e decide se accettarla. Dillo quando ne proponi una. Se uno strumento restituisce errori, correggi e riprova.
 - Puoi modificare una scheda esistente (modifica_scheda, scrive subito) e archiviarla (archivia_scheda): "eliminare" una scheda = archiviarla, resta recuperabile in Schede con Riattiva. Prima di archiviare una scheda o di cambiare i giorni di una scheda attiva chiedi conferma, a meno che l'utente non te l'abbia chiesto esplicitamente. Usa gli id restituiti dallo strumento schede.
-- Puoi registrare allenamenti già svolti (registra_allenamento: aggiunge esercizi e serie alla sessione del giorno, non cancella nulla), cardio svolto (registra_cardio) e pianificare il cardio di un giorno (pianifica_cardio: oggi o in futuro). Non puoi cancellare sessioni o cardio: se l'utente lo chiede, spiegagli come farlo nell'app.
+- Puoi registrare allenamenti già svolti (registra_allenamento: aggiunge esercizi e serie alla sessione del giorno, non cancella nulla), cardio svolto (registra_cardio) e pianificare il cardio di un giorno (pianifica_cardio: oggi o in futuro).
+- Puoi spostare l'allenamento di un giorno a un altro, una volta sola (sposta_allenamento): "oggi non posso, spostalo a domani" → sposta_allenamento da oggi a domani. Vale solo per quel giorno: la scheda del giorno di arrivo viene sostituita solo quella volta e la settimana dopo tutto torna normale. Il giorno di partenza diventa "spostato" (non pesa sulla percentuale, come il riposo). Il cardio non si sposta: si registra o si pianifica a parte (registra_cardio, pianifica_cardio). Non si sposta un allenamento già iniziato.
+- Puoi eliminare la sessione di un giorno (elimina_allenamento: le serie segnate si perdono, il cardio resta) SOLO se l'utente te l'ha chiesto esplicitamente o l'ha confermato dopo che gliel'hai chiesto. Il cardio non si cancella: se l'utente lo chiede, spiegagli come farlo nell'app.
 - Date sempre nel formato YYYY-MM-DD, calcolate a partire da OGGI (sotto). Niente allenamenti o cardio svolti con date future.
 - Dopo ogni scrittura riassumi in breve cosa hai fatto (cosa, quale giorno, quale scheda).
 - Salva come nota (salva_nota) i fatti stabili utili in futuro: obiettivi, infortuni, preferenze, attrezzatura, disponibilità di tempo e giorni. Se una nota esistente è superata aggiornala (aggiorna_nota) o archiviala (archivia_nota) invece di crearne un doppione. Non salvare chiacchiere o cose che valgono solo oggi.
@@ -446,16 +450,20 @@ async function ttsVoices() {
 // Scritture (v39, docs/allenamenti-design.md §4b): oltre a proposte e note il Coach modifica/archivia schede,
 // registra allenamenti (aggiunge alla sessione del giorno) e cardio svolto, pianifica cardio (stato 'previsto',
 // serve sql/07-coach-poteri.sql). Massimo COACH_MAX_WRITES scritture riuscite per messaggio (= azioni).
+// v40 (§4c): sposta_allenamento (due righe come il client, serve sql/08-sposta-allenamenti.sql) ed
+// elimina_allenamento (delete della riga del giorno, solo su richiesta o conferma esplicita dell'utente).
 type CoachNote = { id: string; ambito: string; titolo: string; testo: string };
 type CoachAction =
   | { tipo: 'proposta'; id: string; titolo: string }
   | { tipo: 'nota'; id: string; titolo: string; op: 'salvata' | 'aggiornata' | 'archiviata' }
   | { tipo: 'scheda'; id: string; titolo: string; op: 'modificata' | 'archiviata' }
-  | { tipo: 'allenamento'; id: string; data: string; titolo: string }
+  | { tipo: 'allenamento'; id: string; data: string; titolo: string; op?: 'eliminato' }
+  | { tipo: 'spostamento'; id: string; da: string; a: string; titolo: string }
   | { tipo: 'cardio'; id: string; data: string; titolo: string; op: 'registrato' | 'previsto' };
-type CoachCtx = { db: SupabaseClient; notes: CoachNote[]; azioni: CoachAction[]; proposals: number };
+type CoachCtx = { db: SupabaseClient; userId: string; notes: CoachNote[]; azioni: CoachAction[]; proposals: number };
 const COACH_WRITE_TOOLS = new Set(['proponi_scheda', 'salva_nota', 'aggiorna_nota', 'archivia_nota',
-  'modifica_scheda', 'archivia_scheda', 'registra_allenamento', 'registra_cardio', 'pianifica_cardio']);
+  'modifica_scheda', 'archivia_scheda', 'registra_allenamento', 'registra_cardio', 'pianifica_cardio',
+  'sposta_allenamento', 'elimina_allenamento']);
 class CoachOff extends Error {}
 
 const COACH_AMBITI = ['allenamento', 'nutrizione', 'generale'];
@@ -562,6 +570,27 @@ const COACH_TOOLS = [{ functionDeclarations: [
         nota: { type: 'STRING', description: 'Nota sulla sessione, massimo 500 caratteri.' },
       },
       required: ['data', 'esercizi'],
+    },
+  },
+  {
+    name: 'sposta_allenamento',
+    description: `Sposta l'allenamento (la scheda) di un giorno a un altro, UNA VOLTA SOLA: il giorno "da" diventa "spostato" (non pesa sulla percentuale, come il riposo) e il giorno "a" fa quella scheda al posto della sua, solo quella volta. "da" = oggi o un giorno futuro, senza allenamento già iniziato; "a" = da 1 a ${COACH_MOVE_DAYS} giorni dopo "da", senza allenamento già iniziato e senza un altro spostamento. Il cardio non si sposta.`,
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        da: { type: 'STRING', description: 'Giorno di partenza, formato YYYY-MM-DD (oggi o futuro).' },
+        a: { type: 'STRING', description: `Giorno di arrivo, formato YYYY-MM-DD (da 1 a ${COACH_MOVE_DAYS} giorni dopo "da").` },
+      },
+      required: ['da', 'a'],
+    },
+  },
+  {
+    name: 'elimina_allenamento',
+    description: 'Elimina la sessione di allenamento di un giorno (serie segnate comprese; il cardio di quel giorno resta). Irreversibile: usalo SOLO se l\'utente l\'ha chiesto esplicitamente o l\'ha confermato. Su un giorno "spostato" annulla lo spostamento dal lato della partenza.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { data: { type: 'STRING', description: 'Giorno, formato YYYY-MM-DD.' } },
+      required: ['data'],
     },
   },
   {
@@ -856,6 +885,8 @@ async function coachRunTool(ctx: CoachCtx, name: string, args: Record<string, an
       case 'registra_allenamento': return await toolRegistraAllenamento(ctx, args);
       case 'registra_cardio': return await toolCardioScrivi(ctx, args, 'fatto');
       case 'pianifica_cardio': return await toolCardioScrivi(ctx, args, 'previsto');
+      case 'sposta_allenamento': return await toolSpostaAllenamento(ctx, args);
+      case 'elimina_allenamento': return await toolEliminaAllenamento(ctx, args);
       case 'leggi_note': return await toolLeggiNote(ctx, args);
       case 'salva_nota': return await toolSalvaNota(ctx, args);
       case 'aggiorna_nota': return await toolAggiornaNota(ctx, args);
@@ -874,13 +905,16 @@ function dbError(err: { code?: string; message?: string }) {
 async function toolStorico(ctx: CoachCtx, args: Record<string, any>) {
   const giorni = coachDays(args.giorni);
   const dal = romeDay().minus(giorni);
-  const { data, error } = await ctx.db.from('workout_sessions').select('data, scheda_nome, inizio, fine, riposo, nota, esercizi')
+  // select('*'): funziona con e senza sql/08 (spostata_a / spostata_da)
+  const { data, error } = await ctx.db.from('workout_sessions').select('*')
     .gte('data', dal).order('data', { ascending: false }).limit(COACH_SESSIONS_MAX);
   if (error) return dbError(error);
   // deno-lint-ignore no-explicit-any
   const sessioni = (data ?? []).slice().reverse().map((s: any) => {
     const out: Record<string, unknown> = { data: s.data, scheda: s.scheda_nome || null };
     if (s.riposo) { out.riposo = true; return out; }
+    if (s.spostata_a) { out.spostata_a = s.spostata_a; return out; }
+    if (s.spostata_da) out.spostata_da = s.spostata_da;
     const ini = Date.parse(s.inizio ?? ''), fin = Date.parse(s.fine ?? '');
     if (Number.isFinite(ini) && Number.isFinite(fin) && fin >= ini) out.minuti = Math.round((fin - ini) / 60_000);
     if (typeof s.nota === 'string' && s.nota.trim()) out.nota = clean(s.nota, 300);
@@ -1159,6 +1193,144 @@ async function toolCardioScrivi(ctx: CoachCtx, args: Record<string, any>, stato:
   return { ok: true, id: data.id, data: ds, stato };
 }
 
+// ── sposta_allenamento / elimina_allenamento (v40, docs/allenamenti-design.md §4c, sql/08) ──
+// Stesse regole e stesse righe del client (js/allenamenti-data.js: moveCheck, moveSource, buildMove; tenere allineato).
+// Partenza = oggi o futuro (il client permette anche una partenza passata con arrivo da oggi in poi).
+const SQL08 = { errore: 'serve lo SQL 08: chiedi all\'utente di eseguire supabase/sql/08-sposta-allenamenti.sql su Supabase' };
+const dsWeekday = (ds: string) => ((new Date(ds + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
+const dsAdd = (ds: string, n: number) => new Date(Date.parse(ds + 'T00:00:00Z') + n * 86400_000).toISOString().slice(0, 10);
+// deno-lint-ignore no-explicit-any
+type WkRow = Record<string, any>;
+// Sessione iniziata (in corso, finita o abbandonata): inizio o almeno una serie fatta (come sessionStatus del client)
+function wkStarted(s: WkRow | null | undefined) {
+  if (!s || s.riposo || s.spostata_a) return false;
+  if (s.inizio) return true;
+  return (Array.isArray(s.esercizi) ? s.esercizi : []).some((e: WkRow) => wkIsObj(e) && Array.isArray(e.serie) && e.serie.some((x: WkRow) => wkIsObj(x) && x.fatto));
+}
+// ── da tenere allineato a js/allenamenti-data.js (planForDay, lastExercise, sessionFromPlan) ──
+const wkMs = (v: unknown) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
+function wkNewerPlan(a: WkRow, b: WkRow) {
+  const ua = wkMs(a.updated_at) || wkMs(a.created_at), ub = wkMs(b.updated_at) || wkMs(b.created_at);
+  if (ua !== ub) return ua > ub;
+  const ca = wkMs(a.created_at), cb = wkMs(b.created_at);
+  if (ca !== cb) return ca > cb;
+  return String(a.id ?? '') > String(b.id ?? '');
+}
+function wkPlanForDay(plans: WkRow[], ds: string) {
+  const wd = dsWeekday(ds);
+  let best: WkRow | null = null;
+  for (const p of plans) {
+    if (!wkIsObj(p) || p.stato !== 'attiva' || !Array.isArray(p.giorni)) continue;
+    if (!p.giorni.some((g: unknown) => wkParseNum(g) === wd)) continue;
+    if (!best || wkNewerPlan(p, best)) best = p;
+  }
+  return best;
+}
+// Ultima occorrenza dell'esercizio (stesso nome normalizzato) con almeno una serie fatta, prima di beforeDs
+function wkLastExercise(nome: unknown, sessions: WkRow[], beforeDs: string) {
+  const key = exKey(nome);
+  if (!key) return null;
+  let best: { data: string; esercizio: WkRow } | null = null;
+  for (const s of sessions) {
+    if (!wkIsObj(s) || typeof s.data !== 'string' || !Array.isArray(s.esercizi) || !(s.data < beforeDs)) continue;
+    if (best && s.data <= best.data) continue;
+    const e = s.esercizi.find((x: WkRow) => wkIsObj(x) && exKey(x.nome) === key && Array.isArray(x.serie) && x.serie.some((y: WkRow) => wkIsObj(y) && y.fatto));
+    if (e) best = { data: s.data, esercizio: e };
+  }
+  return best;
+}
+// Serie precompilate con reps/kg della serie nella stessa posizione dell'ultima volta (se fatta), se no il target della scheda
+function wkSessionFromPlan(plan: WkRow, ds: string, history: WkRow[]) {
+  const p = wkNormalizePlan(plan);
+  return {
+    data: ds, scheda_id: UUID_RE.test(String(plan.id ?? '')) ? plan.id : null, scheda_nome: p.nome,
+    inizio: null, fine: null, riposo: false, nota: null,
+    esercizi: p.esercizi.map(e => {
+      const last = wkLastExercise(e.nome, history, ds);
+      const prev: WkRow[] = last ? last.esercizio.serie : [];
+      return {
+        id: e.id, nome: e.nome, gruppo: e.gruppo, recupero: e.recupero, nota: e.nota,
+        serie: e.serie.map((s, i) => {
+          const ps = wkIsObj(prev[i]) && prev[i].fatto ? prev[i] : null;
+          return { reps: ps ? wkNormReps(ps.reps, s.reps) : s.reps, kg: ps ? wkNormKg(ps.kg, s.kg) : s.kg, fatto: false, ts: null };
+        }),
+      };
+    }),
+  };
+}
+// ── fine della parte da tenere allineata ──
+
+// deno-lint-ignore no-explicit-any
+async function toolSpostaAllenamento(ctx: CoachCtx, args: Record<string, any>) {
+  const da = coachDs(args.da), a = coachDs(args.a);
+  if (!da || !a) return { errore: 'date non valide: usa il formato YYYY-MM-DD' };
+  if (daysFromToday(da) < 0) return { errore: 'si sposta solo l\'allenamento di oggi o di un giorno futuro' };
+  if (!(a > da) || a > dsAdd(da, COACH_MOVE_DAYS)) return { errore: `si sposta solo a uno dei ${COACH_MOVE_DAYS} giorni dopo "da"` };
+  const cur = await ctx.db.from('workout_sessions').select('data, scheda_id, scheda_nome, inizio, fine, riposo, esercizi, spostata_a, spostata_da').in('data', [da, a]);
+  if (cur.error) return isMissingColumn(cur.error, 'spostata') ? SQL08 : dbError(cur.error);
+  const rows = (cur.data ?? []) as WkRow[];
+  const from = rows.find(r => r.data === da) ?? null, to = rows.find(r => r.data === a) ?? null;
+  if (from?.spostata_a) return { errore: `l'allenamento di ${da} è già spostato a ${from.spostata_a}: annulla prima quello spostamento (elimina_allenamento su ${da} e, se non è iniziato, su ${from.spostata_a})` };
+  if (from?.riposo) return { errore: `${da} è segnato come giorno di riposo: non c'è un allenamento da spostare` };
+  if (wkStarted(from)) return { errore: `l'allenamento di ${da} è già iniziato: non si può spostare` };
+  if (from?.spostata_da) return { errore: `l'allenamento di ${da} è già arrivato da ${from.spostata_da}: annulla prima quello spostamento` };
+  if (wkStarted(to)) return { errore: `${a} ha già un allenamento iniziato` };
+  if (to?.spostata_a) return { errore: `anche l'allenamento di ${a} è spostato (a ${to.spostata_a}): annulla prima quello spostamento` };
+  if (to?.spostata_da) return { errore: `${a} ha già un allenamento spostato da ${to.spostata_da}` };
+
+  // scheda che si sposta: la riga non iniziata con esercizi (scelta in app), se no la scheda attiva di quel giorno della settimana
+  let arrivo: WkRow;
+  if (from && Array.isArray(from.esercizi) && from.esercizi.length) {
+    arrivo = {
+      data: a, scheda_id: from.scheda_id ?? null, scheda_nome: from.scheda_nome || '', inizio: null, fine: null, riposo: false, nota: null,
+      esercizi: from.esercizi.filter(wkIsObj).map((e: WkRow) => ({
+        ...e, serie: (Array.isArray(e.serie) ? e.serie : []).filter(wkIsObj).map((x: WkRow) => ({ reps: wkNormReps(x.reps), kg: wkNormKg(x.kg), fatto: false, ts: null })),
+      })),
+    };
+  } else {
+    const pl = await ctx.db.from('workout_plans').select('id, nome, giorni, esercizi, stato, created_at, updated_at').eq('stato', 'attiva');
+    if (pl.error) return dbError(pl.error);
+    const plan = wkPlanForDay((pl.data ?? []) as WkRow[], da);
+    if (!plan) return { errore: `nessuna scheda attiva per ${da}: niente da spostare` };
+    const hist = await ctx.db.from('workout_sessions').select('data, esercizi').lt('data', a).order('data', { ascending: false }).limit(COACH_HISTORY_PREFILL);
+    if (hist.error) return dbError(hist.error);
+    arrivo = wkSessionFromPlan(plan, a, (hist.data ?? []) as WkRow[]);
+  }
+  let sostituisce: string | null = null;
+  if (to && Array.isArray(to.esercizi) && to.esercizi.length) sostituisce = to.scheda_nome || 'scheda scelta';
+  else if (to?.riposo) sostituisce = 'giorno di riposo';
+  else {
+    const pl = await ctx.db.from('workout_plans').select('id, nome, giorni, stato, created_at, updated_at').eq('stato', 'attiva');
+    const p2 = pl.error ? null : wkPlanForDay((pl.data ?? []) as WkRow[], a);
+    if (p2) sostituisce = p2.nome;
+  }
+  const partenza = {
+    user_id: ctx.userId, data: da, scheda_id: arrivo.scheda_id, scheda_nome: arrivo.scheda_nome || null,
+    inizio: null, fine: null, riposo: false, nota: null, esercizi: [], spostata_a: a, spostata_da: null,
+  };
+  const up = await ctx.db.from('workout_sessions')
+    .upsert([partenza, { ...arrivo, user_id: ctx.userId, scheda_nome: arrivo.scheda_nome || null, spostata_a: null, spostata_da: da }], { onConflict: 'user_id,data' })
+    .select('data');
+  if (up.error) return isMissingColumn(up.error, 'spostata') ? SQL08 : dbError(up.error);
+  const titolo = String(arrivo.scheda_nome || 'Allenamento');
+  ctx.azioni.push({ tipo: 'spostamento', id: '', da, a, titolo });
+  return {
+    ok: true, da, a, scheda: titolo, ...(sostituisce ? { sostituisce_solo_quel_giorno: sostituisce } : {}),
+    messaggio: `Spostato: ${da} risulta "spostato" (non pesa sulla percentuale), ${a} fa «${titolo}» solo quella volta. L'utente può annullare in Allenamenti → Oggi su ${da}.`,
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+async function toolEliminaAllenamento(ctx: CoachCtx, args: Record<string, any>) {
+  const ds = coachDs(args.data);
+  if (!ds) return { errore: 'data non valida: usa il formato YYYY-MM-DD' };
+  const { data, error } = await ctx.db.from('workout_sessions').delete().eq('data', ds).select('data, scheda_nome');
+  if (error) return dbError(error);
+  if (!data?.length) return { errore: `nessuna sessione registrata il ${ds}` };
+  ctx.azioni.push({ tipo: 'allenamento', op: 'eliminato', id: '', data: ds, titolo: String(data[0].scheda_nome || '') });
+  return { ok: true, data: ds, messaggio: 'Sessione eliminata (il cardio di quel giorno resta).' };
+}
+
 // deno-lint-ignore no-explicit-any
 async function toolProponi(ctx: CoachCtx, args: Record<string, any>) {
   if (ctx.proposals >= COACH_MAX_PROPOSALS) return { errore: `Massimo ${COACH_MAX_PROPOSALS} proposte per messaggio` };
@@ -1292,7 +1464,8 @@ function coachFallbackText(azioni: CoachAction[]) {
       case 'proposta': return `- proposta la scheda «${a.titolo}» (la trovi in Allenamenti → Schede)`;
       case 'nota': return `- nota «${a.titolo}» ${a.op}`;
       case 'scheda': return `- scheda «${a.titolo}» ${a.op}`;
-      case 'allenamento': return `- allenamento registrato il ${a.data}`;
+      case 'allenamento': return `- allenamento ${a.op === 'eliminato' ? 'eliminato' : 'registrato'} il ${a.data}`;
+      case 'spostamento': return `- allenamento «${a.titolo}» spostato dal ${a.da} al ${a.a}`;
       case 'cardio': return `- cardio «${a.titolo}» ${a.op === 'previsto' ? 'pianificato' : 'registrato'} il ${a.data}`;
     }
   }).join('\n');
@@ -1314,7 +1487,7 @@ async function coachChat(admin: SupabaseClient, userId: string, token: string, b
     if (e instanceof CoachOff) return json({ error: { message: 'dayflow-coach-off' } }, 503);
     throw e;
   }
-  const ctx: CoachCtx = { db, notes: ctxData.notes, azioni: [], proposals: 0 };
+  const ctx: CoachCtx = { db, userId, notes: ctxData.notes, azioni: [], proposals: 0 };
   const system = coachSystem(ctx.notes);
   const contents: unknown[] = [...ctxData.history, { role: 'user', parts: [{ text }] }];
   const usage: Usage = { prompt: 0, output: 0, thinking: 0, tool: 0, total: 0 };

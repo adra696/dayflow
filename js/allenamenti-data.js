@@ -8,7 +8,8 @@
 //   esercizio { id, nome, gruppo: testo|null, recupero: secondi, nota, serie: [{ reps, kg }] }
 //               gruppo uguale su esercizi consecutivi = superserie (solo visiva)
 //   sessione  { data: 'YYYY-MM-DD', scheda_id, scheda_nome, inizio, fine, riposo, nota,
-//               esercizi: [esercizio con serie { reps, kg, fatto, ts }], updated_at }
+//               esercizi: [esercizio con serie { reps, kg, fatto, ts }], updated_at,
+//               spostata_a, spostata_da }   (spostamento di un giorno, sql/08: date o null)
 // Orari (inizio, fine, ts, created_at, updated_at): stringhe ISO delle colonne timestamptz;
 // si accettano anche numeri in ms e Date. I giorni sono 'YYYY-MM-DD' locali e si confrontano
 // come stringhe. Tutte le funzioni restituiscono oggetti nuovi e non modificano l'input.
@@ -410,11 +411,13 @@ function effectiveEnd(session, now) {
   return last + AUTO_END_MS < t ? last : null;
 }
 
-// Stato di una sessione: 'nessuna' (null) | 'riposo' | 'da_iniziare' (riga senza inizio né serie
-// fatte, es. scheda scelta con "Cambia scheda") | 'in_corso' | 'finita' | 'abbandonata'.
+// Stato di una sessione: 'nessuna' (null) | 'riposo' | 'spostata' (giorno di partenza di uno spostamento:
+// riga con spostata_a, sql/08) | 'da_iniziare' (riga senza inizio né serie fatte, es. scheda scelta con
+// "Cambia scheda" o arrivo di uno spostamento) | 'in_corso' | 'finita' | 'abbandonata'.
 function sessionStatus(session, now) {
   if (!isObj(session)) return 'nessuna';
   if (session.riposo) return 'riposo';
+  if (isMovedAway(session)) return 'spostata';
   const end = effectiveEnd(session, now);
   if (end === ABBANDONATA) return 'abbandonata';
   if (end != null) return 'finita';
@@ -428,7 +431,7 @@ function isSessionActive(session, now) {
 }
 
 // Voce "allenamento" della percentuale del giorno: { total, done } (0/0 = nessuna voce).
-//   riposo                         → 0/0
+//   riposo, spostata (partenza)    → 0/0  (lo spostamento conta come il riposo: niente colpa)
 //   finita                         → 1/1
 //   in corso                       → 1/0
 //   passato (ds < oggi), altrimenti → 0/0  (abbandonata, non iniziata o senza sessione: il
@@ -441,7 +444,7 @@ function workoutPctItem(ds, todayDs, session, plans, now) {
   const t = nowMs(now);
   const today = typeof todayDs === 'string' && todayDs ? todayDs : localDs(t);
   const st = sessionStatus(session, t);
-  if (st === 'riposo') return { total: 0, done: 0 };
+  if (st === 'riposo' || st === 'spostata') return { total: 0, done: 0 };
   if (st === 'finita') return { total: 1, done: 1 };
   if (st === 'in_corso') return { total: 1, done: 0 };
   if (typeof ds !== 'string' || ds < today) return { total: 0, done: 0 };
@@ -471,6 +474,122 @@ function sessionStats(session, now) {
   const start = isObj(session) ? startMs(session) : null;
   const durataMs = typeof end === 'number' && start != null ? Math.max(0, end - start) : null;
   return { serieFatte, serieTotali, durataMs, volumeKg: Math.round(volume * 100) / 100 };
+}
+
+// ── Spostare un allenamento (sql/08, docs/allenamenti-design.md §4c) ───────
+// Partenza: riga { spostata_a: arrivo, esercizi: [], riposo: false, inizio: null } con scheda_id/scheda_nome
+// della scheda spostata (per l'etichetta). Arrivo: riga non iniziata con la scheda spostata + spostata_da.
+// Una volta sola: la settimana dopo i due giorni tornano alle loro schede. Le stesse regole valgono nel Coach
+// (sposta_allenamento in supabase/functions/generate-feed/index.ts: tenere allineato).
+
+const MOVE_MAX_DAYS = 7; // l'arrivo è tra partenza + 1 e partenza + 7
+
+const isDs = v => weekdayOf(v) != null;
+// 'YYYY-MM-DD' + n giorni (ora locale a mezzogiorno: niente slittamenti da ora legale); data non valida → ''.
+function addDays(ds, n) {
+  if (!isDs(ds)) return '';
+  const [y, m, d] = ds.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + n, 12);
+  return `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
+}
+function isMovedAway(s) { return isObj(s) && isDs(s.spostata_a); }
+function isMovedHere(s) { return isObj(s) && isDs(s.spostata_da); }
+
+// Scheda che si sposta dal giorno ds: la riga non iniziata con esercizi (es. "Cambia scheda", o un arrivo), se no la
+// scheda attiva di quel giorno della settimana. { kind: 'row', row } | { kind: 'plan', plan } | null.
+function moveSource(ds, sessions, plans) {
+  const s = isObj(sessions) ? sessions[ds] : null;
+  if (isObj(s) && !s.riposo && !isMovedAway(s) && sessionStatus(s) === 'da_iniziare' &&
+    Array.isArray(s.esercizi) && s.esercizi.length) return { kind: 'row', row: s };
+  if (isObj(s) && (s.riposo || isMovedAway(s))) return null;
+  const plan = planForDay(plans, ds);
+  return plan ? { kind: 'plan', plan } : null;
+}
+
+// Si può spostare l'allenamento da fromDs a toDs? { ok, error } (error in italiano, per l'utente e per il Coach).
+// Partenza: niente sessione iniziata (in corso, finita o abbandonata), non già spostata, non riposo, non già
+// arrivo di un altro spostamento, con una scheda da spostare. Arrivo: tra partenza + 1 e partenza + 7, non nel
+// passato rispetto a oggi, senza sessione iniziata, non già arrivo di un altro spostamento né spostato altrove.
+// Un arrivo con riposo o con una scheda scelta e non iniziata viene sostituito (solo per quel giorno).
+function moveCheck(fromDs, toDs, todayDs, sessions, plans, now) {
+  const no = error => ({ ok: false, error });
+  if (!isDs(fromDs) || !isDs(toDs)) return no('Data non valida');
+  if (!(toDs > fromDs) || toDs > addDays(fromDs, MOVE_MAX_DAYS)) return no(`Si sposta solo a uno dei ${MOVE_MAX_DAYS} giorni successivi`);
+  if (isDs(todayDs) && toDs < todayDs) return no('Il giorno di arrivo è già passato');
+  const ss = isObj(sessions) ? sessions : {};
+  const from = ss[fromDs], to = ss[toDs];
+  const stF = sessionStatus(from, now);
+  if (stF === 'spostata') return no('Questo allenamento è già spostato: annulla prima lo spostamento');
+  if (stF === 'riposo') return no('Giorno di riposo: non c\'è un allenamento da spostare');
+  if (stF === 'in_corso' || stF === 'finita' || stF === 'abbandonata') return no('Allenamento già iniziato: non si può spostare');
+  if (isMovedHere(from)) return no('Questo allenamento è già arrivato da un altro giorno: annulla prima quello spostamento');
+  if (!moveSource(fromDs, ss, plans)) return no('Nessuna scheda da spostare in questo giorno');
+  const stT = sessionStatus(to, now);
+  if (stT === 'in_corso' || stT === 'finita' || stT === 'abbandonata') return no('Quel giorno c\'è già un allenamento iniziato');
+  if (stT === 'spostata') return no('Anche l\'allenamento di quel giorno è spostato: annulla prima quello spostamento');
+  if (isMovedHere(to)) return no('Quel giorno ha già un allenamento spostato da un altro giorno');
+  return { ok: true, error: null };
+}
+
+// Le due righe dello spostamento { from, to } (da salvare con upsert su (user_id, data)), o null se moveCheck dice no.
+// history = sessioni per il "ultima volta" (sessionFromPlan). La riga di arrivo da una riga di partenza ne copia gli
+// esercizi (serie non fatte); da una scheda è sessionFromPlan(scheda, arrivo, history).
+function buildMove(fromDs, toDs, todayDs, sessions, plans, history, now) {
+  if (!moveCheck(fromDs, toDs, todayDs, sessions, plans, now).ok) return null;
+  const src = moveSource(fromDs, sessions, plans);
+  let to;
+  if (src.kind === 'plan') to = sessionFromPlan(src.plan, toDs, history);
+  else {
+    const r = src.row;
+    to = {
+      data: toDs, scheda_id: r.scheda_id ?? null, scheda_nome: r.scheda_nome || '',
+      inizio: null, fine: null, riposo: false, nota: '',
+      esercizi: r.esercizi.filter(isObj).map(e => Object.assign({}, e, {
+        serie: (Array.isArray(e.serie) ? e.serie : []).filter(isObj).map(s => ({ reps: normReps(s.reps), kg: normKg(s.kg), fatto: false, ts: null }))
+      }))
+    };
+  }
+  to.spostata_a = null; to.spostata_da = fromDs;
+  const from = {
+    data: fromDs, scheda_id: to.scheda_id, scheda_nome: to.scheda_nome,
+    inizio: null, fine: null, riposo: false, nota: '', esercizi: [],
+    spostata_a: toDs, spostata_da: null
+  };
+  return { from, to };
+}
+
+// "Annulla spostamento" dalla partenza fromDs: giorni da cancellare { del: [ds…] } (la partenza; l'arrivo solo se
+// è ancora l'arrivo di questo spostamento e non è iniziato) o null se fromDs non è spostato. Cancellata la riga,
+// i giorni tornano alle schede della settimana.
+function undoMove(fromDs, sessions, now) {
+  const ss = isObj(sessions) ? sessions : {};
+  const from = ss[fromDs];
+  if (!isMovedAway(from)) return null;
+  const del = [fromDs];
+  const to = ss[from.spostata_a];
+  if (isObj(to) && to.spostata_da === fromDs && sessionStatus(to, now) === 'da_iniziare') del.push(from.spostata_a);
+  return { del, to: from.spostata_a };
+}
+
+// Partenza fromDs rimasta "spostata" verso un giorno che non è più il suo arrivo: la riga di arrivo manca (eliminata,
+// anche dal Coach o da un altro dispositivo), è a riposo, è spostata altrove o arriva da un altro giorno. false se
+// fromDs non è una partenza. Un arrivo già iniziato resta suo (non è orfana).
+function isMoveOrphan(fromDs, sessions) {
+  const ss = isObj(sessions) ? sessions : {};
+  const from = ss[fromDs];
+  if (!isMovedAway(from)) return false;
+  const to = ss[from.spostata_a];
+  return !(isObj(to) && to.spostata_da === fromDs && !to.riposo && !isMovedAway(to));
+}
+
+// Partenza dell'arrivo toDs: la data di partenza se la riga di toDs ha spostata_da e quella partenza punta ancora a
+// toDs (spostata_a), se no null. Per riposo/eliminazione dell'arrivo: si annulla anche il segno sulla partenza.
+function moveOriginOf(toDs, sessions) {
+  const ss = isObj(sessions) ? sessions : {};
+  const to = ss[toDs];
+  if (!isMovedHere(to)) return null;
+  const from = ss[to.spostata_da];
+  return isMovedAway(from) && from.spostata_a === toDs ? to.spostata_da : null;
 }
 
 // ── Cardio ─────────────────────────────────────────────────────────────────
@@ -547,6 +666,7 @@ export {
   planForDay, normalizePlan, validatePlan, supersetMarks,
   lastTimeFor, formatLastTime, sessionFromPlan,
   effectiveEnd, sessionStatus, isSessionActive, workoutPctItem, sessionStats,
+  MOVE_MAX_DAYS, addDays, isMovedAway, isMovedHere, moveSource, moveCheck, buildMove, undoMove, isMoveOrphan, moveOriginOf,
   CARDIO_LIMITS, cardioStato, isCardioDone, splitCardio, cardioPlanStatus, cardioFromForm,
   restRemaining, fmtClock
 };

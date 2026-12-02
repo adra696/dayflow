@@ -143,6 +143,22 @@ Richiesta del 1 dic 2026: il Coach può modificare/eliminare schede, registrare 
 - **Sync con l'app**: prima di inviare un messaggio il client fa `wkFlushAll()` (niente modifiche locali in sospeso che sovrascrivano quelle del Coach); dopo una risposta con azioni sugli allenamenti forza `wkLoadAll(true)`. Resta il caso raro di modifiche fatte in app mentre il Coach risponde: vince l'ultima scrittura.
 - **System prompt**: rimuovere "non puoi modificare"; chiedere conferma prima di archiviare o di cambiare giorni a una scheda attiva solo se l'utente non l'ha chiesto esplicitamente; riassumere sempre cosa ha scritto.
 
+## 4c. Spostare un allenamento, eliminare una sessione, Oggi a due livelli (v40)
+
+Richiesta del 2 dic 2026.
+
+- **Spostare la scheda di un giorno a un altro (una volta sola)**, dal Coach e a mano ("Sposta a…" nella scheda del giorno, solo prima di iniziare; scelta tra i prossimi 7 giorni).
+  - Dati (SQL 08): `workout_sessions.spostata_a date` e `spostata_da date`. Giorno di partenza → riga con `spostata_a = <destinazione>`, nessun esercizio: in app "Allenamento spostato a domani" + "Annulla spostamento"; per la percentuale conta come il riposo (nessuna voce, niente colpa); il cardio del giorno resta normale. Giorno di arrivo → riga non iniziata con la scheda spostata (`sessionFromPlan`, `scheda_id`/`scheda_nome`, `spostata_da = <partenza>`): prende il posto della scheda di quel giorno **solo per quel giorno** ("Spostata da ieri"); la settimana dopo tutto torna normale.
+  - Destinazione con sessione già iniziata → rifiutato. Destinazione già "spostata_da" un altro giorno → rifiutato (un arrivo per giorno). Partenza già iniziata → rifiutato (usa Elimina).
+  - "Annulla spostamento": cancella il segno sulla partenza e, se l'arrivo non è ancora iniziato, lo riporta alla sua scheda normale.
+  - Coach: `sposta_allenamento(da, a)` (stesse regole; da = oggi o futuro). Azione "↪️ Allenamento spostato · 2 dic → 3 dic" → Allenamenti su quella data.
+- **Eliminare una sessione iniziata o finita**: "Elimina allenamento" (conferma, irreversibile) nella sessione aperta e nel dettaglio dello Storico; cancella la riga del giorno (le serie fatte si perdono, il cardio resta). Sync: coda di cancellazione per data in `allenamenti-sync.js`, come per i piani. Coach: `elimina_allenamento(data)`, solo dopo conferma esplicita dell'utente (regola nel prompt). Azione "🗑️ Allenamento eliminato · data".
+- **Allenamenti → Oggi a due livelli**:
+  - **Riepilogo** (apertura normale): scheda del giorno come card compatta (nome, n esercizi, gruppi/superserie, "Ultima volta" sintetico; stato: da fare / spostata / in corso / fatto con durata e serie fatte) + cardio del giorno + navigazione date. Tap sulla card → **dettaglio**.
+  - **Dettaglio**: la vista attuale (esercizi, serie, Inizia/Termina, Cambia scheda, Sposta a…, Riposo, Elimina) con "‹ Oggi" per tornare. Stato in `WKUI.detail` (data aperta).
+  - **Sessione in corso** (oggi, iniziata e non finita): aprendo la schermata (anche con l'apertura automatica all'avvio) si va dritti al dettaglio. Tornando al riepilogo la card mostra "In corso · 23:15" e si riapre con un tap.
+  - Giorni passati/futuri: stesso schema (riepilogo → dettaglio per correggere o vedere la scheda).
+
 ## 5. File toccati (fase 1)
 
 | File | Cosa |

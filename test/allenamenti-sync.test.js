@@ -7,7 +7,8 @@ import { todayStr, offsetDate } from '../js/utils.js';
 import { sb, setCurUser } from '../js/state.js';
 import {
   WK, wkInitUser, wkLogoutData, wkPctFor, wkTodayActive, wkProposals, wkPending,
-  setWkSyncHooks, wkLoadAll, wkFlushAll, wkAcceptProposal, wkAddCardio, wkUpdateCardio
+  setWkSyncHooks, wkLoadAll, wkFlushAll, wkAcceptProposal, wkAddCardio, wkUpdateCardio,
+  wkPutSession, wkDeleteSession
 } from '../js/allenamenti-sync.js';
 
 const TODAY = todayStr();
@@ -220,4 +221,128 @@ test('cardio senza colonna stato sul server: i fatti partono senza stato, i prev
   assert.equal(await wkFlushAll(), true);
   assert.equal(ups.length, 3);
   assert.equal('stato' in ups[2], false);
+});
+
+// ── Sessioni cancellate e spostate (v40) ──
+// Supabase finto per workout_sessions: registra in ordine upsert/delete ({ op, payload, eq }); le SELECT restano in volo
+// fino a release(rows); gateDelete = le delete restano in volo fino a openDelete(); noSposta = server senza sql/08.
+function sessDb({ noSposta = false, gateDelete = false } = {}) {
+  const ops = [], selGates = [], delGates = [];
+  let rows = [];
+  sb.from = table => {
+    const st = { op: 'select', payload: null, eq: {} };
+    const run = () => {
+      if (st.op === 'select') return new Promise(res => selGates.push(() => res({ data: table === 'workout_sessions' ? rows : [], error: null })));
+      ops.push({ op: st.op, payload: st.payload, eq: st.eq });
+      if (st.op === 'upsert' && noSposta && ('spostata_a' in st.payload)) {
+        return Promise.resolve({ data: null, error: { code: 'PGRST204', message: "Could not find the 'spostata_a' column of 'workout_sessions' in the schema cache" } });
+      }
+      if (st.op === 'delete' && gateDelete) return new Promise(res => delGates.push(() => res({ data: null, error: null })));
+      return Promise.resolve({ data: st.op === 'upsert' ? { updated_at: new Date().toISOString() } : null, error: null });
+    };
+    const q = {
+      select: () => q, order: () => q,
+      eq: (k, v) => { st.eq[k] = v; return q; },
+      upsert: p => { st.op = 'upsert'; st.payload = p; return q; },
+      delete: () => { st.op = 'delete'; return q; },
+      maybeSingle: () => run(),
+      then: (res, rej) => run().then(res, rej)
+    };
+    return q;
+  };
+  return {
+    ops,
+    release(r) { rows = r; selGates.splice(0).forEach(g => g()); },
+    openDelete() { delGates.splice(0).forEach(g => g()); }
+  };
+}
+const finita = ds => Object.assign(inCorso(ds), { fine: iso(Date.now() - 60000) });
+
+test('wkDeleteSession: offline in coda (persistita nella cache), poi delete per data al login', async () => {
+  localStorage.setItem('dayflow_wk_sessions', JSON.stringify({ uid: 'u1', sessions: { [TODAY]: finita(TODAY) }, dirty: [] }));
+  wkInitUser('u1'); // nessun utente loggato: wkReady() falso
+  wkDeleteSession(TODAY);
+  assert.equal(WK.sessions[TODAY], undefined);
+  assert.equal(wkPending(), 1);
+  assert.deepEqual(JSON.parse(localStorage.getItem('dayflow_wk_sessions')).deleted, [TODAY]);
+  wkLogoutData(true); wkInitUser('u1'); // riavvio: la coda torna dalla cache
+  assert.equal(wkPending(), 1);
+  setCurUser({ id: 'u1' });
+  const db = sessDb();
+  assert.equal(await wkFlushAll(), true);
+  assert.deepEqual(db.ops.map(o => o.op), ['delete']);
+  assert.deepEqual(db.ops[0].eq, { user_id: 'u1', data: TODAY });
+  assert.equal(wkPending(), 0);
+  assert.deepEqual(JSON.parse(localStorage.getItem('dayflow_wk_sessions')).deleted, []);
+});
+
+test('race: sessione cancellata mentre una SELECT partita prima è in volo → non ricompare', async () => {
+  localStorage.setItem('dayflow_wk_sessions', JSON.stringify({ uid: 'u1', sessions: { [TODAY]: finita(TODAY) }, dirty: [] }));
+  wkInitUser('u1'); setCurUser({ id: 'u1' });
+  const db = sessDb();
+  const load = wkLoadAll(true);
+  await wkDeleteSession(TODAY);           // delete riuscita mentre la SELECT è in volo
+  db.release([finita(TODAY)]);            // la SELECT aveva letto la riga
+  await load;
+  assert.equal(WK.sessions[TODAY], undefined);
+  // anche con la delete ancora in coda (es. offline) un load non la riporta
+  const y = offsetDate(TODAY, -1);
+  WK.sessions[y] = finita(y);
+  setCurUser(null); wkDeleteSession(y); setCurUser({ id: 'u1' });
+  const load2 = wkLoadAll(true);
+  await new Promise(r => setTimeout(r, 0)); // le SELECT partono al giro dopo
+  db.release([finita(y)]);
+  await load2;
+  assert.equal(WK.sessions[y], undefined);
+});
+
+test('sessione ricreata dopo una cancellazione in coda: vince la nuova (niente delete)', async () => {
+  localStorage.setItem('dayflow_wk_sessions', JSON.stringify({ uid: 'u1', sessions: { [TODAY]: finita(TODAY) }, dirty: [] }));
+  wkInitUser('u1');
+  wkDeleteSession(TODAY);                  // offline: in coda
+  wkPutSession(TODAY, inCorso(TODAY));     // nuova sessione sullo stesso giorno
+  setCurUser({ id: 'u1' });
+  const db = sessDb();
+  assert.equal(await wkFlushAll(), true);
+  assert.deepEqual(db.ops.map(o => o.op), ['upsert']);
+  assert.ok(WK.sessions[TODAY]);
+});
+
+test('sessione ricreata mentre la delete è in volo: prima la delete, poi upsert', async () => {
+  localStorage.setItem('dayflow_wk_sessions', JSON.stringify({ uid: 'u1', sessions: { [TODAY]: finita(TODAY) }, dirty: [] }));
+  wkInitUser('u1'); setCurUser({ id: 'u1' });
+  const db = sessDb({ gateDelete: true });
+  const del = wkDeleteSession(TODAY);
+  wkPutSession(TODAY, inCorso(TODAY));
+  const flush = wkFlushAll();              // si aggancia alla delete in volo e chiede il rerun
+  await new Promise(r => setTimeout(r, 0)); // la delete è partita
+  assert.deepEqual(db.ops.map(o => o.op), ['delete']);
+  db.openDelete();
+  await del;
+  assert.equal(await flush, true);
+  assert.deepEqual(db.ops.map(o => o.op), ['delete', 'upsert']);
+  assert.equal(wkPending(), 0);
+  assert.ok(WK.sessions[TODAY]);
+});
+
+test('spostamento: colonne nel payload; senza sql/08 le righe spostate restano in locale, le altre partono senza', async () => {
+  wkInitUser('u1'); setCurUser({ id: 'u1' });
+  const tomorrow = offsetDate(TODAY, 1);
+  let db = sessDb();
+  wkPutSession(TODAY, { data: TODAY, scheda_id: null, scheda_nome: 'Petto', inizio: null, fine: null, riposo: false, nota: '', esercizi: [], spostata_a: tomorrow, spostata_da: null });
+  assert.equal(await wkFlushAll(), true);
+  assert.equal(db.ops[0].payload.spostata_a, tomorrow);
+  assert.equal(db.ops[0].payload.spostata_da, null);
+
+  wkLogoutData(); wkInitUser('u1'); setCurUser({ id: 'u1' });
+  db = sessDb({ noSposta: true });
+  wkPutSession(TODAY, inCorso(TODAY));
+  assert.equal(await wkFlushAll(), true);
+  assert.equal(WK.noSposta, true);
+  assert.deepEqual(db.ops.map(o => 'spostata_a' in o.payload), [true, false]); // primo tentativo con le colonne, poi senza
+  wkPutSession(tomorrow, Object.assign(inCorso(tomorrow), { inizio: null, esercizi: [], spostata_da: TODAY }));
+  assert.equal(await wkFlushAll(), false); // resta da salvare
+  assert.equal(db.ops.length, 2);           // nessun nuovo upsert
+  assert.equal(wkPending(), 1);
+  assert.equal(WK.sync.status === 'err', false);
 });

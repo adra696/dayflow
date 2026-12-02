@@ -25,9 +25,11 @@ const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v));
 
 // ── Azioni (pulsanti sotto la risposta) ──
 // { tipo: 'proposta', id, titolo } | { tipo: 'nota', id, titolo, op } | { tipo: 'scheda', id, titolo, op }
-// | { tipo: 'allenamento', id, data, titolo } | { tipo: 'cardio', id, data, titolo, op }; tipi sconosciuti → null.
+// | { tipo: 'allenamento', id, data, titolo, op } | { tipo: 'cardio', id, data, titolo, op }
+// | { tipo: 'spostamento', id: '', da, a, data (= a), titolo }; tipi sconosciuti → null.
 // data = 'YYYY-MM-DD' valida o '' (il pulsante porta allora ad Allenamenti → Oggi di oggi).
 const COACH_SCHEDA_OPS = ['modificata', 'archiviata'];
+const COACH_ALLENAMENTO_OPS = ['registrato', 'eliminato'];
 const COACH_CARDIO_OPS = ['registrato', 'previsto'];
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 function actionDs(v) {
@@ -49,7 +51,8 @@ function normalizeAction(a) {
   if (a.tipo === 'proposta') return { tipo: 'proposta', id, titolo };
   if (a.tipo === 'nota') return { tipo: 'nota', id, titolo, op: COACH_NOTE_OPS.includes(a.op) ? a.op : 'salvata' };
   if (a.tipo === 'scheda') return { tipo: 'scheda', id, titolo, op: COACH_SCHEDA_OPS.includes(a.op) ? a.op : 'modificata' };
-  if (a.tipo === 'allenamento') return { tipo: 'allenamento', id, data: actionDs(a.data), titolo };
+  if (a.tipo === 'allenamento') return { tipo: 'allenamento', id, data: actionDs(a.data), titolo, op: COACH_ALLENAMENTO_OPS.includes(a.op) ? a.op : 'registrato' };
+  if (a.tipo === 'spostamento') { const da = actionDs(a.da), to = actionDs(a.a); return { tipo: 'spostamento', id, da, a: to, data: to, titolo }; }
   if (a.tipo === 'cardio') return { tipo: 'cardio', id, data: actionDs(a.data), titolo, op: COACH_CARDIO_OPS.includes(a.op) ? a.op : 'registrato' };
   return null;
 }
@@ -62,7 +65,11 @@ function actionLabel(a, todayDs) {
   if (a.tipo === 'proposta') return `📋 Proposta scheda${t}`;
   if (a.tipo === 'nota') return `📝 Nota ${COACH_NOTE_OPS.includes(a.op) ? a.op : 'salvata'}${t}`;
   if (a.tipo === 'scheda') return a.op === 'archiviata' ? `🗄️ Scheda archiviata${t}` : `✏️ Scheda modificata${t}`;
-  if (a.tipo === 'allenamento') return `🏋️ Allenamento registrato${d ? ' · ' + d : ''}`;
+  if (a.tipo === 'allenamento') return a.op === 'eliminato' ? `🗑️ Allenamento eliminato${d ? ' · ' + d : ''}` : `🏋️ Allenamento registrato${d ? ' · ' + d : ''}`;
+  if (a.tipo === 'spostamento') {
+    const da = a.da ? shortDs(a.da, todayDs) : '';
+    return `↪️ Allenamento spostato${da && d ? ` · ${da} → ${d}` : d ? ' · ' + d : ''}${t}`;
+  }
   if (a.tipo === 'cardio') return `🏃 Cardio ${a.op === 'previsto' ? 'previsto' : 'registrato'}${d ? ' · ' + d : ''}${t}`;
   return '';
 }
@@ -72,11 +79,11 @@ function actionTarget(a) {
   if (!a) return null;
   if (a.tipo === 'proposta' || a.tipo === 'scheda') return 'schede';
   if (a.tipo === 'nota') return 'note';
-  if (a.tipo === 'allenamento' || a.tipo === 'cardio') return 'giorno';
+  if (a.tipo === 'allenamento' || a.tipo === 'cardio' || a.tipo === 'spostamento') return 'giorno';
   return null;
 }
 // Azioni che cambiano i dati di Allenamenti (dopo la risposta il client ricarica le tabelle)
-function isWorkoutAction(a) { return !!a && ['proposta', 'scheda', 'allenamento', 'cardio'].includes(a.tipo); }
+function isWorkoutAction(a) { return !!a && ['proposta', 'scheda', 'allenamento', 'cardio', 'spostamento'].includes(a.tipo); }
 
 // ── Messaggi ──
 // Riga di coach_messages (o di messaggi del server, o della cache) → { id|null, ruolo, testo, azioni, created_at|null }
@@ -255,7 +262,7 @@ function coachModelValue(v) { const s = str(v).trim(); return COACH_MODEL_RE.tes
 
 export {
   COACH_TEXT_MAX, COACH_MSGS_MAX, COACH_NOTE_TITLE_MAX, COACH_NOTE_TEXT_MAX, COACH_MODEL_RE, COACH_AMBITI, COACH_NOTE_OPS,
-  COACH_SUGGESTIONS, COACH_SCHEDA_OPS, COACH_CARDIO_OPS,
+  COACH_SUGGESTIONS, COACH_SCHEDA_OPS, COACH_CARDIO_OPS, COACH_ALLENAMENTO_OPS,
   escCoach, normalizeAction, normalizeActions, actionLabel, actionTarget, isWorkoutAction, shortDs,
   normalizeMessage, sortMessages, mergeHistory, appendMessages,
   coachTextBlocks, coachInlineHTML, coachBlocksHTML, coachTextHTML,

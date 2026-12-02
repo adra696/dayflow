@@ -1,12 +1,13 @@
 import { todayStr, offsetDate, fmtHeaderDate, showToast, plural, p2, setSS, settingsGroupHTML } from './utils.js';
 import { curScreen, selectedDate, calcPct, updateTopProgressBar } from './state.js';
 import {
-  WK, esc, wkPref, wkSetPref, wkPutSession, wkAddCardio, wkUpdateCardio, wkDelCardio, wkLoadAll, wkFlushAll,
+  WK, esc, wkPref, wkSetPref, wkPutSession, wkDeleteSession, wkAddCardio, wkUpdateCardio, wkDelCardio, wkLoadAll, wkFlushAll,
   wkPending, wkReady, wkRetryNow, wkProposals, wkActivePlans, wkLogoutData, initWorkoutSync
 } from './allenamenti-sync.js';
 import {
   planForDay, sessionFromPlan, sessionStatus, isSessionActive, effectiveEnd, supersetMarks, lastTimeFor, formatLastTime,
   sessionStats, fmtClock, fmtKg, parseNum, normReps, normKg, toMs,
+  MOVE_MAX_DAYS, addDays, isMovedAway, isMovedHere, moveSource, moveCheck, buildMove, undoMove, isMoveOrphan, moveOriginOf,
   CARDIO_LIMITS, cardioStato, isCardioDone, splitCardio, cardioPlanStatus, cardioFromForm
 } from './allenamenti-data.js';
 import { schedeHTML, schedeAction, schedeInput, resetSchede, daysHTML } from './allenamenti-schede.js';
@@ -31,6 +32,10 @@ const wkConfirm = o => (openAppDialog ? openAppDialog(o) : Promise.resolve(false
 const $ = id => document.getElementById(id);
 const WKUI = {
   seg: 'oggi', date: null, followToday: true, picker: false,
+  // Oggi a due livelli: detail = data aperta nel dettaglio (null = riepilogo); move = picker "Sposta a…" aperto;
+  // focus = dove mettere il focus dopo il prossimo render ('detail' titolo del dettaglio | 'card' card del riepilogo);
+  // openReq = apertura chiesta da fuori (Coach: wkOpenSegment / wkOpenDate), il prossimo 'show' non la cambia
+  detail: null, move: false, focus: null, openReq: false,
   // modulo cardio: false | 'add' (svolto) | 'plan' (Pianifica cardio) | 'done' (Fatto su un previsto, cardioEdit = id)
   cardioForm: false, cardioEdit: null, cardio: { tipo: '', min: '', km: '', kcal: '', nota: '' },
   hist: null,           // data aperta nel dettaglio dello Storico
@@ -69,9 +74,10 @@ const history = () => Object.values(WK.sessions);
 // ── Sessione mostrata ──
 // Riga salvata, oppure (se non c'è o è vuota) la bozza dalla scheda del giorno con serie precompilate
 // dall'ultima volta. La bozza diventa una riga alla prima modifica (ensureStored + wkPutSession).
+// Una riga con spostata_a (partenza di uno spostamento) è sempre mostrata: niente scheda della settimana quel giorno.
 function viewSession(ds) {
   const st = WK.sessions[ds];
-  const empty = st && !st.riposo && !st.inizio && !(Array.isArray(st.esercizi) && st.esercizi.length);
+  const empty = st && !st.riposo && !st.inizio && !isMovedAway(st) && !(Array.isArray(st.esercizi) && st.esercizi.length);
   if (st && !empty) return { s: st, stored: true };
   const plan = planForDay(WK.plans, ds);
   if (!plan) return { s: null, stored: false };
@@ -89,7 +95,16 @@ function ensureStored(ds) {
 function renderAllenamenti(reason = 'show') {
   const body = $('allenamenti-body'); if (!body) return;
   if (reason === 'show') {
-    WKUI.picker = false;
+    WKUI.picker = false; WKUI.move = false;
+    // apertura normale: riepilogo; con la sessione di oggi in corso (anche apertura automatica all'avvio) dritti
+    // al dettaglio di oggi. Un'apertura chiesta dal Coach (openReq) resta com'è.
+    if (WKUI.openReq) WKUI.openReq = false;
+    else {
+      const today = todayStr();
+      if (isSessionActive(WK.sessions[today] || null)) {
+        WKUI.seg = 'oggi'; WKUI.hist = null; WKUI.date = today; WKUI.followToday = true; WKUI.detail = today;
+      } else WKUI.detail = null;
+    }
     // prima l'upload di quello che è in sospeso, poi la lettura (come wkRetryNow)
     if (wkReady()) wkFlushAll(15000).then(() => wkLoadAll(false));
   } else if (reason === 'remote' && !safeToRebuild()) { schedulePending(); return; }
@@ -98,6 +113,7 @@ function renderAllenamenti(reason = 'show') {
   const sc = $('screen-allenamenti'), top = sc ? sc.scrollTop : 0;
   body.innerHTML = segHTML() + `<div class="wk-seg-body">${WKUI.seg === 'schede' ? schedeHTML() : WKUI.seg === 'storico' ? storicoHTML() : oggiHTML()}</div>`;
   if (sc && reason !== 'show') sc.scrollTop = top;
+  applyFocus();
   restPaint(true);
   tickEnsure();
   wakeSync();
@@ -127,15 +143,129 @@ function segHTML() {
 }
 
 // ── Oggi ──
+// Due livelli (docs/allenamenti-design.md §4c): riepilogo (card compatta della scheda/sessione del giorno + cardio +
+// navigazione date) e dettaglio (WKUI.detail === WKUI.date: esercizi, serie, Inizia/Termina, Cambia scheda,
+// Sposta a…, Riposo, Elimina, con "‹ Oggi" per tornare).
 function oggiHTML() {
   const ds = WKUI.date;
   const v = viewSession(ds), s = v.s;
   const st = v.stored ? sessionStatus(s) : s ? 'da_iniziare' : 'nessuna';
   const mode = (v.stored && isSessionActive(s)) || ds === todayStr() ? 'live' : ds > todayStr() ? 'future' : 'past';
-  let h = dateNavHTML(ds) + headHTML(ds, s, st, mode);
+  // senza una scheda/sessione da aprire il dettaglio non serve (riposo, spostata, nessuna scheda): riepilogo
+  if (WKUI.detail === ds && (!s || st === 'riposo' || st === 'spostata')) WKUI.detail = null;
+  if (WKUI.detail !== ds) {
+    let h = dateNavHTML(ds) + summaryHTML(ds, s, st, mode);
+    if (WKUI.picker && (st === 'nessuna')) h += pickerHTML(ds, s);
+    return h + cardioHTML(ds);
+  }
+  let h = detailBarHTML(ds) + headHTML(ds, s, st, mode);
   if (WKUI.picker) h += pickerHTML(ds, s);
+  if (WKUI.move) h += movePickerHTML(ds);
   if (s && st !== 'riposo' && s.esercizi.length) h += exercisesHTML(ds, s, mode);
+  if (v.stored && counts(st)) h += `<div class="wk-pad wk-del-row"><button class="btn-del wk-del-btn" type="button" data-wk="sess-del" data-d="${esc(ds)}">Elimina allenamento</button></div>`;
   return h + cardioHTML(ds);
+}
+function detailBarHTML(ds) {
+  return `<div class="wk-detail-bar"><button class="wk-back" type="button" data-wk="detail-back" aria-label="Torna al riepilogo di Oggi">‹ Oggi</button>
+    <span class="wk-detail-date">${esc(fmtDay(ds))}${ds === todayStr() ? ' · oggi' : ''}</span></div>`;
+}
+const shortDay = ds => new Date(ds + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace(/\./g, '');
+// "domani" / "mercoledì 3 dic" (rispetto a oggi)
+function dayLabel(ds) {
+  const today = todayStr();
+  if (ds === today) return 'oggi';
+  if (ds === addDays(today, 1)) return 'domani';
+  if (ds === addDays(today, -1)) return 'ieri';
+  return `${weekdayName(ds)} ${shortDay(ds)}`;
+}
+// Ultima sessione finita prima di ds con la stessa scheda (id o nome): "28 nov · 18/20 serie · 52 min"
+function lastSessionLine(ds, s) {
+  let best = null;
+  for (const x of Object.values(WK.sessions)) {
+    if (!x || typeof x.data !== 'string' || !(x.data < ds) || (best && x.data <= best.data)) continue;
+    const same = (s.scheda_id && x.scheda_id === s.scheda_id) || (s.scheda_nome && x.scheda_nome === s.scheda_nome);
+    if (same && sessionStatus(x) === 'finita') best = x;
+  }
+  if (!best) return '';
+  const x = sessionStats(best);
+  return [shortDay(best.data), `${x.serieFatte}/${x.serieTotali} serie`, fmtDur(x.durataMs)].filter(Boolean).join(' · ');
+}
+// Card "spostato a …" della partenza (riepilogo e dettaglio): Vai al giorno, Annulla spostamento.
+// tabindex -1: riceve il focus dopo lo spostamento (applyFocus). Partenza orfana (l'arrivo non è più suo: eliminato,
+// messo a riposo, cambiato altrove) → lo dice e propone di annullare lo spostamento.
+function movedHTML(ds, s) {
+  const to = s.spostata_a;
+  const meta = isMoveOrphan(ds, WK.sessions)
+    ? `L'allenamento non risulta più su ${esc(dayLabel(to))}: annulla lo spostamento per riavere qui la scheda di sempre.`
+    : `${s.scheda_nome ? `«${esc(s.scheda_nome)}» · ` : ''}solo per questa volta: la settimana dopo torna la scheda di sempre. Per la percentuale conta come il riposo.`;
+  return `<div class="wk-card wk-head wk-moved" tabindex="-1"><div class="wk-h-title">↪️ Allenamento spostato a ${esc(dayLabel(to))}</div>
+    <div class="wk-h-meta">${meta}</div>
+    <div class="form-btns"><button class="btn-sec" type="button" data-wk="move-goto" data-d="${esc(to)}">Vai a ${esc(fmtDay(to))}</button><button class="btn-sec" type="button" data-wk="move-undo">Annulla spostamento</button></div></div>`;
+}
+// Riepilogo: card compatta (un <button> che apre il dettaglio) quando c'è una scheda o una sessione; riposo, spostata e
+// "nessuna scheda" restano card con le loro azioni (niente dettaglio da aprire).
+function summaryHTML(ds, s, st, mode) {
+  if (st === 'spostata') return movedHTML(ds, s);
+  if (!s || st === 'riposo') return headHTML(ds, s, st, mode);
+  const n = s.esercizi.length;
+  const nss = supersetMarks(s.esercizi).filter(m => m === 'inizio').length;
+  const x = sessionStats(s);
+  const name = s.scheda_nome || 'Allenamento';
+  const meta = [plural(n, 'esercizio', 'esercizi'), nss ? plural(nss, 'superserie', 'superserie') : ''].filter(Boolean).join(' · ');
+  let state = '', cls = '', lbl = '';
+  if (st === 'in_corso') {
+    cls = ' live';
+    state = `<span class="wk-sum-state live">In corso · <span class="wk-mono" id="wk-chrono" data-ds="${ds}">${fmtClock(Date.now() - startMs(s))}</span></span>`;
+    lbl = 'in corso';
+  } else if (st === 'finita') {
+    cls = ' done';
+    const dur = fmtDur(x.durataMs);
+    state = `<span class="wk-sum-state done">✓ Fatto${dur ? ' · ' + dur : ''} · <span class="wk-mono">${x.serieFatte}/${x.serieTotali}</span> serie</span>`;
+    lbl = 'fatto';
+  } else if (st === 'abbandonata') {
+    state = '<span class="wk-sum-state">Iniziato senza serie segnate</span>';
+    lbl = 'iniziato senza serie';
+  } else {
+    state = `<span class="wk-sum-state todo">${mode === 'future' ? 'In programma' : mode === 'past' ? 'Non fatto' : 'Da fare'}</span>`;
+    lbl = mode === 'future' ? 'in programma' : mode === 'past' ? 'non fatto' : 'da fare';
+  }
+  const from = isMovedHere(s) ? `<span class="wk-sum-from">↪️ Spostata da ${esc(dayLabel(s.spostata_da))}</span>` : '';
+  const last = st === 'da_iniziare' ? lastSessionLine(ds, s) : '';
+  return `<button class="wk-card wk-sum${cls}" type="button" data-wk="detail" aria-label="${esc(`Apri l'allenamento: ${name}, ${lbl}`)}">
+    <span class="wk-sum-top"><span class="wk-sum-title">${esc(name)}</span><span class="wk-chev" aria-hidden="true">›</span></span>
+    <span class="wk-sum-meta">${esc(meta)}</span>${from}
+    ${last ? `<span class="wk-sum-last">Ultima volta: <span class="wk-mono">${esc(last)}</span></span>` : ''}
+    ${state}</button>`;
+}
+// "Sposta a…": i 7 giorni dopo (non nel passato), con quello che succede in ciascuno
+function moveTargets(ds) {
+  const out = [];
+  for (let i = 1; i <= MOVE_MAX_DAYS; i++) {
+    const to = addDays(ds, i);
+    if (to < todayStr()) continue;
+    const check = moveCheck(ds, to, todayStr(), WK.sessions, WK.plans);
+    let note = '';
+    if (check.ok) {
+      const t = WK.sessions[to];
+      if (t && t.riposo) note = 'Giorno di riposo: diventa di allenamento';
+      else {
+        const src = moveSource(to, WK.sessions, WK.plans);
+        const nm = src ? (src.kind === 'plan' ? src.plan.nome : src.row.scheda_nome) : '';
+        note = src ? `Sostituisce «${nm || 'Allenamento'}» solo per quel giorno` : 'Giorno libero';
+      }
+    }
+    out.push({ ds: to, check, note });
+  }
+  return out;
+}
+function canMove(ds) { return moveTargets(ds).some(t => t.check.ok); }
+function movePickerHTML(ds) {
+  const list = moveTargets(ds);
+  return `<div class="wk-card wk-picker wk-move"><div class="wk-h-meta">Sposta a… (una volta sola)</div>
+    ${list.map(t => `<button class="wk-pick" type="button" data-wk="move-to" data-d="${esc(t.ds)}"${t.check.ok ? '' : ' disabled'}>
+      <span class="wk-pick-name"><span class="wk-move-day">${esc(dayLabel(t.ds))}${dayLabel(t.ds) === 'domani' ? ` <span class="wk-muted">${esc(shortDay(t.ds))}</span>` : ''}</span>
+      <span class="wk-move-note">${esc(t.check.ok ? t.note : t.check.error)}</span></span></button>`).join('')}
+    <div class="form-btns"><button class="btn-sec" type="button" data-wk="move">Annulla</button></div></div>`;
 }
 function dateNavHTML(ds) {
   const today = todayStr();
@@ -165,9 +295,12 @@ function headHTML(ds, s, st, mode) {
       <div class="form-btns">${any ? `<button class="btn-sec" type="button" data-wk="picker">Scegli scheda</button><button class="btn-sec" type="button" data-wk="rest-day">${restLbl}</button>`
         : '<button class="btn-pri" type="button" data-wk="goto-new">Crea una scheda</button>'}</div></div>`;
   }
+  if (st === 'spostata') return movedHTML(ds, s);
   const stats = sessionStats(s);
-  const title = `<div class="wk-h-title">${esc(s.scheda_nome || 'Allenamento')}</div>`;
-  const count = `${plural(s.esercizi.length, 'esercizio', 'esercizi')} · <span class="wk-mono">${stats.serieFatte}/${stats.serieTotali}</span> serie`;
+  const detail = WKUI.detail === ds;
+  const title = `<div class="wk-h-title"${detail ? ' id="wk-detail-title" tabindex="-1"' : ''}>${esc(s.scheda_nome || 'Allenamento')}</div>`;
+  const count = `${plural(s.esercizi.length, 'esercizio', 'esercizi')} · <span class="wk-mono">${stats.serieFatte}/${stats.serieTotali}</span> serie`
+    + (isMovedHere(s) ? ` · ↪️ spostata da ${esc(dayLabel(s.spostata_da))}` : '');
   if (st === 'in_corso') {
     return `<div class="wk-card wk-head live">
       <div class="wk-h-row"><div>${title}<div class="wk-h-meta">${count} · in corso</div></div>${wakeBtnHTML()}</div>
@@ -194,7 +327,9 @@ function headHTML(ds, s, st, mode) {
   if (mode === 'live') main = '<button class="btn-pri wk-wide wk-start" type="button" data-wk="start">Inizia allenamento</button>';
   else if (mode === 'future') main = '<div class="wk-hint">Potrai segnare le serie quel giorno.</div>';
   else main = '<div class="wk-hint">Giorno passato: puoi segnare le serie fatte per correggere lo storico.</div>';
-  return `<div class="wk-card wk-head">${title}<div class="wk-h-meta">${count}</div>${main}<div class="form-btns">${change}${rest}</div></div>`;
+  // "Sposta a…": solo prima di iniziare e se almeno un giorno dei 7 successivi lo permette
+  const move = detail && canMove(ds) ? `<button class="btn-sec" type="button" data-wk="move" aria-expanded="${WKUI.move}">Sposta a…</button>` : '';
+  return `<div class="wk-card wk-head">${title}<div class="wk-h-meta">${count}</div>${main}<div class="form-btns">${change}${move}${rest}</div></div>`;
 }
 function pickerHTML(ds, s) {
   const plans = WK.plans.filter(p => p.stato !== 'proposta')
@@ -328,7 +463,7 @@ function histDetailHTML(ds) {
       <div class="wk-h-stats">${fmtDur(x.durataMs) ? `<span><b class="wk-mono">${fmtDur(x.durataMs)}</b></span>` : ''}<span><b class="wk-mono">${x.serieFatte}/${x.serieTotali}</b> serie</span>${fmtVol(x.volumeKg) ? `<span><b class="wk-mono">${fmtVol(x.volumeKg)}</b></span>` : ''}</div>
       ${st !== 'finita' ? `<div class="wk-hint">${st === 'in_corso' ? 'In corso' : 'Iniziato senza serie: non completato'}</div>` : ''}`;
   } else h += '<div class="wk-h-title">Solo cardio</div>';
-  h += `<div class="form-btns"><button class="btn-sec" type="button" data-wk="hist-open" data-d="${esc(ds)}">Apri il giorno</button></div></div>`;
+  h += `<div class="form-btns"><button class="btn-sec" type="button" data-wk="hist-open" data-d="${esc(ds)}">Apri il giorno</button>${counts(st) ? `<button class="btn-del wk-del-btn" type="button" data-wk="sess-del" data-d="${esc(ds)}">Elimina allenamento</button>` : ''}</div></div>`;
   if (counts(st)) {
     const marks = supersetMarks(s.esercizi);
     h += s.esercizi.map((e, i) => `<div class="wk-card wk-ex${marks[i] ? ' ss ss-' + marks[i] : ''}">
@@ -342,11 +477,84 @@ function histDetailHTML(ds) {
 }
 
 // ── Azioni ──
+// Navigare a un'altra data chiude il dettaglio: riepilogo di quel giorno
 function setDate(ds) {
   WKUI.date = ds; WKUI.followToday = ds === todayStr();
-  WKUI.picker = false; WKUI.cardioForm = false; WKUI.cardioEdit = null;
+  WKUI.picker = false; WKUI.move = false; WKUI.detail = null; WKUI.cardioForm = false; WKUI.cardioEdit = null;
   rerender();
   const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
+}
+// Focus dopo il render (solo dopo un'azione che cambia livello): titolo del dettaglio o card del riepilogo
+function applyFocus() {
+  const f = WKUI.focus; WKUI.focus = null;
+  if (!f) return;
+  // 'card': la card compatta o, sulla partenza di uno spostamento, la card "spostato a …"
+  const el = f === 'detail' ? $('wk-detail-title') : document.querySelector('#allenamenti-body .wk-sum, #allenamenti-body .wk-moved');
+  if (el) try { el.focus({ preventScroll: true }); } catch (e) { }
+}
+function openDetail() {
+  WKUI.detail = WKUI.date; WKUI.picker = false; WKUI.move = false; WKUI.focus = 'detail';
+  rerender();
+  const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
+}
+function closeDetail() {
+  WKUI.detail = null; WKUI.picker = false; WKUI.move = false; WKUI.focus = 'card';
+  rerender();
+  const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
+}
+// Sposta l'allenamento di WKUI.date a toDs (dopo conferma): due righe, partenza "spostata" e arrivo non iniziato
+async function moveTo(toDs) {
+  const ds = WKUI.date;
+  const check = moveCheck(ds, toDs, todayStr(), WK.sessions, WK.plans);
+  if (!check.ok) { showToast(check.error, 'warn'); return; }
+  const t = moveTargets(ds).find(x => x.ds === toDs);
+  const src = moveSource(ds, WK.sessions, WK.plans);
+  const nm = src ? (src.kind === 'plan' ? src.plan.nome : src.row.scheda_nome) : '';
+  const ok = await wkConfirm({
+    title: `Spostare a ${dayLabel(toDs)}?`,
+    msg: `«${nm || 'Allenamento'}» passa a ${fmtDay(toDs)}, solo per questa volta.${t && t.note ? ' ' + t.note + '.' : ''}`,
+    okLabel: 'Sposta'
+  });
+  if (!ok || WKUI.date !== ds) return;
+  const r = buildMove(ds, toDs, todayStr(), WK.sessions, WK.plans, history());
+  if (!r) { showToast('Non si può più spostare: qualcosa è cambiato nel frattempo', 'warn'); rerender(); return; }
+  wkPutSession(ds, r.from);
+  wkPutSession(toDs, r.to);
+  WKUI.draft = null; WKUI.move = false; WKUI.picker = false; WKUI.detail = null; WKUI.focus = 'card';
+  showToast(`Allenamento spostato a ${dayLabel(toDs)}`, 'info', 2200);
+  rerender();
+}
+function undoMoveAction() {
+  const ds = WKUI.date;
+  const u = undoMove(ds, WK.sessions);
+  if (!u) return;
+  const orphan = isMoveOrphan(ds, WK.sessions); // l'arrivo non era più suo: niente da dire su quel giorno
+  u.del.forEach(d => wkDeleteSession(d));
+  WKUI.draft = null; WKUI.move = false;
+  showToast(u.del.length > 1 || orphan ? 'Spostamento annullato' : `Spostamento annullato (${dayLabel(u.to)} era già iniziato e resta)`, 'info', 2400);
+  rerender();
+}
+// "Elimina allenamento" (dettaglio di Oggi e dello Storico): cancella la riga del giorno; il cardio resta.
+// Arrivo di uno spostamento: nella stessa conferma si annulla anche il segno sulla partenza (torna la sua scheda).
+async function deleteSession(ds) {
+  const s = WK.sessions[ds]; if (!s) return;
+  const from = moveOriginOf(ds, WK.sessions);
+  const ok = await wkConfirm({
+    title: 'Eliminare l\'allenamento?',
+    msg: `«${s.scheda_nome || 'Allenamento'}» di ${fmtDay(ds)}: le serie segnate si perdono, il cardio del giorno resta.`
+      + (from ? ` Lo spostamento si annulla: ${fmtDay(from)} torna alla sua scheda di sempre.` : ''),
+    warn: 'Non si può annullare.', okLabel: 'Elimina'
+  });
+  if (!ok || WK.sessions[ds] !== s) return;
+  const r = restGet();
+  if (r && r.ds === ds) restClear(); // era la sessione in corso: via il recupero (Wake Lock e ticker si fermano nel render)
+  if (from && moveOriginOf(ds, WK.sessions) === from) wkDeleteSession(from);
+  wkDeleteSession(ds);
+  WKUI.draft = null; WKUI.picker = false; WKUI.move = false;
+  if (WKUI.hist === ds) WKUI.hist = null;
+  if (WKUI.detail === ds) { WKUI.detail = null; WKUI.focus = 'card'; }
+  showToast('Allenamento eliminato', 'info', 2000);
+  rerender();
 }
 function startSession() {
   const ds = WKUI.date; if (ds !== todayStr()) return;
@@ -414,15 +622,30 @@ function pickPlan(id) {
   if (!plan) return;
   const cur = WK.sessions[ds];
   if (cur && counts(sessionStatus(cur)) && sessionStats(cur).serieFatte) return; // già iniziata con serie: non si cambia
-  wkPutSession(ds, sessionFromPlan(plan, ds, history()));
+  const next = sessionFromPlan(plan, ds, history());
+  if (isMovedHere(cur)) next.spostata_da = cur.spostata_da; // arrivo di uno spostamento: il legame con la partenza resta
+  wkPutSession(ds, next);
   WKUI.draft = null; WKUI.picker = false;
   rerender();
 }
-function setRestDay(on) {
+// Riposo sull'arrivo di uno spostamento: conferma, poi lo spostamento si annulla (via la riga della partenza, che
+// torna alla sua scheda) e l'arrivo diventa una riga di riposo pulita (annullando il riposo torna la scheda della settimana).
+async function setRestDay(on) {
   const ds = WKUI.date;
   let s = WK.sessions[ds];
   if (on) {
-    if (!s) s = { data: ds, scheda_id: null, scheda_nome: '', inizio: null, fine: null, riposo: true, nota: '', esercizi: [] };
+    const from = moveOriginOf(ds, WK.sessions);
+    if (from) {
+      const ok = await wkConfirm({
+        title: 'Riposo al posto dell\'allenamento spostato?',
+        msg: `«${s.scheda_nome || 'Allenamento'}» era stato spostato qui da ${fmtDay(from)}: lo spostamento si annulla e ${fmtDay(from)} torna alla sua scheda di sempre.`,
+        okLabel: 'Riposo'
+      });
+      if (!ok || WKUI.date !== ds || WK.sessions[ds] !== s || moveOriginOf(ds, WK.sessions) !== from) return;
+      wkDeleteSession(from);
+      s = null;
+    }
+    if (!s) s = { data: ds, scheda_id: null, scheda_nome: '', inizio: null, fine: null, riposo: true, nota: '', esercizi: [], spostata_a: null, spostata_da: null };
     else s.riposo = true;
   } else { if (!s) return; s.riposo = false; }
   WKUI.draft = null; WKUI.picker = false;
@@ -474,10 +697,17 @@ async function onClick(e) {
     case 'finish': await finishSession(); break;
     case 'reopen': reopenSession(); break;
     case 'set': toggleSet(+b.dataset.e, +b.dataset.s); break;
-    case 'picker': WKUI.picker = !WKUI.picker; rerender(); break;
+    case 'picker': WKUI.picker = !WKUI.picker; WKUI.move = false; rerender(); break;
+    case 'detail': openDetail(); break;
+    case 'detail-back': closeDetail(); break;
+    case 'move': WKUI.move = !WKUI.move; WKUI.picker = false; rerender(); break;
+    case 'move-to': await moveTo(b.dataset.d); break;
+    case 'move-undo': undoMoveAction(); break;
+    case 'move-goto': setDate(b.dataset.d); break;
+    case 'sess-del': await deleteSession(b.dataset.d); break;
     case 'pick': pickPlan(b.dataset.id); break;
-    case 'rest-day': setRestDay(true); break;
-    case 'rest-day-undo': setRestDay(false); break;
+    case 'rest-day': await setRestDay(true); break;
+    case 'rest-day-undo': await setRestDay(false); break;
     case 'wake':
       wkSetPref('wake', !wkPref('wake'));
       showToast(wkPref('wake') ? 'Schermo sempre acceso durante l\'allenamento' : 'Schermo: spegnimento normale', 'info', 2000);
@@ -566,6 +796,7 @@ function wkSyncInfo() {
   const time = WK.sync.at ? new Date(WK.sync.at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
   if (!WK.uid) return ['offline', 'non connesso'];
   if (WK.missing) return ['offline', 'solo su questo dispositivo'];
+  if (WK.noSposta && n) return ['err', `${n} da salvare · serve lo SQL 08`];
   if (WK.noStato && n) return ['err', `${n} da salvare · serve lo SQL 07`];
   if (WK.sync.status === 'err') return ['err', n ? `errore · ${n} da salvare` : 'errore di sincronizzazione'];
   if (WK.sync.status === 'syncing' || n) return ['syncing', n ? `${n} da salvare` : 'sincronizzazione…'];
@@ -581,6 +812,13 @@ function wkOnStatus() {
 }
 function wkOnRemote(kinds) {
   if (kinds.includes('plans') || kinds.includes('sessions')) WKUI.draft = null;
+  // la sessione del recupero non è più in corso (eliminata o chiusa dal Coach / da un altro dispositivo): via il
+  // recupero, come "Elimina allenamento" in locale; il Wake Lock lo rilascia wakeSync() qui sotto (liveSession() null).
+  // Un recupero di una sessione ancora in corso non si tocca.
+  if (kinds.includes('sessions')) {
+    const r = restGet();
+    if (r && !isSessionActive(WK.sessions[r.ds] || null)) restClear();
+  }
   wkUpdateBadge();
   topBar();
   if (curScreen === 'allenamenti') renderAllenamenti('remote');
@@ -591,19 +829,23 @@ function wkOnRemote(kinds) {
 // chiama goScreen('allenamenti')). Se la schermata è già aperta la ridisegna subito, in cima.
 function wkOpenSegment(seg) {
   if (!['oggi', 'schede', 'storico'].includes(seg)) return;
-  WKUI.seg = seg; WKUI.hist = null; WKUI.picker = false;
+  WKUI.seg = seg; WKUI.hist = null; WKUI.picker = false; WKUI.move = false;
+  WKUI.openReq = true; // il goScreen('allenamenti') che segue ('show') non va al dettaglio di oggi
   if (curScreen === 'allenamenti') {
     rerender();
     const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
   }
 }
-// Segmento Oggi su una data (Coach: "🏋️ Allenamento registrato" / "🏃 Cardio …" → quel giorno, via hook di app.js
-// che poi chiama goScreen('allenamenti')). Data non valida → oggi.
+// Segmento Oggi su una data (Coach: "🏋️ Allenamento registrato" / "🏃 Cardio …" / "↪️ Allenamento spostato" → quel
+// giorno, via hook di app.js che poi chiama goScreen('allenamenti')). Data non valida → oggi. Apre il riepilogo di
+// quella data, o il dettaglio se quel giorno ha la sessione in corso.
 function wkOpenDate(ds) {
   const d = typeof ds === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ds) ? ds : todayStr();
-  WKUI.seg = 'oggi'; WKUI.hist = null; WKUI.picker = false;
+  WKUI.seg = 'oggi'; WKUI.hist = null; WKUI.picker = false; WKUI.move = false;
   closeCardioForm();
   WKUI.date = d; WKUI.followToday = d === todayStr();
+  WKUI.detail = isSessionActive(WK.sessions[d] || null) ? d : null;
+  WKUI.openReq = true;
   if (curScreen === 'allenamenti') {
     rerender();
     const sc = $('screen-allenamenti'); if (sc) sc.scrollTop = 0;
@@ -611,7 +853,7 @@ function wkOpenDate(ds) {
 }
 // app.js a ogni cambio di schermata (goScreen, swipe del carosello)
 function wkScreenChanged() {
-  if (curScreen !== 'allenamenti') { WKUI.picker = false; clearTimeout(WKUI.pendingT); WKUI.pending = false; }
+  if (curScreen !== 'allenamenti') { WKUI.picker = false; WKUI.move = false; clearTimeout(WKUI.pendingT); WKUI.pending = false; }
   wakeSync(); tickEnsure();
 }
 function onVisibility() {
@@ -629,7 +871,7 @@ function wkResetUI() {
   clearTimeout(WKUI.pendingT);
   if (TICK) { clearInterval(TICK); TICK = 0; }
   timerReset();
-  Object.assign(WKUI, { seg: 'oggi', date: null, followToday: true, picker: false, cardioForm: false, cardioEdit: null, cardio: emptyCardioForm(), hist: null, draft: null, pending: false });
+  Object.assign(WKUI, { seg: 'oggi', date: null, followToday: true, picker: false, cardioForm: false, cardioEdit: null, cardio: emptyCardioForm(), hist: null, draft: null, pending: false, detail: null, move: false, focus: null, openReq: false });
   resetSchede();
   const body = $('allenamenti-body'); if (body) body.innerHTML = '';
   restPaint(true); // recupero già azzerato: barra #wk-rest nascosta e vuota
@@ -672,7 +914,9 @@ function wkSettingsHTML() {
       ? 'Le tabelle degli allenamenti non ci sono ancora su Supabase: esegui supabase/sql/05-allenamenti.sql nello SQL Editor, poi tocca «Riprova ora». Fino ad allora schede, sessioni e cardio restano solo su questo dispositivo.'
       : WK.noStato
         ? 'Su Supabase manca la colonna del cardio previsto: esegui supabase/sql/07-coach-poteri.sql nello SQL Editor, poi tocca «Riprova ora». Fino ad allora il cardio previsto resta solo su questo dispositivo (quello svolto si salva normalmente).'
-        : 'Schede, sessioni e cardio hanno tabelle proprie su Supabase e si salvano da soli.');
+        : WK.noSposta
+          ? 'Su Supabase mancano le colonne per spostare un allenamento: esegui supabase/sql/08-sposta-allenamenti.sql nello SQL Editor, poi tocca «Riprova ora». Fino ad allora gli allenamenti spostati restano solo su questo dispositivo (il resto si salva normalmente).'
+          : 'Schede, sessioni e cardio hanno tabelle proprie su Supabase e si salvano da soli.');
 }
 // Solo la parte allenamenti della pagina (#wk-set-main, settings.js): la sezione del Coach (#coach-set) resta
 function refreshWkSettings() {

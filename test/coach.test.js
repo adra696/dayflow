@@ -72,7 +72,7 @@ test('actionLabel / actionTarget', () => {
 test('azioni v39: scheda modificata/archiviata, allenamento e cardio con data', () => {
   assert.deepEqual(normalizeAction({ tipo: 'scheda', id: 's1', titolo: 'Petto', op: 'archiviata' }), { tipo: 'scheda', id: 's1', titolo: 'Petto', op: 'archiviata' });
   assert.equal(normalizeAction({ tipo: 'scheda', id: 's1', titolo: 'Petto', op: 'cancellata' }).op, 'modificata');
-  assert.deepEqual(normalizeAction({ tipo: 'allenamento', id: 'x', data: '2026-12-01', titolo: 'Petto' }), { tipo: 'allenamento', id: 'x', data: '2026-12-01', titolo: 'Petto' });
+  assert.deepEqual(normalizeAction({ tipo: 'allenamento', id: 'x', data: '2026-12-01', titolo: 'Petto' }), { tipo: 'allenamento', id: 'x', data: '2026-12-01', titolo: 'Petto', op: 'registrato' });
   assert.equal(normalizeAction({ tipo: 'allenamento', data: '2026-02-30' }).data, '');
   assert.deepEqual(normalizeAction({ tipo: 'cardio', id: 'c', data: '2026-12-03', titolo: 'Corsa', op: 'previsto' }), { tipo: 'cardio', id: 'c', data: '2026-12-03', titolo: 'Corsa', op: 'previsto' });
   assert.equal(normalizeAction({ tipo: 'cardio', op: 'boh' }).op, 'registrato');
@@ -95,6 +95,20 @@ test('azioni v39: scheda modificata/archiviata, allenamento e cardio con data', 
 });
 
 // ── messaggi e cronologia ──
+test('azioni v40: allenamento spostato ed eliminato', () => {
+  const T = '2026-12-01';
+  assert.deepEqual(normalizeAction({ tipo: 'spostamento', da: '2026-12-02', a: '2026-12-03', titolo: ' Push A ' }),
+    { tipo: 'spostamento', id: '', da: '2026-12-02', a: '2026-12-03', data: '2026-12-03', titolo: 'Push A' });
+  assert.equal(normalizeAction({ tipo: 'spostamento', da: 'x', a: '2026-02-30' }).data, '');
+  assert.equal(actionLabel(normalizeAction({ tipo: 'spostamento', da: '2026-12-02', a: '2026-12-03', titolo: 'Push A' }), T), '↪️ Allenamento spostato · 2 dic → 3 dic «Push A»');
+  assert.equal(actionLabel(normalizeAction({ tipo: 'spostamento', a: '2026-12-03' }), T), '↪️ Allenamento spostato · 3 dic');
+  assert.deepEqual(normalizeAction({ tipo: 'allenamento', op: 'eliminato', data: '2026-12-02' }), { tipo: 'allenamento', id: '', data: '2026-12-02', titolo: '', op: 'eliminato' });
+  assert.equal(normalizeAction({ tipo: 'allenamento', op: 'boh' }).op, 'registrato');
+  assert.equal(actionLabel(normalizeAction({ tipo: 'allenamento', op: 'eliminato', data: '2026-12-02' }), T), '🗑️ Allenamento eliminato · 2 dic');
+  assert.equal(actionTarget({ tipo: 'spostamento' }), 'giorno');
+  assert.equal(isWorkoutAction({ tipo: 'spostamento' }), true);
+});
+
 test('normalizeMessage: ruolo, testo, azioni solo sul coach, id e data validi', () => {
   assert.deepEqual(normalizeMessage({ id: 'a', ruolo: 'coach', testo: 'ok', azioni: [{ tipo: 'proposta', id: 'p', titolo: 'X' }, { tipo: 'zzz' }], created_at: T(1) }),
     { id: 'a', ruolo: 'coach', testo: 'ok', azioni: [{ tipo: 'proposta', id: 'p', titolo: 'X' }], created_at: T(1) });

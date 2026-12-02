@@ -8,6 +8,7 @@ import {
   planForDay, normalizePlan, validatePlan, supersetMarks,
   lastTimeFor, formatLastTime, sessionFromPlan,
   effectiveEnd, sessionStatus, isSessionActive, workoutPctItem, sessionStats,
+  MOVE_MAX_DAYS, addDays, isMovedAway, isMovedHere, moveSource, moveCheck, buildMove, undoMove, isMoveOrphan, moveOriginOf,
   CARDIO_LIMITS, cardioStato, isCardioDone, splitCardio, cardioPlanStatus, cardioFromForm,
   restRemaining, fmtClock
 } from '../js/allenamenti-data.js';
@@ -468,4 +469,124 @@ test('cardioFromForm: numeri dal modulo, limiti, kcal null per i previsti, vuoto
   assert.equal(cardioFromForm({ tipo: 'x'.repeat(60) }).tipo.length, CARDIO_LIMITS.tipo);
   assert.equal(cardioFromForm({ tipo: 'Corsa', nota: 'n'.repeat(400) }).nota.length, CARDIO_LIMITS.nota);
   assert.equal(cardioFromForm(null), null);
+});
+
+// ── Spostare un allenamento (v40, §4c) ──
+// TODAY = martedì 1 dic (Petto), THU = giovedì 3 dic (Petto), WED = mercoledì 2 dic (niente scheda)
+const GAMBE = { id: 'p2', nome: 'Gambe', giorni: [3], stato: 'attiva', fonte: 'app', updated_at: '2026-11-02T10:00:00Z',
+  esercizi: [{ id: 'g1', nome: 'Squat', recupero: 150, serie: [{ reps: 8, kg: 80 }] }] };
+
+test('addDays: anche a cavallo di mese/anno; data non valida → stringa vuota', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+  assert.equal(addDays('2026-10-24', 7), '2026-10-31'); // ora legale
+  assert.equal(addDays('boh', 1), '');
+  assert.equal(MOVE_MAX_DAYS, 7);
+});
+
+test('moveCheck: partenza e arrivo validi o no, con il motivo', () => {
+  const ok = (f, t, ss = {}, plans = [PETTO]) => moveCheck(f, t, TODAY, ss, plans, NOW);
+  assert.deepEqual(ok(TODAY, WED), { ok: true, error: null });
+  assert.equal(ok(TODAY, addDays(TODAY, 7)).ok, true);
+  assert.match(ok(TODAY, addDays(TODAY, 8)).error, /7 giorni/);
+  assert.match(ok(TODAY, TODAY).error, /7 giorni/);
+  assert.match(ok(TODAY, PAST_TUE).error, /7 giorni/);
+  // partenza passata: l'arrivo non può essere nel passato rispetto a oggi
+  assert.match(ok(PAST_TUE, '2026-11-28').error, /passato/);
+  assert.equal(ok('2026-11-30', TODAY).ok, false); // lunedì: niente scheda
+  assert.equal(ok(PAST_TUE, TODAY).ok, true);
+  // nessuna scheda da spostare
+  assert.match(ok(WED, THU).error, /Nessuna scheda/);
+  // partenza iniziata / riposo / già spostata / già arrivo
+  assert.match(ok(TODAY, WED, { [TODAY]: sess(TODAY, [ex('Panca', [daFare(8, 60)])], { inizio: iso(NOW - H) }) }).error, /già iniziato/);
+  assert.match(ok(TODAY, WED, { [TODAY]: sess(TODAY, [], { riposo: true }) }).error, /riposo/);
+  assert.match(ok(TODAY, WED, { [TODAY]: sess(TODAY, [], { spostata_a: THU }) }).error, /già spostato/);
+  assert.match(ok(TODAY, WED, { [TODAY]: sess(TODAY, [ex('Panca', [daFare(8, 60)])], { spostata_da: '2026-11-30' }) }).error, /già arrivato/);
+  // arrivo iniziato / spostato altrove / già arrivo di un altro
+  assert.match(ok(TODAY, THU, { [THU]: sess(THU, [ex('Panca', [fatta(8, 60)])], { inizio: iso(NOW) }) }).error, /già un allenamento iniziato/);
+  assert.match(ok(TODAY, THU, { [THU]: sess(THU, [], { spostata_a: '2026-12-04' }) }).error, /spostato/);
+  assert.match(ok(TODAY, THU, { [THU]: sess(THU, [ex('Squat', [daFare(8, 80)])], { spostata_da: WED }) }).error, /già un allenamento spostato/);
+  // arrivo con riposo o con una scheda scelta e non iniziata: si sostituisce
+  assert.equal(ok(TODAY, THU, { [THU]: sess(THU, [], { riposo: true }) }).ok, true);
+  assert.equal(ok(TODAY, THU, { [THU]: sess(THU, [ex('Squat', [daFare(8, 80)])]) }).ok, true);
+  assert.equal(moveCheck('x', THU, TODAY, {}, [PETTO]).ok, false);
+});
+
+test('moveSource: riga non iniziata con esercizi, se no la scheda attiva del giorno', () => {
+  const row = sess(WED, [ex('Squat', [daFare(8, 80)])], { scheda_id: 'p2', scheda_nome: 'Gambe' });
+  assert.equal(moveSource(WED, { [WED]: row }, [PETTO]).kind, 'row');
+  assert.equal(moveSource(TODAY, {}, [PETTO]).plan.id, 'p1');
+  assert.equal(moveSource(WED, {}, [PETTO]), null);
+  assert.equal(moveSource(TODAY, { [TODAY]: sess(TODAY, [], { riposo: true }) }, [PETTO]), null);
+});
+
+test('buildMove: partenza vuota con spostata_a, arrivo = sessionFromPlan + spostata_da', () => {
+  const history = [sess(PAST_TUE, [ex('Panca piana', [fatta(12, 52.5), fatta(10, 57.5)])], { inizio: iso(NOW - 200 * H), fine: iso(NOW - 199 * H) })];
+  const r = buildMove(TODAY, WED, TODAY, {}, [PETTO, GAMBE], history, NOW);
+  assert.deepEqual(r.from, { data: TODAY, scheda_id: 'p1', scheda_nome: 'Petto', inizio: null, fine: null, riposo: false, nota: '', esercizi: [], spostata_a: WED, spostata_da: null });
+  const exp = sessionFromPlan(PETTO, WED, history);
+  assert.deepEqual(r.to, { ...exp, spostata_a: null, spostata_da: TODAY });
+  assert.equal(r.to.esercizi[0].serie[0].kg, 52.5); // "ultima volta"
+  // da una riga scelta con "Cambia scheda": copia degli esercizi con serie non fatte
+  const row = sess(TODAY, [ex('Squat', [{ reps: 8, kg: 82.5, fatto: false, ts: null }])], { scheda_id: 'p2', scheda_nome: 'Gambe' });
+  const r2 = buildMove(TODAY, THU, TODAY, { [TODAY]: row }, [PETTO], [], NOW);
+  assert.equal(r2.to.scheda_nome, 'Gambe');
+  assert.deepEqual(r2.to.esercizi[0].serie, [{ reps: 8, kg: 82.5, fatto: false, ts: null }]);
+  assert.equal(r2.to.spostata_da, TODAY);
+  assert.equal(r2.from.scheda_nome, 'Gambe');
+  // non permesso → null
+  assert.equal(buildMove(WED, THU, TODAY, {}, [PETTO], [], NOW), null);
+});
+
+test('spostamento: stato e percentuale (partenza come il riposo, arrivo voce normale)', () => {
+  const r = buildMove(TODAY, WED, TODAY, {}, [PETTO], [], NOW);
+  assert.equal(isMovedAway(r.from), true);
+  assert.equal(isMovedHere(r.to), true);
+  assert.equal(sessionStatus(r.from, NOW), 'spostata');
+  assert.equal(isSessionActive(r.from, NOW), false);
+  assert.equal(sessionStatus(r.to, NOW), 'da_iniziare');
+  assert.deepEqual(workoutPctItem(TODAY, TODAY, r.from, [PETTO], NOW), { total: 0, done: 0 });
+  assert.deepEqual(workoutPctItem(WED, TODAY, r.to, [PETTO], NOW), { total: 1, done: 0 });
+  // senza la riga il mercoledì non ha voce
+  assert.deepEqual(workoutPctItem(WED, TODAY, null, [PETTO], NOW), { total: 0, done: 0 });
+});
+
+test('undoMove: partenza sempre, arrivo solo se è ancora suo e non iniziato', () => {
+  const r = buildMove(TODAY, WED, TODAY, {}, [PETTO], [], NOW);
+  assert.deepEqual(undoMove(TODAY, { [TODAY]: r.from, [WED]: r.to }, NOW), { del: [TODAY, WED], to: WED });
+  const started = { ...r.to, inizio: iso(NOW - MIN) };
+  assert.deepEqual(undoMove(TODAY, { [TODAY]: r.from, [WED]: started }, NOW), { del: [TODAY], to: WED });
+  assert.deepEqual(undoMove(TODAY, { [TODAY]: r.from }, NOW), { del: [TODAY], to: WED });
+  assert.deepEqual(undoMove(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, spostata_da: '2026-11-30' } }, NOW), { del: [TODAY], to: WED });
+  assert.equal(undoMove(TODAY, {}, NOW), null);
+});
+
+test('isMoveOrphan: partenza il cui arrivo non è più suo (eliminato, riposo, altro spostamento)', () => {
+  const r = buildMove(TODAY, WED, TODAY, {}, [PETTO], [], NOW);
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: r.to }), false);
+  // arrivo iniziato: resta suo
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, inizio: iso(NOW - MIN) } }), false);
+  // arrivo con un'altra scheda scelta (pickPlan mantiene spostata_da): resta suo
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, scheda_id: 'p2', scheda_nome: 'Gambe' } }), false);
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from }), true); // eliminato (anche dal Coach)
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, riposo: true } }), true);
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, spostata_da: null } }), true);
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, spostata_da: '2026-11-30' } }), true);
+  assert.equal(isMoveOrphan(TODAY, { [TODAY]: r.from, [WED]: { ...r.to, spostata_da: null, spostata_a: THU } }), true);
+  // non è una partenza
+  assert.equal(isMoveOrphan(WED, { [TODAY]: r.from, [WED]: r.to }), false);
+  assert.equal(isMoveOrphan(TODAY, {}), false);
+  assert.equal(isMoveOrphan(TODAY, null), false);
+});
+
+test('moveOriginOf: partenza dell\'arrivo solo se punta ancora qui', () => {
+  const r = buildMove(TODAY, WED, TODAY, {}, [PETTO], [], NOW);
+  assert.equal(moveOriginOf(WED, { [TODAY]: r.from, [WED]: r.to }), TODAY);
+  // anche iniziato (Elimina allenamento sull'arrivo annulla lo spostamento)
+  assert.equal(moveOriginOf(WED, { [TODAY]: r.from, [WED]: { ...r.to, inizio: iso(NOW - MIN) } }), TODAY);
+  assert.equal(moveOriginOf(WED, { [WED]: r.to }), null); // partenza già annullata
+  assert.equal(moveOriginOf(WED, { [TODAY]: { ...r.from, spostata_a: THU }, [WED]: r.to }), null);
+  assert.equal(moveOriginOf(TODAY, { [TODAY]: r.from, [WED]: r.to }), null); // non è un arrivo
+  assert.equal(moveOriginOf(WED, {}), null);
+  assert.equal(moveOriginOf(WED, undefined), null);
 });

@@ -368,7 +368,12 @@
     margin-right: 40px;
   }
 
+  .wk-sum {
+    width: calc(100% - 80px);
+  }
+
   .wk-datebar,
+  .wk-detail-bar,
   .wk-collapse {
     padding-left: 40px;
     padding-right: 40px;

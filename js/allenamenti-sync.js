@@ -32,6 +32,7 @@ const WK = {
   planDeleted: new Set(),  // id delle schede da cancellare sul server
   sessions: {},            // 'YYYY-MM-DD' → sessione
   sessDirty: new Map(),    // ds → seq dell'ultima modifica non ancora salvata
+  sessDeleted: new Set(),  // ds delle sessioni da cancellare sul server ("Elimina allenamento", annulla spostamento)
   cardio: [],              // righe cardio_logs
   cardioAdd: new Set(),    // id da inserire (upsert)
   cardioDel: new Set(),    // id da cancellare
@@ -42,6 +43,7 @@ const WK = {
   missing: false,          // tabelle assenti: niente chiamate fino al prossimo login / "Riprova"
   warned: false,
   noStato: false,          // cardio_logs senza colonna stato (sql/07 non eseguito): i previsti restano in locale
+  noSposta: false,         // workout_sessions senza spostata_a/spostata_da (sql/08 non eseguito): le righe spostate restano in locale
   loadedAt: 0,
   loading: null,
   sync: { status: 'idle', at: 0 } // ultimo esito: idle | syncing | ok | err | missing
@@ -79,7 +81,7 @@ function wkSaveCache(kind) {
   if (!WK.uid) return;
   try {
     if (!kind || kind === 'plans') localStorage.setItem(WK_LS.plans, JSON.stringify({ uid: WK.uid, plans: WK.plans, dirty: [...WK.planDirty], deleted: [...WK.planDeleted] }));
-    if (!kind || kind === 'sessions') localStorage.setItem(WK_LS.sessions, JSON.stringify({ uid: WK.uid, sessions: WK.sessions, dirty: [...WK.sessDirty.keys()] }));
+    if (!kind || kind === 'sessions') localStorage.setItem(WK_LS.sessions, JSON.stringify({ uid: WK.uid, sessions: WK.sessions, dirty: [...WK.sessDirty.keys()], deleted: [...WK.sessDeleted] }));
     if (!kind || kind === 'cardio') localStorage.setItem(WK_LS.cardio, JSON.stringify({ uid: WK.uid, items: WK.cardio, add: [...WK.cardioAdd], del: [...WK.cardioDel] }));
   } catch (e) { }
 }
@@ -89,10 +91,10 @@ function readCache(key, uid) {
 function wkClearMemory() {
   clearTimeout(WK.debounce); WK.debounce = null;
   WK.plans = []; WK.planDirty.clear(); WK.planDeleted.clear();
-  WK.sessions = {}; WK.sessDirty.clear();
+  WK.sessions = {}; WK.sessDirty.clear(); WK.sessDeleted.clear();
   WK.cardio = []; WK.cardioAdd.clear(); WK.cardioDel.clear();
   WK.touched.clear(); WK.inflight.clear();
-  WK.loadedAt = 0; WK.loading = null; WK.missing = false; WK.warned = false; WK.noStato = false;
+  WK.loadedAt = 0; WK.loading = null; WK.missing = false; WK.warned = false; WK.noStato = false; WK.noSposta = false;
   WK.sync.status = 'idle'; WK.sync.at = 0;
 }
 // initApp, subito dopo load(): cache dell'utente (subito disponibili per apertura automatica e %)
@@ -105,7 +107,7 @@ function wkInitUser(uid) {
     if (other && onUserReset) { try { onUserReset(); } catch (e) { console.error('Allenamenti onUserReset', e); } }
   }
   WK.uid = uid;
-  WK.missing = false; WK.noStato = false; // nuova sessione: tabelle e colonne potrebbero essere state create nel frattempo
+  WK.missing = false; WK.noStato = false; WK.noSposta = false; // nuova sessione: tabelle e colonne potrebbero essere state create nel frattempo
   const p = readCache(WK_LS.plans, uid);
   if (p) {
     WK.plans = (Array.isArray(p.plans) ? p.plans : []).filter(x => x && x.id).map(rowToPlan);
@@ -117,6 +119,7 @@ function wkInitUser(uid) {
     WK.sessions = {};
     for (const [ds, row] of Object.entries(s.sessions)) if (row && typeof row === 'object') WK.sessions[ds] = rowToSession(row, ds);
     WK.sessDirty = new Map((s.dirty || []).filter(ds => WK.sessions[ds]).map(ds => [ds, ++WK.seq]));
+    WK.sessDeleted = new Set((s.deleted || []).filter(ds => typeof ds === 'string' && !WK.sessions[ds]));
   }
   const c = readCache(WK_LS.cardio, uid);
   if (c) {
@@ -154,7 +157,9 @@ function rowToSession(r, ds) {
     riposo: !!r.riposo,
     nota: r.nota || '',
     esercizi: Array.isArray(r.esercizi) ? r.esercizi : [],
-    updated_at: r.updated_at || null
+    updated_at: r.updated_at || null,
+    spostata_a: typeof r.spostata_a === 'string' && r.spostata_a ? r.spostata_a.slice(0, 10) : null,
+    spostata_da: typeof r.spostata_da === 'string' && r.spostata_da ? r.spostata_da.slice(0, 10) : null
   };
 }
 function planPayload(p) {
@@ -163,8 +168,9 @@ function planPayload(p) {
   n.id = p.id;
   return n;
 }
-function sessionPayload(s, uid) {
-  return {
+// withSposta = false: server senza spostata_a/spostata_da (sql/08 non eseguito), solo per le righe non spostate
+function sessionPayload(s, uid, withSposta = true) {
+  const o = {
     user_id: uid, data: s.data,
     scheda_id: UUID_RE.test(String(s.scheda_id || '')) ? s.scheda_id : null,
     scheda_nome: s.scheda_nome || null,
@@ -172,7 +178,10 @@ function sessionPayload(s, uid) {
     nota: s.nota || null,
     esercizi: Array.isArray(s.esercizi) ? s.esercizi : []
   };
+  if (withSposta) { o.spostata_a = s.spostata_a || null; o.spostata_da = s.spostata_da || null; }
+  return o;
 }
+const hasSposta = s => !!(s && (s.spostata_a || s.spostata_da));
 // withStato = false: server senza la colonna stato (sql/07 non eseguito), solo per le righe 'fatto'
 function cardioPayload(c, uid, withStato = true) {
   const o = { id: c.id, user_id: uid, data: c.data, tipo: c.tipo || null, min: c.min ?? null, km: c.km ?? null, kcal: c.kcal ?? null, nota: c.nota || null, fonte: c.fonte || 'app' };
@@ -181,7 +190,7 @@ function cardioPayload(c, uid, withStato = true) {
 }
 
 // ── Stato della sync ──
-function wkPending() { return WK.planDirty.size + WK.planDeleted.size + WK.sessDirty.size + WK.cardioAdd.size + WK.cardioDel.size; }
+function wkPending() { return WK.planDirty.size + WK.planDeleted.size + WK.sessDirty.size + WK.sessDeleted.size + WK.cardioAdd.size + WK.cardioDel.size; }
 function wkReady() { return !!(curUser && sb && WK.uid && curUser.id === WK.uid && !WK.missing); }
 function setStatus(st) { WK.sync.status = st; WK.sync.at = Date.now(); if (onStatus) onStatus(); }
 // Tabelle o funzione accetta_scheda assenti (SQL 05 non eseguito): 42P01 / PGRST205 tabella, PGRST202 funzione rpc
@@ -203,9 +212,12 @@ function wkNoteError(err) {
   setStatus('err');
 }
 // Colonna cardio_logs.stato assente (sql/07 non eseguito): 42703 (Postgres) / PGRST204 (PostgREST, schema cache)
-function isMissingStato(err) {
+function isMissingStato(err) { return isMissingCol(err, /stato/); }
+// Colonne workout_sessions.spostata_a / spostata_da assenti (sql/08 non eseguito)
+function isMissingSposta(err) { return isMissingCol(err, /spostata_/); }
+function isMissingCol(err, re) {
   const code = String((err && err.code) || ''), msg = String((err && err.message) || '');
-  return (code === '42703' || code === 'PGRST204' || /column .* does not exist|could not find the '.*' column/i.test(msg)) && /stato/.test(msg);
+  return (code === '42703' || code === 'PGRST204' || /column .* does not exist|could not find the '.*' column/i.test(msg)) && re.test(msg);
 }
 // Toccata = modificata in locale o appena caricata sul server. Ogni upload riuscito tocca la sua riga: un
 // caricamento partito prima (SELECT già in volo con la riga vecchia o senza la riga) non la sostituisce.
@@ -325,26 +337,64 @@ async function wkAcceptProposal(id) {
 function wkPutSession(ds, s) {
   s.data = ds;
   WK.sessions[ds] = s;
+  // una cancellazione in coda per lo stesso giorno non serve più: l'upsert su (user_id, data) sostituisce tutta la
+  // riga del server (se la delete è già in volo, wkRun la fa finire e poi rifà il giro con l'upsert)
+  WK.sessDeleted.delete(ds);
   WK.sessDirty.set(ds, wkTouch('s:' + ds));
   wkSaveCache('sessions');
   clearTimeout(WK.debounce);
   WK.debounce = setTimeout(() => { WK.debounce = null; wkFlushSessions(); }, WK_DEBOUNCE);
 }
+// "Elimina allenamento" / annulla spostamento: la riga del giorno sparisce subito in locale e la delete va in coda
+// (sessDeleted, persistita nella cache come planDeleted). Una nuova sessione sullo stesso giorno (wkPutSession)
+// toglie la delete dalla coda; un load non la fa ricomparire (filtro su sessDeleted + wkTouch).
+function wkDeleteSession(ds) {
+  if (typeof ds !== 'string' || !ds) return Promise.resolve(false);
+  delete WK.sessions[ds];
+  WK.sessDirty.delete(ds);
+  WK.sessDeleted.add(ds); wkTouch('s:' + ds);
+  wkSaveCache('sessions');
+  if (!wkReady()) return Promise.resolve(false);
+  return wkRun('s:' + ds, epoch => pushSessionOnce(ds, epoch));
+}
 function wkFlushSessions() {
   clearTimeout(WK.debounce); WK.debounce = null;
-  if (!wkReady()) return Promise.resolve(!WK.sessDirty.size);
-  return Promise.all([...WK.sessDirty.keys()].map(ds => wkRun('s:' + ds, epoch => pushSessionOnce(ds, epoch))))
+  if (!wkReady()) return Promise.resolve(!WK.sessDirty.size && !WK.sessDeleted.size);
+  const days = new Set([...WK.sessDirty.keys(), ...WK.sessDeleted]);
+  return Promise.all([...days].map(ds => wkRun('s:' + ds, epoch => pushSessionOnce(ds, epoch))))
     .then(r => r.every(Boolean));
 }
 async function pushSessionOnce(ds, epoch) {
   if (!wkReady() || epoch !== syncEpoch) return false;
+  if (WK.sessDeleted.has(ds)) {
+    const seq = WK.touched.get('s:' + ds) || 0;
+    setStatus('syncing');
+    const { error } = await sb.from('workout_sessions').delete().eq('user_id', WK.uid).eq('data', ds);
+    if (epoch !== syncEpoch) return false;
+    if (error) { wkNoteError(error); return false; }
+    if ((WK.touched.get('s:' + ds) || 0) === seq) WK.sessDeleted.delete(ds);
+    wkTouch('s:' + ds); // dopo il controllo su seq: un load già in volo non la fa ricomparire
+    wkSaveCache('sessions'); setStatus('ok');
+    return true; // ricreata mentre la delete era in volo: wkRun rifà il giro (again) con l'upsert
+  }
   const s = WK.sessions[ds];
   if (!s) { WK.sessDirty.delete(ds); wkSaveCache('sessions'); return true; }
   if (!WK.sessDirty.has(ds)) return true;
+  // Senza sql/08 (WK.noSposta) le righe con uno spostamento restano in locale e "da salvare" fino a "Riprova ora" o
+  // al prossimo login; le altre partono senza le due colonne.
+  if (WK.noSposta && hasSposta(s)) return false;
   const gen = WK.sessDirty.get(ds);
   setStatus('syncing');
-  const { data, error } = await sb.from('workout_sessions').upsert(sessionPayload(s, WK.uid), { onConflict: 'user_id,data' }).select('updated_at').maybeSingle();
+  const up = p => sb.from('workout_sessions').upsert(p, { onConflict: 'user_id,data' }).select('updated_at').maybeSingle();
+  let { data, error } = await up(sessionPayload(s, WK.uid, !WK.noSposta));
   if (epoch !== syncEpoch) return false;
+  if (error && isMissingSposta(error)) {
+    if (!WK.noSposta) console.warn('Allenamenti: colonne workout_sessions.spostata_a/spostata_da assenti (esegui supabase/sql/08-sposta-allenamenti.sql). Gli spostamenti restano su questo dispositivo.');
+    WK.noSposta = true;
+    if (hasSposta(s)) { setStatus('ok'); return false; }
+    ({ data, error } = await up(sessionPayload(s, WK.uid, false)));
+    if (epoch !== syncEpoch) return false;
+  }
   if (error) { wkNoteError(error); return false; }
   if (WK.sessDirty.get(ds) === gen) WK.sessDirty.delete(ds);
   wkTouch('s:' + ds); // un load già in volo non sostituisce la sessione con quella vecchia (o assente)
@@ -495,7 +545,8 @@ function mergeSessions(rows, seq0) {
   const next = {};
   for (const r of rows) {
     const ds = typeof r.data === 'string' ? r.data.slice(0, 10) : null;
-    if (ds) next[ds] = rowToSession(r, ds);
+    // cancellata in locale (in coda, o cancellata sul server mentre la SELECT era in volo): non torna
+    if (ds && !WK.sessDeleted.has(ds) && !(touchedAfter('s:' + ds, seq0) && !WK.sessions[ds])) next[ds] = rowToSession(r, ds);
   }
   for (const [ds, s] of Object.entries(WK.sessions)) {
     if (WK.sessDirty.has(ds) || touchedAfter('s:' + ds, seq0)) next[ds] = s;
@@ -516,7 +567,7 @@ function mergeCardio(rows, seq0) {
 }
 // "Riprova" dalle Impostazioni: tabelle magari create nel frattempo
 function wkRetryNow() {
-  WK.missing = false; WK.noStato = false;
+  WK.missing = false; WK.noStato = false; WK.noSposta = false;
   return wkFlushAll(15000).then(ok => wkLoadAll(true).then(() => ok && !WK.missing));
 }
 
@@ -549,6 +600,6 @@ function initWorkoutSync() {
 export {
   WK, WK_REST_LS, esc, wkUuid, setWkSyncHooks, initWorkoutSync,
   wkPref, wkSetPref, wkInitUser, wkLogoutData, wkSaveCache, wkPending, wkReady,
-  wkPutPlan, wkDeletePlan, wkAcceptProposal, wkPutSession, wkFlushSessions, wkAddCardio, wkUpdateCardio, wkDelCardio,
+  wkPutPlan, wkDeletePlan, wkAcceptProposal, wkPutSession, wkDeleteSession, wkFlushSessions, wkAddCardio, wkUpdateCardio, wkDelCardio,
   wkFlushAll, wkLoadAll, wkRetryNow, wkPctFor, wkTodayActive, wkProposals, wkActivePlans
 };

@@ -3277,6 +3277,154 @@ textarea.feed-profile {
   }
 }
 
+/* Oggi a due livelli (v40): riepilogo (card .wk-sum = un bottone che apre il dettaglio) e dettaglio (.wk-detail-bar) */
+.wk-sum {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: calc(100% - 32px);
+  min-height: 44px;
+  color: var(--text);
+  font-family: var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease
+}
+
+.wk-sum:hover {
+  background: var(--surface-2)
+}
+
+.wk-sum:active {
+  transform: scale(.995)
+}
+
+.wk-sum.live {
+  border-color: rgba(16, 185, 129, 0.35)
+}
+
+.wk-sum-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px
+}
+
+.wk-sum-title {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere
+}
+
+.wk-sum-meta,
+.wk-sum-last,
+.wk-sum-from {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text2)
+}
+
+.wk-sum-last {
+  color: var(--text3)
+}
+
+.wk-sum-state {
+  margin-top: 6px;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  color: var(--text2)
+}
+
+.wk-sum-state.todo {
+  color: var(--accent)
+}
+
+.wk-sum-state.live {
+  color: var(--green);
+  font-variant-numeric: tabular-nums
+}
+
+.wk-sum-state.done {
+  color: var(--green)
+}
+
+.wk-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 0 12px
+}
+
+.wk-detail-date {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text3)
+}
+
+.wk-head .form-btns {
+  flex-wrap: wrap
+}
+
+.wk-head .form-btns > button {
+  flex: 1 1 calc(50% - 4px)
+}
+
+.wk-sum .wk-chev {
+  flex-shrink: 0;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text2)
+}
+
+#wk-detail-title:focus {
+  outline: none
+}
+
+.wk-moved {
+  border-style: dashed
+}
+
+/* focus programmatico dopo lo spostamento (tabindex -1), come #wk-detail-title */
+.wk-moved:focus {
+  outline: none
+}
+
+.wk-pick:disabled {
+  opacity: .5;
+  cursor: default
+}
+
+.wk-move .wk-pick-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px
+}
+
+.wk-move-day {
+  font-weight: 500
+}
+
+.wk-move-note {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  color: var(--text3)
+}
+
+.wk-del-row {
+  margin-top: 16px
+}
+
+.wk-del-row .btn-del {
+  width: 100%;
+  min-height: 44px
+}
+
 /* ══════════════════════════════════════════════
    COACH (js/coach.js) — schermata secondaria #screen-coach
    Colonna flex: topbar, area messaggi (l'unica che scorre), campo in fondo sopra la nav. Con la tastiera iOS
