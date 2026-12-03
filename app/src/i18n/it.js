@@ -4,11 +4,13 @@ import calendario from './it-calendario.js';
 import impostazioni from './it-impostazioni.js';
 import itOggi from './it-oggi.js';
 import itFlow from './it-flow.js';
+import allenamento from './it-allenamento.js';
 
 export default {
   ...itOggi,
   ...calendario,
   ...itFlow,
+  ...allenamento,
   app: {
     name: 'DayFlow',
   },

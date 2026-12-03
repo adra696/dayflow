@@ -28,7 +28,18 @@ const route = readable(parseHash(globalThis.location && globalThis.location.hash
   return () => window.removeEventListener('hashchange', on);
 });
 
+// Parametri dopo '?' nell'hash: '#/allenamento?d=2026-12-03&vista=schede' → { d: '2026-12-03', vista: 'schede' }.
+// La rotta (parseHash) li ignora; li legge la schermata che li usa (Allenamento: d, vista).
+function hashParams(hash = globalThis.location ? location.hash : '') {
+  const h = String(hash || '');
+  const q = h.indexOf('?');
+  if (q < 0) return {};
+  const out = {};
+  for (const [k, v] of new URLSearchParams(h.slice(q + 1))) out[k] = v;
+  return out;
+}
+
 function href(id) { return '#/' + id; }
 function go(id) { location.hash = href(id); }
 
-export { ALL_ROUTES, ROUTES, MAIN_ROUTES, MORE_ROUTES, DEFAULT_ROUTE, route, parseHash, href, go };
+export { ALL_ROUTES, ROUTES, MAIN_ROUTES, MORE_ROUTES, DEFAULT_ROUTE, route, parseHash, hashParams, href, go };
