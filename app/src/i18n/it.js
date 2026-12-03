@@ -3,10 +3,12 @@ import calendario from './it-calendario.js';
 // Catalogo italiano. Oggetti annidati; '{nome}' = parametro; { one, other } = plurale (params.count).
 import impostazioni from './it-impostazioni.js';
 import itOggi from './it-oggi.js';
+import itFlow from './it-flow.js';
 
 export default {
   ...itOggi,
   ...calendario,
+  ...itFlow,
   app: {
     name: 'DayFlow',
   },

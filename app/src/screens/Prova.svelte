@@ -13,6 +13,7 @@
   import Switch from '../components/ui/Switch.svelte';
   import BottomSheet from '../components/ui/BottomSheet.svelte';
   import ConfirmDialog from '../components/ui/ConfirmDialog.svelte';
+  import FlowDemo from '../components/flow/FlowDemo.svelte';
   // moduli puri della vecchia app, importati da ../js/ senza copiarli
   import { fmtKg } from '@legacy/allenamenti-data.js';
   import { feedDomain } from '@legacy/feedrank.js';
@@ -206,6 +207,9 @@
     <li>{t('prova.legacyAction', { v: actionDemo })}</li>
     <li>{t('prova.legacyDate', { v: offsetDate(todayStr(), 1) })}</li>
   </ul>
+
+  <h2>{t('provaFlow.title')}</h2>
+  <FlowDemo />
 
   <h2>{t('prova.scrollTitle')}</h2>
   <p class="hint">{t('prova.scrollHint')}</p>
