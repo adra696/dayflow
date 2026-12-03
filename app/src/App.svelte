@@ -13,6 +13,7 @@
   import Prova from './screens/Prova.svelte';
   import Oggi from './screens/Oggi.svelte';
   import Calendario from './screens/Calendario.svelte';
+  import Allenamento from './screens/Allenamento.svelte';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento)
   $effect(() => {
@@ -35,6 +36,8 @@
         <Oggi />
       {:else if $route === 'calendario'}
         <Calendario />
+      {:else if $route === 'allenamento'}
+        <Allenamento />
       {:else if $route === 'prova'}
         <Prova />
       {:else}
