@@ -79,7 +79,7 @@
 
 <div class="scene" class:live={shown !== null} class:open class:drag={dragging} bind:this={scene}>
   <div class="root" inert={shown !== null} aria-hidden={shown !== null ? 'true' : undefined}>
-    <DawnBand title={t('impostazioni.title')} gear={false}>
+    <DawnBand title={t('impostazioni.title')} gear={false} compact>
       <a class="close" href={href('oggi')} aria-label={t('impostazioni.close')}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </a>
@@ -151,7 +151,7 @@
 <LogoutFlow bind:open={logoutOpen} />
 
 <style>
-  .scene { --p: 0; }
+  .scene { --p: 0; line-height: normal; }
   .scene.open { --p: 1; }
   .scene.live .root { transform: translateX(calc(var(--p) * -28%)); transition: transform .28s var(--ease-out); will-change: transform; }
   .dim {

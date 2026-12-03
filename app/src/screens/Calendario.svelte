@@ -285,7 +285,7 @@
 
 <style>
   /* schermata a altezza fissa: fascia in alto, foglio con la timeline che scorre da sola (come lo spike) */
-  .cal { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--sky); color: var(--ink); overflow: hidden; }
+  .cal { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--sky); color: var(--ink); overflow: hidden; line-height: normal; }
 
   .sky { flex: none; position: relative; touch-action: none; padding: calc(max(var(--safe-top), 12px) + 4px) calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left)); }
   .gear {

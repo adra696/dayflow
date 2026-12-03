@@ -10,7 +10,8 @@
   import Icon from '../Icon.svelte';
 
   // kicker = data piccola sopra il titolo; capsule = testo della capsula (default = kicker); children = contenuto extra della fascia
-  let { kicker = '', title = '', capsule = '', gear = true, children } = $props();
+  // compact = fascia più bassa con titolo da 32px (Impostazioni, spike/impostazioni.html)
+  let { kicker = '', title = '', capsule = '', gear = true, compact = false, children } = $props();
 
   let root;
   let scrolled = $state(false);
@@ -44,14 +45,14 @@
   });
 </script>
 
-<div class="dawn" class:scrolled class:mini-on={miniOn} bind:this={root}>
+<div class="dawn" class:compact class:scrolled class:mini-on={miniOn} bind:this={root}>
   <header class="sky">
     {#if gear}
       <a class="gear" href={href('impostazioni')} aria-label={t('nav.settings')}><Icon name="gear" size={22} /></a>
     {/if}
     <div class="skyin">
       {#if kicker}<p class="date">{kicker}</p>{/if}
-      <h1 class="hello">{title}</h1>
+      <h1 class="hello" class:long={title.length > 14}>{title}</h1>
     </div>
     {@render children?.()}
   </header>
@@ -65,7 +66,8 @@
 </div>
 
 <style>
-  .dawn { background: var(--sky); color: var(--ink); }
+  /* gli spike non hanno interlinea impostata (normale): le fasce e i fogli la riprendono da lì */
+  .dawn { background: var(--sky); color: var(--ink); line-height: normal; }
 
   .sky {
     position: relative;
@@ -81,6 +83,11 @@
   .gear:hover { opacity: 1; }
   .date { font-size: 14px; color: var(--on-sky); font-weight: 500; opacity: calc(1 - var(--date-p, 0)); }
   .hello { font: 400 38px/1.08 var(--serif); letter-spacing: -1px; margin-top: 4px; overflow-wrap: anywhere; }
+  /* titoli lunghi ("Tra 12 giorni"): un po' più piccoli per restare su una riga */
+  .hello.long { font-size: 34px; letter-spacing: -.8px; }
+  .compact .sky { padding-top: calc(max(var(--safe-top), 12px) + 8px); padding-bottom: calc(34px + var(--r-lg)); }
+  .compact .hello { font-size: 32px; line-height: 1.1; letter-spacing: -.6px; margin-top: 0; }
+  .compact .gear { top: calc(max(var(--safe-top), 12px) + 2px); }
 
   /* capsula: sfumatura dietro la barra di stato + la data in una pillola centrata */
   .mini {
@@ -101,6 +108,7 @@
     opacity: var(--mini-p, 0);
     transform: translateY(calc((1 - var(--mini-p, 0)) * 6px)) scale(calc(.94 + var(--mini-p, 0) * .06));
     font-size: 13px; font-weight: 500; color: var(--ink);
+    line-height: normal; cursor: pointer;
     padding: 6px 14px; border-radius: var(--r-full); background: var(--bar-bg);
     -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
     box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge);

@@ -3,7 +3,6 @@
   // e un "Salta" (giorno di riposo: non pesa sulla percentuale). In Focus restano solo quelle da fare.
   import { t } from '../../i18n/index.js';
   import { hold } from './hold.js';
-  import Icon from '../../components/Icon.svelte';
 
   let { view, focus = false, onmark, onskip } = $props();
 
@@ -17,7 +16,7 @@
       <div class="hab" class:done={h.fatto} class:skipped={h.saltato}>
         <button type="button" class="hb" aria-pressed={h.fatto} aria-describedby="oggi-hold-hint" disabled={h.saltato}
           use:hold={node => onmark(node, 'habit', h)}>
-          <span class="c">{#if h.fatto}<Icon name="check" size={26} stroke={2.2} />{:else}{h.glyph}{/if}</span>
+          <span class="c">{h.glyph}</span>
           <span class="n">{h.nome}</span>
         </button>
         {#if h.settimanale}
@@ -51,7 +50,7 @@
   .done .n { color: var(--ink); font-weight: 600; }
   .skipped .c { background: transparent; border: 2px dashed var(--ink3); color: var(--ink3); }
   .skipped .n { color: var(--ink3); }
-  small { font-size: 11px; color: var(--ink3); margin-top: 2px; font-weight: 400; }
+  small { font-size: 11px; color: var(--ink3); margin-top: 3px; font-weight: 400; }
   /* "Salta": testo piccolo, area di tocco ≥44px che non invade i vicini */
   .skip { position: relative; font-size: 11px; font-weight: 600; color: var(--acc); padding: 2px 8px; margin-top: 1px; }
   .skip::after { content: ''; position: absolute; inset: -12px -6px; }
