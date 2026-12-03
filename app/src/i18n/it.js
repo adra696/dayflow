@@ -1,4 +1,6 @@
 // Catalogo italiano. Oggetti annidati; '{nome}' = parametro; { one, other } = plurale (params.count).
+import impostazioni from './it-impostazioni.js';
+
 export default {
   app: {
     name: 'DayFlow',
@@ -37,14 +39,7 @@ export default {
     impostazioni: 'Impostazioni',
     prova: 'Prova',
   },
-  settings: {
-    title: 'Impostazioni',
-    demo: 'Pagina di prova',
-    demoHint: 'Componenti della nuova interfaccia',
-    accent: 'Accento',
-    account: 'Account',
-    logout: 'Esci',
-  },
+  ...impostazioni,
   auth: {
     kicker: 'Bentornato',
     tagline: 'La tua giornata, un passo alla volta.',

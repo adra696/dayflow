@@ -1,0 +1,81 @@
+// Testi della schermata Impostazioni (chiavi sotto 'impostazioni.*'), uniti al catalogo in it.js.
+export default {
+  impostazioni: {
+    title: 'Impostazioni',
+    close: 'Chiudi le impostazioni',
+    back: 'Impostazioni',
+    backLabel: 'Torna alle impostazioni',
+    profile: 'Il tuo profilo',
+    sub: 'Pagina {titolo}',
+    page: {
+      account: 'Account',
+      aspetto: 'Aspetto',
+      lingua: 'Lingua',
+      oggi: 'Oggi',
+      abitudini: 'Abitudini e impegni',
+      dati: 'Dati',
+      info: 'Info',
+    },
+    tile: {
+      habitsSub: { one: '{count} ricorrente', other: '{count} ricorrenti' },
+    },
+    modules: 'Moduli',
+    sync: {
+      queued: { one: '{count} modifica in coda', other: '{count} modifiche in coda' },
+      okAt: 'Sincronizzato · {ora}',
+      offlineQueued: 'Sei offline · {coda}',
+      last: 'Ultimo esito',
+      pending: 'In coda',
+      nothingPending: 'Niente',
+      busy: 'Sincronizzo…',
+    },
+    account: {
+      email: 'Email',
+      group: 'Account',
+      syncGroup: 'Sincronizzazione',
+      syncFoot: 'Le modifiche si salvano su questo dispositivo e poi nel cloud.',
+    },
+    aspetto: {
+      group: 'Colore d’accento',
+      foot: 'La modalità scura arriverà più avanti.',
+    },
+    lingua: {
+      group: 'Lingua dell’app',
+      foot: 'Altre lingue arriveranno più avanti.',
+      it: 'Italiano',
+      en: 'English',
+    },
+    oggi: {
+      focus: 'Modalità focus',
+      focusOn: 'Focus attivo',
+      focusOff: 'Focus spento',
+      foot: 'In focus Oggi mostra solo ciò che resta da fare: le cose già fatte spariscono.',
+    },
+    abitudini: {
+      habits: 'Abitudini attive',
+      impegni: 'Impegni ricorrenti',
+      group: 'In questo momento',
+      note: 'La gestione arriva con Pianifica.',
+    },
+    dati: {
+      group: 'Backup',
+      export: 'Esporta backup',
+      exportValue: 'JSON',
+      foot: 'Scarica una copia di tutte le tue giornate.',
+      ok: 'Backup esportato',
+      fail: 'Esportazione non riuscita',
+    },
+    info: {
+      group: 'DayFlow',
+      version: 'Versione',
+      demo: 'Pagina di prova',
+      demoHint: 'Componenti della nuova interfaccia',
+      devGroup: 'Sviluppo',
+    },
+    soon: {
+      title: 'In arrivo',
+      msg: 'Le impostazioni di questo modulo arrivano presto.',
+    },
+    logout: 'Esci',
+  },
+};
