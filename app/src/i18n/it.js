@@ -1,5 +1,8 @@
+import calendario from './it-calendario.js';
+
 // Catalogo italiano. Oggetti annidati; '{nome}' = parametro; { one, other } = plurale (params.count).
 export default {
+  ...calendario,
   app: {
     name: 'DayFlow',
   },
