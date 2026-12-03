@@ -69,6 +69,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+      // IPv4 esplicito: con il default Vite su Windows ascolta solo ::1 e http://127.0.0.1 non risponde
+      host: '127.0.0.1',
       // la cartella padre serve per importare ../js/*.js
       fs: { allow: [root] },
     },
