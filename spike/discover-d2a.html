@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Discover D2a · Colore per argomento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .hint { font-size: 12px; color: #888; text-align: center; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; zoom: .7; flex: none; }
+  .tap { cursor: pointer; user-select: none; }
+  button { font-family: inherit; }
+
+  #D2 {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --bar-bg: rgba(253,250,246,.72); --bar-edge: rgba(255,255,255,.7); --bar-shadow: 0 10px 30px rgba(90,45,20,.16);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--sky); color: var(--ink);
+  }
+
+  /* testata sottile */
+  #D2 .head { flex: none; padding: 54px 20px 0; position: relative; }
+  #D2 .title { font: 400 32px/44px Fraunces, serif; letter-spacing: -.8px; height: 44px; }
+  #D2 .gear { position: absolute; top: 54px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sky); opacity: .8; border: 0; background: none; }
+  #D2 .gear svg { width: 22px; height: 22px; }
+  #D2 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; }
+  #D2 .chips::-webkit-scrollbar { display: none; }
+  #D2 .chip { position: relative; flex: none; height: 44px; padding: 0 14px; border: 0; background: none; font: 500 13px Inter; color: var(--ink); white-space: nowrap; cursor: pointer; }
+  #D2 .chip::before { content: ''; position: absolute; inset: 5px 0; border-radius: 999px; background: var(--glass); z-index: 0; transition: background .2s; }
+  #D2 .chip span { position: relative; z-index: 1; }
+  #D2 .chip.on::before { background: var(--c, var(--ink)); }
+  #D2 .chip.on { color: var(--paper); }
+
+  /* feed a schede */
+  #D2 .feed { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; margin-top: 4px; }
+  #D2 .feed::-webkit-scrollbar { display: none; }
+  #D2 .slide { height: 100%; scroll-snap-align: start; scroll-snap-stop: always; padding: 0 10px; }
+  /* colori per argomento (alba/terra, tenui): --tc blocco, --tc2 secondo tono, --td testo/bordo scuro */
+  #D2 [data-topic="ai"]  { --tc: #f3cfae; --tc2: #e9b38e; --td: #a4562f; }
+  #D2 [data-topic="pol"] { --tc: #d3dcc4; --tc2: #b9c8a6; --td: #566f4f; }
+  #D2 [data-topic="sci"] { --tc: #cddbe2; --tc2: #afc4d0; --td: #46687d; }
+  #D2 [data-topic="cal"] { --tc: #d6e0b6; --tc2: #bdcf8f; --td: #5f7f2f; }
+  #D2 [data-topic="eco"] { --tc: #efd9a1; --tc2: #e2c06f; --td: #8a6510; }
+  #D2 .card { position: relative; height: 100%; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+  #D2 .hero { position: relative; flex: none; height: 35%; overflow: hidden; padding: 12px 20px 0;
+    background: radial-gradient(120% 90% at 85% 110%, var(--tc2) 0%, transparent 60%), radial-gradient(70% 60% at 8% -10%, rgba(255,255,255,.55) 0%, transparent 70%), var(--tc); }
+  #D2 .hero::before { content: ''; position: absolute; inset: 0; opacity: .5; pointer-events: none;
+    background: radial-gradient(circle at 1px 1px, rgba(255,255,255,.7) 1px, transparent 1.5px) 0 0 / 14px 14px;
+    -webkit-mask-image: linear-gradient(160deg, transparent 20%, #000 100%); mask-image: linear-gradient(160deg, transparent 20%, #000 100%); }
+  #D2 .hero .ico { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); width: 132px; height: 132px; display: grid; place-items: center; font-size: 76px; line-height: 1; pointer-events: none; }
+  #D2 .hero .ico::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--td); opacity: .16; }
+  #D2 .hero .ico::after { content: ''; position: absolute; inset: 22px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  #D2 .hero .ico span { position: relative; z-index: 1; filter: drop-shadow(0 4px 6px rgba(60,30,10,.18)); }
+  #D2 .hero .ghost { position: absolute; right: -18px; top: 38px; font-size: 110px; line-height: 1; opacity: .08; transform: rotate(14deg); pointer-events: none; filter: grayscale(1) contrast(.6); }
+  #D2 .cbody { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 20px 96px; }
+  #D2 .toprow { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  #D2 .badge { font: 600 12px Inter; background: rgba(255,255,255,.62); color: var(--td, var(--acc)); border-radius: 999px; padding: 6px 11px; white-space: nowrap; }
+  #D2 .upd { font: 500 12px Inter; color: var(--ink); background: rgba(255,255,255,.45); border-radius: 999px; padding: 6px 10px; white-space: nowrap; }
+  #D2 .votes { margin-left: auto; display: flex; margin-right: -8px; }
+  #D2 .vbtn { width: 44px; height: 44px; border: 0; background: none; font-size: 19px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; opacity: .55; filter: grayscale(1); transition: opacity .15s, filter .15s, transform .15s; }
+  #D2 .hero .vbtn { opacity: .9; background: rgba(255,255,255,.45); width: 38px; height: 38px; margin: 3px 3px; }
+  #D2 .hero .vbtn::after { content: ''; position: absolute; inset: -3px; }
+  #D2 .hero .vbtn { position: relative; }
+  #D2 .vbtn.on { opacity: 1; filter: none; background: rgba(255,255,255,.7); transform: scale(1.05); }
+  #D2 .card h2 { font: 400 25px/1.16 Fraunces, serif; letter-spacing: -.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #D2 .sum { font-size: 15px; line-height: 1.55; color: var(--ink2); margin-top: 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  #D2 .why { border-left: 3px solid var(--td, var(--acc)); padding: 2px 0 2px 12px; margin-top: 12px; }
+  #D2 .why b { display: block; font: 600 12px Inter; color: var(--td, var(--acc)); margin-bottom: 2px; }
+  #D2 .why p { font-size: 14px; line-height: 1.45; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #D2 .meta { margin-top: 10px; font-size: 13px; color: var(--ink3); display: flex; gap: 6px; flex-wrap: wrap; }
+  #D2 .meta .nsrc { color: var(--ink2); font-weight: 500; }
+  #D2 .acts { margin-top: auto; display: flex; align-items: center; gap: 4px; }
+  #D2 .read { height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 14px Inter; cursor: pointer; margin-right: 4px; }
+  #D2 .ibtn { min-width: 44px; height: 44px; border: 0; background: none; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; font: 500 13px Inter; color: var(--ink2); cursor: pointer; padding: 0 8px; }
+  #D2 .ibtn svg { width: 22px; height: 22px; }
+  #D2 .ibtn.on { color: var(--acc); }
+  #D2 .ibtn.on svg path { fill: currentColor; fill-opacity: .25; }
+  #D2 .acts .sp { margin-left: auto; display: flex; }
+
+  /* popover 👎 */
+  #D2 .pop { position: absolute; right: 18px; top: 58px; z-index: 3; background: var(--paper); border-radius: var(--r-md); box-shadow: 0 12px 34px rgba(90,45,20,.22), inset 0 0 0 1px var(--line); padding: 6px; width: 250px; animation: popin .16s ease-out; }
+  #D2 .pop button { display: block; width: 100%; text-align: left; border: 0; background: none; min-height: 44px; padding: 8px 12px; border-radius: 10px; font: 500 14px Inter; color: var(--ink); cursor: pointer; }
+  #D2 .pop button:hover { background: var(--tile); }
+  @keyframes popin { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+
+  /* burst del doppio tocco */
+  #D2 .burst { position: absolute; left: 50%; top: 42%; font-size: 84px; margin: -42px 0 0 -42px; pointer-events: none; z-index: 2; animation: burst .8s ease-out forwards; }
+  @keyframes burst { 0% { transform: scale(.3); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 60% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-30px) scale(1); opacity: 0; } }
+
+  /* ultima slide */
+  #D2 .endcard { padding: 12px 20px 100px; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+  #D2 .endcard .big { font-size: 52px; }
+  #D2 .endcard h2 { font-size: 30px; margin: 6px 0 0; display: block; }
+  #D2 .endcard p { color: var(--ink2); font-size: 15px; line-height: 1.5; max-width: 260px; }
+  #D2 .endcard .more { margin-top: 16px; height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 15px Inter; cursor: pointer; }
+  #D2 .endcard .more:disabled { opacity: .5; }
+  #D2 .endcard .empty { font-size: 14px; }
+
+  /* articolo: foglio dal basso */
+  #D2 .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(43,33,28,.45); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #D2 .scrim.open { opacity: 1; pointer-events: auto; }
+  #D2 .asheet { position: absolute; left: 0; right: 0; bottom: 0; height: 90%; z-index: 9; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0;
+    display: flex; flex-direction: column; transform: translateY(102%); transition: transform .35s cubic-bezier(.2,.8,.2,1); visibility: hidden; }
+  #D2 .asheet.open { transform: none; visibility: visible; }
+  #D2 .asheet.drag { transition: none; }
+  #D2 .grip { flex: none; height: 56px; position: relative; touch-action: none; cursor: grab; }
+  #D2 .grip::before { content: ''; position: absolute; top: 9px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--line); }
+  #D2 .aclose { position: absolute; right: 8px; top: 6px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--tile); color: var(--ink2); font-size: 18px; cursor: pointer; margin: 0; }
+  #D2 .abody { flex: 1; overflow-y: auto; scrollbar-width: none; padding: 0 22px 40px; overscroll-behavior: contain; user-select: text; }
+  #D2 .abody .badge { display: inline-block; }
+  #D2 .abody h1 { font: 400 30px/1.14 Fraunces, serif; letter-spacing: -.7px; margin: 12px 0 8px; }
+  #D2 .ameta { font-size: 13px; color: var(--ink3); }
+  #D2 .tools { display: flex; gap: 6px; margin: 14px 0 4px; flex-wrap: wrap; }
+  #D2 .tool { height: 44px; padding: 0 11px; white-space: nowrap; border: 0; border-radius: 999px; background: var(--tile); color: var(--ink); font: 500 13px Inter; cursor: pointer; }
+  #D2 .tool.on { background: var(--acc-soft); color: var(--acc); }
+  #D2 .tldr { background: var(--tile); border-radius: var(--r-md); padding: 14px 16px; margin: 14px 0 6px; }
+  #D2 .tldr b { font: 500 17px Fraunces, serif; display: block; margin-bottom: 6px; }
+  #D2 .tldr ul { list-style: none; }
+  #D2 .tldr li { font-size: 15px; line-height: 1.5; padding-left: 18px; position: relative; margin-top: 6px; }
+  #D2 .tldr li::before { content: ''; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+  #D2 .abody h3 { font: 500 21px/1.25 Fraunces, serif; margin: 24px 0 8px; }
+  #D2 .abody p.t { font-size: 16px; line-height: 1.65; color: var(--ink); margin-top: 10px; }
+  #D2 .srcs { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 6px; }
+  #D2 .srcs h4 { font: 500 12px Inter; color: var(--ink3); margin: 10px 0 2px; }
+  #D2 .srcs a { display: flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--acc); text-decoration: none; border-bottom: 1px solid var(--line); gap: 6px; }
+  #D2 .srcs a small { color: var(--ink3); font-size: 12px; margin-left: auto; }
+
+  #D2 .toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 20; }
+  #D2 .toast.on { opacity: 1; }
+
+  /* barra di stato iOS simulata */
+  #D2 .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 12; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #D2 .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #D2 .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+  #D2 .statusbar svg { display: block; }
+
+  /* barra in basso */
+  #D2 .tb { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 4; }
+  #D2 .tb-pill, #D2 .tb-more { background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+  #D2 .tb-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 32px; padding: 0 5px; }
+  #D2 .tb-i { border: 0; background: transparent; color: var(--ink3); font: 500 11px Inter; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex: 1; height: 54px; min-width: 0; border-radius: 27px; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  #D2 .tb-i svg { width: 24px; height: 24px; }
+  #D2 .tb-i.cur { color: var(--acc); background: var(--acc-soft); }
+  #D2 .tb-more { width: 64px; height: 64px; border-radius: 50%; border: 0; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #D2 .tb-more svg { width: 24px; height: 24px; }
+  #D2 .tb svg .fill { fill: currentColor; opacity: 0; transition: opacity .2s; }
+  #D2 .tb-i.cur svg .fill { opacity: .22; }
+  #D2 .tb-i.cur svg { stroke-width: 2; }
+</style>
+</head>
+<body>
+  <div class="hint">D2a · Colore per argomento — scorri le schede · doppio tocco = 👍 · 👎 apre le opzioni · "Leggi tutto" apre l'articolo (trascina giù per chiudere)</div>
+
+  <div class="phone" id="D2">
+    <div class="head">
+      <div class="title">Discover</div>
+      <button class="gear" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="feed" id="feed"></div>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="asheet" id="asheet" role="dialog" aria-modal="true" aria-label="Articolo">
+      <div class="grip" id="grip"><button class="aclose" id="aclose" aria-label="Chiudi">✕</button></div>
+      <div class="abody" id="abody"></div>
+    </div>
+
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+    <div class="toast"></div>
+    <nav class="tb">
+      <div class="tb-pill">
+        <button class="tb-i" data-n="Oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v1.8M12 19.7v1.8M2.5 12h1.8M19.7 12h1.8M5.3 5.3l1.3 1.3M17.4 17.4l1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/></svg><span>Oggi</span></button>
+        <button class="tb-i" data-n="Pianifica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="5" y="3" width="14" height="18" rx="3.5"/><rect x="5" y="3" width="14" height="18" rx="3.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg><span>Pianifica</span></button>
+        <button class="tb-i cur" data-n="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+        <button class="tb-i" data-n="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+      </div>
+      <button class="tb-more" title="Altre schermate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+    </nav>
+  </div>
+
+<script>
+  const D2 = document.getElementById('D2');
+  const $ = s => D2.querySelector(s);
+  const TOPICS = [
+    { id: 'all', label: 'Tutto' }, { id: 'ai', label: '🤖 AI' }, { id: 'pol', label: '🏛️ Politica' },
+    { id: 'sci', label: '🧪 Scienza' }, { id: 'cal', label: '⚽ Calcio' }, { id: 'eco', label: '💰 Economia' }, { id: 'saved', label: '📌 Salvati' }
+  ];
+  const TOPIC_EMOJI = { ai: '🤖', pol: '🏛️', sci: '🧪', cal: '⚽', eco: '💰' };
+  const TOPIC_COL = { ai: '#a4562f', pol: '#566f4f', sci: '#46687d', cal: '#5f7f2f', eco: '#8a6510' };
+  const TOPIC_BADGE = { ai: '🤖 AI', pol: '🏛️ Politica', sci: '🧪 Scienza', cal: '⚽ Calcio', eco: '💰 Economia' };
+
+  // n: [titolo, argomento, sottoargomento, fonte, n.fonti, tempo, riassunto, perché conta, aggiornamento?, tldr[3], articolo [[sottotitolo, testo]...], fonti]
+  const N = (id, topic, sub, t, src, n, ago, sum, why, upd, tldr, art, srcs) => ({ id, topic, sub, t, src, n, ago, sum, why, upd, tldr, art, srcs });
+  const NEWS = [
+    N(1, 'ai', 'Modelli open', 'Un nuovo modello aperto batte i giganti sui test di ragionamento, girando su un solo portatile', 'Il Sole 24 Ore', 3, '2 h',
+      'Un laboratorio europeo ha rilasciato un modello con pesi aperti che, nei benchmark di ragionamento e codice, supera sistemi molto più grandi. Gira in locale su un portatile con 32 GB di memoria.',
+      'Se funziona davvero, strumenti AI potenti potrebbero girare sul tuo dispositivo, senza inviare i tuoi dati a nessun server.', false,
+      ['Modello a pesi aperti, scaricabile da oggi.', 'Batte sistemi più grandi in ragionamento e codice.', 'Funziona in locale su un portatile con 32 GB.'],
+      [['Cosa è stato annunciato', 'Il laboratorio ha pubblicato pesi, codice di addestramento e una scheda tecnica dettagliata. Il modello conta circa 14 miliardi di parametri, una frazione dei sistemi con cui viene confrontato.', 'Nei test indipendenti di ragionamento matematico e programmazione ottiene punteggi vicini ai modelli proprietari più recenti.'],
+       ['Perché è diverso', 'Gli autori attribuiscono i risultati a dati di addestramento molto curati e a una fase finale di rinforzo sul ragionamento passo passo. La licenza permette anche l\'uso commerciale.', 'Gli esperti invitano alla cautela: i benchmark non sempre riflettono l\'uso quotidiano e serviranno verifiche indipendenti nelle prossime settimane.']],
+      [['Il Sole 24 Ore', 'ilsole24ore.com'], ['Wired Italia', 'wired.it'], ['Ansa', 'ansa.it']]),
+    N(2, 'pol', 'Manovra', 'Manovra, il governo conferma il taglio del cuneo fiscale: cosa cambia in busta paga', 'Corriere della Sera', 4, '3 h',
+      'Il testo della legge di bilancio resta invariato sul taglio del cuneo per i redditi medio-bassi. Gli aumenti netti in busta paga arriverebbero già da gennaio, tra i 20 e i 60 euro al mese.',
+      'Riguarda direttamente lo stipendio di milioni di lavoratori e determina quanto margine resta per le spese di inizio anno.', true,
+      ['Taglio del cuneo confermato per i redditi medio-bassi.', 'Aumenti netti stimati tra 20 e 60 euro al mese.', 'Il voto finale in aula è atteso entro Natale.'],
+      [['Le misure principali', 'La commissione Bilancio ha respinto gli emendamenti che avrebbero ridotto la platea. Il taglio si applica ai redditi fino a 35.000 euro lordi annui, con una decontribuzione decrescente oltre quella soglia.', 'Restano in discussione alcune misure minori, tra cui il bonus per le nuove assunzioni e il fondo per le periferie.'],
+       ['I tempi', 'Il testo passerà all\'esame dell\'aula nei prossimi giorni, con voto di fiducia previsto. Se i tempi saranno rispettati, le nuove trattenute verranno applicate già con la busta paga di gennaio.']],
+      [['Corriere della Sera', 'corriere.it'], ['Repubblica', 'repubblica.it'], ['Ansa', 'ansa.it'], ['Il Sole 24 Ore', 'ilsole24ore.com']]),
+    N(3, 'sci', 'Spazio', 'Un telescopio spaziale individua vapore acqueo nell\'atmosfera di un pianeta roccioso', 'Le Scienze', 2, '5 h',
+      'Gli astronomi hanno rilevato tracce di vapore acqueo attorno a un pianeta di dimensioni simili alla Terra, a 40 anni luce. È una delle prove più solide finora di un\'atmosfera su un mondo roccioso.',
+      'Capire quali pianeti trattengono un\'atmosfera è il primo passo per cercare mondi davvero abitabili.', false,
+      ['Vapore acqueo rilevato su un pianeta roccioso a 40 anni luce.', 'Il segnale è stato confermato da due osservazioni distinte.', 'Servono nuove misure per escludere effetti della stella.'],
+      [['La scoperta', 'Il team ha analizzato la luce della stella mentre il pianeta passava davanti, cercando le impronte lasciate dalle molecole nell\'atmosfera. Il segnale del vapore acqueo è comparso in entrambe le osservazioni.', 'Il pianeta orbita vicino alla sua stella, quindi è troppo caldo per ospitare acqua liquida in superficie.'],
+       ['Cosa manca', 'Alcuni ricercatori sottolineano che le macchie stellari possono imitare segnali simili. Altre osservazioni, già programmate per la primavera, dovrebbero chiarire se il vapore appartiene davvero al pianeta.']],
+      [['Le Scienze', 'lescienze.it'], ['Nature', 'nature.com']]),
+    N(4, 'cal', 'Serie A', 'Serie A, la capolista allunga: derby decisivo nel weekend e dubbi sugli infortunati', 'Gazzetta dello Sport', 3, '1 h',
+      'Dopo la vittoria di ieri la squadra in testa porta il vantaggio a quattro punti. Nel weekend è in programma un derby che può già indirizzare la corsa al titolo, ma tre titolari sono in dubbio.',
+      'Il weekend può cambiare la classifica di vertice più di qualsiasi altra giornata del girone d\'andata.', true,
+      ['Vantaggio in testa salito a quattro punti.', 'Derby nel weekend con tre titolari in dubbio.', 'L\'allenatore scioglie le riserve solo sabato.'],
+      [['La corsa al titolo', 'Con otto partite giocate dall\'inizio di novembre, la capolista ha perso soltanto due punti. L\'inseguitrice più vicina arriva al derby con una settimana in meno di riposo.'],
+       ['Le condizioni della squadra', 'Il centrocampista titolare ha svolto lavoro differenziato, mentre difensore e attaccante si sono allenati a parte. Lo staff medico farà le ultime valutazioni nella rifinitura di sabato.']],
+      [['Gazzetta dello Sport', 'gazzetta.it'], ['Corriere dello Sport', 'corrieredellosport.it'], ['Sky Sport', 'sport.sky.it']]),
+    N(5, 'eco', 'Mercati', 'La BCE lascia i tassi invariati e apre a un taglio in primavera', 'Il Sole 24 Ore', 5, '4 h',
+      'Il consiglio direttivo mantiene i tassi fermi, ma la presidente indica che l\'inflazione in calo potrebbe consentire un allentamento già dalla prossima primavera. I mercati azionari reagiscono con rialzi.',
+      'I tassi decidono il costo di mutui e prestiti: un taglio rende più leggeri i finanziamenti a tasso variabile.', false,
+      ['Tassi invariati, nessuna sorpresa dal consiglio.', 'Inflazione in calo: taglio possibile in primavera.', 'Borse europee in rialzo dopo l\'annuncio.'],
+      [['La decisione', 'Il consiglio ha deciso all\'unanimità di non toccare i tassi. Nella conferenza stampa la presidente ha riconosciuto che i prezzi stanno rallentando più in fretta delle previsioni di settembre.', 'Resta però alta l\'attenzione sui salari e sui servizi, le voci dove l\'inflazione scende più lentamente.'],
+       ['Cosa significa per i mutui', 'Chi ha un mutuo a tasso variabile potrebbe vedere la rata calare nella seconda metà dell\'anno. Per i tassi fissi l\'effetto dipende dalle aspettative sui prossimi mesi, già in parte scontate dal mercato.']],
+      [['Il Sole 24 Ore', 'ilsole24ore.com'], ['Reuters', 'reuters.com'], ['Ansa', 'ansa.it'], ['Repubblica', 'repubblica.it'], ['Corriere della Sera', 'corriere.it']]),
+    N(6, 'ai', 'Regole', 'Bruxelles pubblica le linee guida attuative sull\'AI Act: ecco chi dovrà adeguarsi per primo', 'Wired Italia', 2, '6 h',
+      'La Commissione ha diffuso i documenti operativi sull\'AI Act. I fornitori di sistemi ad alto rischio dovranno documentare dati e test, mentre le piccole imprese avranno sei mesi in più.',
+      'Se usi o sviluppi strumenti basati su AI, le prossime scadenze determinano cosa devi dichiarare e documentare.', false,
+      ['Pubblicate le linee guida attuative dell\'AI Act.', 'Obblighi di documentazione per i sistemi ad alto rischio.', 'Sei mesi in più per le piccole imprese.'],
+      [['Cosa prevedono i documenti', 'Le linee guida chiariscono quando un sistema è considerato ad alto rischio e quali prove di sicurezza servono. Sono inclusi esempi concreti, dalla selezione del personale alla diagnostica medica.'],
+       ['Le scadenze', 'Le prime scadenze scattano tra dodici mesi per i grandi fornitori. Le piccole e medie imprese avranno una proroga e accesso a spazi di prova gestiti dalle autorità nazionali.']],
+      [['Wired Italia', 'wired.it'], ['Euractiv', 'euractiv.com']]),
+    N(7, 'sci', 'Clima', 'Nuovo studio: i ghiacciai alpini hanno perso un decimo del volume in dieci anni', 'Ansa', 4, '8 h',
+      'Una ricerca basata su rilievi satellitari stima che i ghiacciai delle Alpi abbiano perso circa il dieci per cento del loro volume dal 2015. Il ritmo è superiore alle proiezioni più prudenti.',
+      'La perdita dei ghiacciai incide sulle riserve d\'acqua dei fiumi alpini e sulla sicurezza dei versanti.', false,
+      ['Perso circa il 10% del volume in dieci anni.', 'Ritmo superiore alle stime più prudenti.', 'Più a rischio i ghiacciai sotto i 3.000 metri.'],
+      [['I dati', 'I ricercatori hanno confrontato rilievi satellitari e misure sul campo su oltre mille ghiacciai. Le perdite maggiori si registrano nelle Alpi occidentali e sotto i tremila metri di quota.'],
+       ['Le conseguenze', 'Meno ghiaccio significa portate dei fiumi più variabili e più frane in alta quota. Gli autori chiedono di rafforzare il monitoraggio dei versanti e la gestione dell\'acqua nelle valli.']],
+      [['Ansa', 'ansa.it'], ['Le Scienze', 'lescienze.it'], ['Nature', 'nature.com'], ['La Stampa', 'lastampa.it']]),
+    N(8, 'eco', 'Lavoro', 'Smart working, le aziende italiane tornano a offrire più giorni da casa per trattenere i talenti', 'Repubblica', 3, '10 h',
+      'Dopo un anno di richiami in ufficio, molte aziende concedono di nuovo due o tre giorni a settimana da remoto. La concorrenza sui profili tecnici e le richieste dei dipendenti spingono il cambiamento.',
+      'Se lavori in un\'azienda con sede fisica, la tua flessibilità può diventare una voce di trattativa.', false,
+      ['Più aziende tornano a offrire 2-3 giorni da remoto.', 'Spinta dalla concorrenza sui profili tecnici.', 'Cresce la richiesta di orari più flessibili.'],
+      [['Il cambio di rotta', 'Secondo un osservatorio sul lavoro, la quota di aziende che offre almeno due giorni da remoto è risalita al sessanta per cento. Il ritorno obbligatorio in sede ha causato più dimissioni del previsto.'],
+       ['Cosa chiedono i lavoratori', 'Oltre ai giorni da casa, le richieste riguardano orari flessibili e spazi di lavoro più silenziosi in ufficio. Le aziende più grandi stanno sperimentando uffici condivisi su prenotazione.']],
+      [['Repubblica', 'repubblica.it'], ['Il Sole 24 Ore', 'ilsole24ore.com'], ['Ansa', 'ansa.it']])
+  ];
+  const EXTRA = [
+    N(9, 'ai', 'Strumenti', 'Gli assistenti vocali imparano a ricordare le conversazioni: ecco come gestire la privacy', 'Wired Italia', 2, '11 h',
+      'Le nuove versioni degli assistenti vocali conservano il contesto delle conversazioni precedenti. Le aziende promettono controlli per cancellare la cronologia, ma le impostazioni variano molto da un servizio all\'altro.',
+      'Capire cosa viene ricordato e dove ti permette di decidere cosa condividere con un assistente.', false,
+      ['Gli assistenti ricordano il contesto tra una conversazione e l\'altra.', 'La cronologia si può cancellare dalle impostazioni.', 'Le tutele cambiano da servizio a servizio.'],
+      [['Come funziona la memoria', 'Il sistema salva brevi note sulle preferenze dell\'utente e le riusa nelle richieste successive. Le note sono visibili e modificabili nelle impostazioni dell\'account.']],
+      [['Wired Italia', 'wired.it'], ['Il Post', 'ilpost.it']]),
+    N(10, 'cal', 'Nazionale', 'Nazionale, il ct convoca 27 giocatori per le qualificazioni: tre i debutti', 'Sky Sport', 3, '12 h',
+      'Il commissario tecnico ha diramato la lista per le prossime gare di qualificazione. Spiccano tre esordienti dal campionato e il ritorno di un veterano dopo l\'infortunio estivo.',
+      'La lista indica su chi punta il ct per il prossimo ciclo e quali ruoli sono ancora aperti.', true,
+      ['Convocati 27 giocatori, tre i debuttanti.', 'Torna un veterano dopo l\'infortunio estivo.', 'Raduno lunedì, prima gara venerdì.'],
+      [['La lista', 'Il gruppo è composto da dieci difensori e centrocampisti di esperienza e da giovani emersi in campionato. Il ct ha parlato di una squadra "in costruzione ma già competitiva".']],
+      [['Sky Sport', 'sport.sky.it'], ['Gazzetta dello Sport', 'gazzetta.it'], ['Ansa', 'ansa.it']]),
+    N(11, 'pol', 'Europa', 'Consiglio europeo, intesa sul nuovo fondo per la difesa comune: i punti del compromesso', 'Euractiv', 3, '13 h',
+      'I leader dell\'Unione hanno trovato un accordo sul nuovo fondo per gli investimenti comuni nella difesa. Il compromesso prevede contributi graduali e una clausola di revisione tra tre anni.',
+      'Le scelte sul fondo influenzeranno la spesa pubblica e gli equilibri di bilancio dei singoli Paesi.', false,
+      ['Accordo sul fondo europeo per la difesa comune.', 'Contributi graduali dei Paesi membri.', 'Clausola di revisione dopo tre anni.'],
+      [['Il compromesso', 'Dopo una notte di trattative, i Paesi più prudenti hanno ottenuto che il fondo parta con una dotazione ridotta, che potrà crescere se i risultati saranno positivi.']],
+      [['Euractiv', 'euractiv.com'], ['Ansa', 'ansa.it'], ['Corriere della Sera', 'corriere.it']])
+  ];
+
+  /* ---- stato ---- */
+  let topic = 'all', shown = NEWS.slice(), extraIdx = 0;
+  const saved = new Set(), votes = {}, followed = new Set();
+  const SVG = {
+    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v12M7.5 8l4.5-4.5L16.5 8M5 12.5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>'
+  };
+  const toast = msg => { const t = $('.toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1500); };
+
+  /* ---- chip ---- */
+  function paintChips() {
+    $('#chips').innerHTML = TOPICS.map(t => `<button class="chip${t.id === topic ? ' on' : ''}" data-t="${t.id}"${TOPIC_COL[t.id] ? ` style="--c:${TOPIC_COL[t.id]}"` : ''}><span>${t.label}</span></button>`).join('');
+  }
+  $('#chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    topic = b.dataset.t; paintChips(); renderFeed(true);
+  });
+
+  /* ---- feed ---- */
+  const cardHTML = n => `
+    <div class="slide" data-id="${n.id}"><article class="card" data-topic="${n.topic}">
+      <div class="hero">
+        <span class="ghost" aria-hidden="true">${TOPIC_EMOJI[n.topic]}</span>
+        <div class="ico" aria-hidden="true"><span>${TOPIC_EMOJI[n.topic]}</span></div>
+        <div class="toprow">
+          <span class="badge">${TOPIC_BADGE[n.topic]}</span>${n.upd ? '<span class="upd">↻ Aggiornamento</span>' : ''}
+          <div class="votes"><button class="vbtn${votes[n.id] === 'up' ? ' on' : ''}" data-a="up" aria-label="Mi piace">👍</button><button class="vbtn${votes[n.id] === 'down' ? ' on' : ''}" data-a="down" aria-label="Non mi piace">👎</button></div>
+        </div>
+      </div>
+      <div class="cbody">
+      <h2>${n.t}</h2>
+      <p class="sum">${n.sum}</p>
+      <div class="why"><b>Perché conta</b><p>${n.why}</p></div>
+      <div class="meta"><span>${n.src}</span><span>·</span><span class="nsrc">${n.n} fonti</span><span>·</span><span>${n.ago} fa</span></div>
+      <div class="acts">
+        <button class="read" data-a="read">Leggi tutto</button>
+        <button class="ibtn" data-a="listen" aria-label="Ascolta">🔊 Ascolta</button>
+        <div class="sp">
+          <button class="ibtn${saved.has(n.id) ? ' on' : ''}" data-a="save" aria-label="Salva">${SVG.save}</button>
+          <button class="ibtn" data-a="share" aria-label="Condividi">${SVG.share}</button>
+        </div>
+      </div>
+      </div>
+    </article></div>`;
+  function endHTML(empty) {
+    return `<div class="slide"><div class="card endcard">
+      <div class="big">${empty ? '📌' : '☕'}</div>
+      <h2>${empty ? 'Niente di salvato' : 'Per ora è tutto ☕'}</h2>
+      <p>${empty ? 'Tocca il segnalibro su una notizia per ritrovarla qui.' : 'Hai visto le notizie di oggi. Ne cerco altre, se ti va.'}</p>
+      ${empty ? '' : '<button class="more" id="moreBtn">Altre notizie</button>'}
+    </div></div>`;
+  }
+  function list() { return topic === 'all' ? shown : topic === 'saved' ? [...shown, ...EXTRA].filter(n => saved.has(n.id)) : shown.filter(n => n.topic === topic); }
+  function renderFeed(reset, scrollToId) {
+    const feed = $('#feed'), items = list(), y = feed.scrollTop;
+    closePop();
+    feed.innerHTML = items.map(cardHTML).join('') + (topic === 'saved' ? (items.length ? '' : endHTML(true)) : endHTML(false));
+    if (reset) feed.scrollTop = 0; else feed.scrollTop = y;
+    if (scrollToId) { const s = feed.querySelector(`[data-id="${scrollToId}"]`); if (s) feed.scrollTo({ top: s.offsetTop }); }
+  }
+
+  const byId = id => [...NEWS, ...EXTRA].find(n => n.id === +id);
+  let lastTap = 0, lastId = 0;
+  $('#feed').addEventListener('click', e => {
+    const slide = e.target.closest('.slide'); if (!slide) return;
+    if (e.target.id === 'moreBtn') return moreNews(e.target);
+    if (!e.target.closest('.pop') && $('.pop')) closePop();
+    const btn = e.target.closest('[data-a]'), id = slide.dataset.id;
+    if (!btn) {
+      if (!id) return;
+      const now = Date.now();
+      if (now - lastTap < 320 && lastId === id) { lastTap = 0; vote(id, 'up', true, slide); } else { lastTap = now; lastId = id; }
+      return;
+    }
+    const a = btn.dataset.a;
+    if (a === 'up') vote(id, 'up', false, slide);
+    else if (a === 'down') openPop(slide, id);
+    else if (a === 'read') openArticle(id);
+    else if (a === 'listen') { const on = btn.classList.toggle('on'); btn.innerHTML = on ? '■ Stop' : '🔊 Ascolta'; toast(on ? 'Lettura in corso…' : 'Lettura fermata'); }
+    else if (a === 'save') {
+      saved.has(+id) ? saved.delete(+id) : saved.add(+id);
+      btn.classList.toggle('on', saved.has(+id));
+      toast(saved.has(+id) ? 'Salvata in 📌 Salvati' : 'Rimossa dai salvati');
+      if (topic === 'saved') renderFeed(false);
+    }
+    else if (a === 'share') toast('Qui si apre la condivisione');
+  });
+  function vote(id, v, fromDouble, slide) {
+    const was = votes[id] === v;
+    if (fromDouble) { burst(slide); if (was) return; }
+    if (was) delete votes[id]; else votes[id] = v;
+    slide.querySelectorAll('.vbtn').forEach(b => b.classList.toggle('on', votes[id] === b.dataset.a));
+    if (votes[id] === 'up') toast('Ti mostrerò più notizie come questa');
+  }
+  function burst(slide) {
+    const card = slide.querySelector('.card'), b = document.createElement('div');
+    b.className = 'burst'; b.textContent = '👍'; card.appendChild(b);
+    setTimeout(() => b.remove(), 900);
+  }
+  function closePop() { D2.querySelectorAll('.pop').forEach(p => p.remove()); }
+  function openPop(slide, id) {
+    const had = slide.querySelector('.pop'); closePop(); if (had) return;
+    const n = byId(id);
+    if (votes[id] === 'down') { delete votes[id]; slide.querySelectorAll('.vbtn').forEach(b => b.classList.remove('on')); return; }
+    votes[id] = 'down'; slide.querySelectorAll('.vbtn').forEach(b => b.classList.toggle('on', b.dataset.a === 'down'));
+    const p = document.createElement('div'); p.className = 'pop';
+    p.innerHTML = `<button data-p="less">Meno su «${n.sub}»</button><button data-p="block">Non mostrarmi ${n.src}</button>`;
+    p.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return; ev.stopPropagation();
+      toast(b.dataset.p === 'less' ? `Meno notizie su «${n.sub}»` : `Non vedrai più ${n.src}`); p.remove();
+    });
+    slide.querySelector('.card').appendChild(p);
+  }
+  $('#feed').addEventListener('scroll', closePop, { passive: true });
+
+  function moreNews(btn) {
+    btn.disabled = true; btn.textContent = 'Cerco…';
+    setTimeout(() => {
+      if (extraIdx >= EXTRA.length) { btn.disabled = false; btn.textContent = 'Altre notizie'; toast('Per ora non ce ne sono altre'); return; }
+      const add = EXTRA.slice(extraIdx, extraIdx + 3); extraIdx += add.length; shown = shown.concat(add);
+      renderFeed(false, topic === 'all' ? add[0].id : null);
+      toast(`Ho aggiunto ${add.length} notizie`);
+    }, 700);
+  }
+
+  /* ---- articolo ---- */
+  const aSheet = $('#asheet'), scrim = $('#scrim'), abody = $('#abody');
+  let curArt = null;
+  function openArticle(id) {
+    const n = byId(id); curArt = n;
+    abody.innerHTML = `
+      <span class="badge">${TOPIC_BADGE[n.topic]}</span>
+      <h1>${n.t}</h1>
+      <div class="ameta">${n.src} · ${n.n} fonti · ${n.ago} fa</div>
+      <div class="tools">
+        <button class="tool" data-x="listen">🔊 Ascolta</button>
+        <button class="tool" data-x="ask">💬 Chiedi</button>
+        <button class="tool${followed.has(n.id) ? ' on' : ''}" data-x="follow">${followed.has(n.id) ? '✓ Storia seguita' : '📌 Segui la storia'}</button>
+      </div>
+      <div class="tldr"><b>In 30 secondi</b><ul>${n.tldr.map(t => `<li>${t}</li>`).join('')}</ul></div>
+      ${n.art.map(([h, ...ps]) => `<h3>${h}</h3>${ps.map(p => `<p class="t">${p}</p>`).join('')}`).join('')}
+      <div class="srcs"><h4>Fonti</h4>${n.srcs.map(([nm, d]) => `<a href="#" onclick="return false"><span>${nm}</span><small>${d} ↗</small></a>`).join('')}</div>`;
+    abody.scrollTop = 0;
+    aSheet.style.transform = ''; scrim.classList.add('open'); aSheet.classList.add('open');
+  }
+  function closeArticle() { aSheet.style.transform = ''; aSheet.classList.remove('open', 'drag'); scrim.classList.remove('open'); curArt = null; }
+  $('#aclose').addEventListener('click', closeArticle);
+  scrim.addEventListener('click', closeArticle);
+  abody.addEventListener('click', e => {
+    const b = e.target.closest('[data-x]'); if (!b || !curArt) return;
+    const x = b.dataset.x;
+    if (x === 'listen') { const on = b.classList.toggle('on'); b.textContent = on ? '■ Stop' : '🔊 Ascolta'; toast(on ? 'Lettura in corso…' : 'Lettura fermata'); }
+    else if (x === 'ask') toast('Qui si apre la chat sull\'articolo');
+    else if (x === 'follow') {
+      const f = followed.has(curArt.id) ? (followed.delete(curArt.id), false) : (followed.add(curArt.id), true);
+      b.classList.toggle('on', f); b.textContent = f ? '✓ Storia seguita' : '📌 Segui la storia';
+      toast(f ? 'Ti avviso se ci sono aggiornamenti' : 'Non segui più la storia');
+    }
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeArticle(); });
+
+  // trascinamento in giù dalla maniglia (zoom del telefono: pixel di schermo → pixel CSS)
+  const grip = $('#grip');
+  const scaleK = () => aSheet.getBoundingClientRect().height / aSheet.offsetHeight || 1;
+  let gy = null, gd = 0;
+  grip.addEventListener('pointerdown', e => { if (e.target.closest('#aclose')) return; gy = e.clientY; gd = 0; aSheet.classList.add('drag'); grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', e => {
+    if (gy === null) return;
+    gd = Math.max(0, (e.clientY - gy) / scaleK());
+    aSheet.style.transform = `translateY(${gd}px)`;
+  });
+  const gripEnd = () => {
+    if (gy === null) return; gy = null;
+    aSheet.classList.remove('drag');
+    if (gd > 110) closeArticle(); else aSheet.style.transform = '';
+  };
+  grip.addEventListener('pointerup', gripEnd);
+  grip.addEventListener('pointercancel', gripEnd);
+
+  /* ---- barra in basso, impostazioni ---- */
+  D2.querySelectorAll('.tb-i').forEach(b => b.addEventListener('click', () => { if (b.dataset.n !== 'Discover') toast('Qui si apre ' + b.dataset.n); }));
+  $('.tb-more').addEventListener('click', () => toast('Allenamenti · Coach'));
+  $('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+
+  paintChips(); renderFeed(true);
+</script>
+</body>
+</html>

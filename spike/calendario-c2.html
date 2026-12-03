@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Calendario C2 · Agenda a lista</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; zoom: .7; flex: none; }
+  .tap { cursor: pointer; user-select: none; }
+
+  #P {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --bar-bg: rgba(253,250,246,.72); --bar-edge: rgba(255,255,255,.7); --bar-shadow: 0 10px 30px rgba(90,45,20,.16);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--sky); color: var(--ink);
+  }
+  #P button { font-family: inherit; }
+
+  /* testata compatta */
+  #P .sky { padding: 58px 20px 26px; position: relative; flex: none; }
+  #P .gear { position: absolute; top: 56px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sky); opacity: .8; }
+  #P .gear svg { width: 22px; height: 22px; }
+  #P .date { font-size: 14px; color: var(--on-sky); font-weight: 500; }
+  #P .hello { font: 400 32px/1.1 Fraunces, serif; letter-spacing: -.8px; margin-top: 2px; }
+  #P .today-btn { position: absolute; right: 20px; top: 104px; height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--glass);
+    -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); box-shadow: inset 0 0 0 1px var(--bar-edge);
+    color: var(--ink); font: 600 14px Inter; cursor: pointer; transition: background .2s, transform .15s; }
+  #P .today-btn::after { content: ''; position: absolute; inset: -5px -6px; }
+  #P .today-btn:active { background: rgba(255,255,255,.8); transform: scale(.96); }
+
+  /* foglio scorrevole */
+  #P .scroll { flex: 1; min-height: 0; overflow-y: auto; position: relative; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding: 0 20px 190px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+  #P .scroll { scrollbar-width: none; }
+  #P .scroll::-webkit-scrollbar { display: none; }
+  #P .day { margin-bottom: 8px; }
+  #P .dh { position: sticky; top: 0; z-index: 2; background: var(--paper); display: flex; align-items: baseline; gap: 8px;
+    padding: 12px 0 8px; font: 500 20px Fraunces, serif; letter-spacing: -.2px; color: var(--ink); }
+  #P .dh small { font: 500 13px Inter; color: var(--ink3); }
+  #P .dh .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); align-self: center; flex: none; }
+  #P .day.today .dh { color: var(--acc); }
+  #P .day.dpast .dh { color: var(--ink2); }
+
+  #P .agenda { background: var(--tile); border-radius: var(--r-md); padding: 2px 16px; }
+  #P .ag { display: flex; align-items: center; gap: 12px; padding: 11px 0; font-size: 15px; min-height: 48px; cursor: pointer; transition: background .2s; border-radius: 10px; }
+  #P .ag + .ag { border-top: 1px solid var(--line); border-radius: 0; }
+  #P .ag:active { background: rgba(180,96,60,.08); }
+  #P .ag:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  #P .ag .h { width: 52px; flex: none; font: 500 16px Fraunces, serif; color: var(--acc); }
+  #P .ag .h em { display: block; font: 500 11px/1.2 Inter; color: var(--ink2); }
+  #P .ag .t { flex: 1; min-width: 0; }
+  #P .ag .t small { display: block; font-size: 12px; color: var(--ink2); margin-top: 1px; }
+  #P .ag .tag { flex: none; font-size: 11px; color: var(--ink3); }
+  #P .ag.rec, #P .ag.wk { color: var(--ink2); }
+  #P .ag.rec .h, #P .ag.wk .h { color: var(--ink3); }
+  #P .ag.past, #P .ag.past .t small { color: var(--ink3); }
+  #P .ag.past .h, #P .ag.past .h em { color: var(--ink3); }
+
+  #P .free { font-size: 13px; color: var(--ink3); padding: 9px 0 9px 2px; margin-bottom: 4px; }
+
+  #P .fab { position: absolute; right: 20px; bottom: 100px; width: 56px; height: 56px; border-radius: 50%; border: 0; z-index: 4; cursor: pointer;
+    background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); color: var(--acc); display: grid; place-items: center; transition: transform .2s; }
+  #P .fab svg { width: 26px; height: 26px; }
+  #P .fab:active { transform: scale(.94); }
+
+  #P .toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 5; }
+  #P .toast.on { opacity: 1; }
+
+  #P .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 6; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #P .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #P .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+  #P .statusbar svg { display: block; }
+
+  #P .tb { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 4; }
+  #P .tb-pill, #P .tb-more { background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+  #P .tb-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 32px; padding: 0 5px; }
+  #P .tb-i { border: 0; background: transparent; color: var(--ink3); font: 500 11px Inter; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex: 1; height: 54px; min-width: 0; border-radius: 27px; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  #P .tb-i svg { width: 24px; height: 24px; }
+  #P .tb-i.cur { color: var(--acc); background: var(--acc-soft); }
+  #P .tb-more { width: 64px; height: 64px; border-radius: 50%; border: 0; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #P .tb-more svg { width: 24px; height: 24px; }
+  #P .tb svg .fill { fill: currentColor; opacity: 0; transition: opacity .2s; }
+  #P .tb-i.cur svg .fill { opacity: .22; }
+  #P .tb-i.cur svg { stroke-width: 2; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Ora</span>
+    <button data-m="560" data-c="9:20" class="on">9:20</button><button data-m="840" data-c="14:00">14:00</button><button data-m="1290" data-c="21:30">21:30</button>
+  </div>
+
+  <div class="phone" id="P">
+    <div class="sky">
+      <div class="gear tap" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <div class="date" id="month">dicembre 2026</div>
+      <div class="hello">Agenda</div>
+      <button class="today-btn" id="todayBtn" aria-label="Torna a oggi">Oggi</button>
+    </div>
+    <div class="scroll" id="list" tabindex="-1" aria-label="Agenda"></div>
+    <button class="fab" id="fab" aria-label="Nuovo evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="statusbar" aria-hidden="true"><span id="clk">9:20</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+    <div class="toast" role="status"></div>
+    <nav class="tb">
+      <div class="tb-pill">
+        <button class="tb-i" data-n="Oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v1.8M12 19.7v1.8M2.5 12h1.8M19.7 12h1.8M5.3 5.3l1.3 1.3M17.4 17.4l1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/></svg><span>Oggi</span></button>
+        <button class="tb-i" data-n="Pianifica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="5" y="3" width="14" height="18" rx="3.5"/><rect x="5" y="3" width="14" height="18" rx="3.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg><span>Pianifica</span></button>
+        <button class="tb-i" data-n="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+        <button class="tb-i cur" data-n="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+      </div>
+      <button class="tb-more" title="Altre schermate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+    </nav>
+  </div>
+<script>
+  const P = document.getElementById('P');
+  const $ = s => P.querySelector(s);
+  const list = $('#list');
+  const GIORNI = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+  const G3 = ['dom','lun','mar','mer','gio','ven','sab'];
+  const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  const M3 = ['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+  const N = 21, TODAY_I = 2;                       // indice 0 = lunedì 30 novembre 2026
+  const dateOf = i => new Date(2026, 10, 30 + i);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // [ora | null = tutto il giorno, titolo, meta, tipo: ev | rec | wk]
+  const DATA = {
+    0: [['10:00','Riunione team','','rec'], ['18:30','Push A','','wk']],
+    1: [['12:30','Pranzo con Giulia','Da Mario · 1 h 30','ev']],
+    2: [[null,'Compleanno Sara','','ev'], ['10:00','Riunione team','','rec'], ['13:00','Pranzo con Marta','1 h','ev'], ['13:30','Call fornitore','30 min','ev'], ['18:30','Pull B','','wk']],
+    3: [['09:00','Standup','','rec'], ['16:00','Dentista','Studio Rossi · 45 min','ev']],
+    4: [['18:30','Legs','','wk'], ['20:00','Cena da Luca','2 h','ev']],
+    6: [['11:00','Mercatino','Piazza Grande','ev']],
+    7: [['18:30','Push A','','wk']],
+    9: [['10:00','Riunione team','','rec'], ['18:30','Pull B','','wk']],
+    10: [['09:00','Standup','','rec']],
+    11: [['18:30','Legs','','wk'], ['20:00','Cena aziendale','Trattoria Il Faro','ev']],
+    14: [['18:30','Push A','','wk']],
+    16: [['10:00','Riunione team','','rec'], ['15:00','Colloquio','Via Torino 12 · 1 h','ev'], ['18:30','Pull B','','wk']],
+    17: [['09:00','Standup','','rec']],
+    18: [['18:30','Legs','','wk']],
+    19: [[null,'Weekend a Torino','','ev']]
+  };
+  const TAG = { rec: 'ricorrente', wk: 'allenamento', ev: '' };
+  const TOAST = { ev: 'Apre modifica evento', rec: 'Si modifica in Pianifica', wk: 'Si modifica in Allenamenti' };
+
+  let nowMin = 560;
+  const toMin = h => +h.slice(0, 2) * 60 + +h.slice(3);
+
+  const toast = msg => { const t = $('.toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1400); };
+
+  function freeLine(a, b) {
+    const da = dateOf(a), db = dateOf(b);
+    if (a === b) return `${G3[da.getDay()]} ${da.getDate()} · libero`;
+    const left = da.getMonth() === db.getMonth() ? `${da.getDate()}` : `${da.getDate()} ${M3[da.getMonth()]}`;
+    return `${left}–${db.getDate()} ${M3[db.getMonth()]} · liberi`;
+  }
+  function rowHTML(e, i) {
+    const [h, t, meta, k] = e;
+    const past = i < TODAY_I || (i === TODAY_I && h && toMin(h) < nowMin);
+    const time = h ? h : '<em>tutto il giorno</em>';
+    return `<div class="ag ${k}${past ? ' past' : ''}" role="button" tabindex="0" data-k="${k}"><span class="h">${time}</span>` +
+      `<span class="t">${esc(t)}${meta ? `<small>${esc(meta)}</small>` : ''}</span>${TAG[k] ? `<span class="tag">${TAG[k]}</span>` : ''}</div>`;
+  }
+  function dayHTML(i) {
+    const d = dateOf(i), name = GIORNI[d.getDay()], rel = i === TODAY_I ? 'oggi' : i === TODAY_I + 1 ? 'domani' : i === TODAY_I - 1 ? 'ieri' : '';
+    const items = (DATA[i] || []).slice().sort((a, b) => (a[0] ? toMin(a[0]) : -1) - (b[0] ? toMin(b[0]) : -1));
+    return `<section class="day${i === TODAY_I ? ' today' : ''}${i < TODAY_I ? ' dpast' : ''}" data-i="${i}" data-month="${d.getMonth()}">` +
+      `<h4 class="dh">${i === TODAY_I ? '<span class="dot" aria-hidden="true"></span>' : ''}${name[0].toUpperCase() + name.slice(1)} ${d.getDate()}${rel ? `<small>${rel}</small>` : ''}</h4>` +
+      `<div class="agenda">${items.map(e => rowHTML(e, i)).join('')}</div></section>`;
+  }
+  function build() {
+    let html = '', i = 0;
+    while (i < N) {
+      if ((DATA[i] || []).length) { html += dayHTML(i); i++; continue; }
+      let j = i;
+      while (j + 1 < N && !(DATA[j + 1] || []).length) j++;
+      html += `<div class="free">${freeLine(i, j)}</div>`;
+      i = j + 1;
+    }
+    list.innerHTML = html;
+  }
+  const todayTop = () => { const k = list.getBoundingClientRect().height / list.offsetHeight || 1; return list.scrollTop + ($('.day.today').getBoundingClientRect().top - list.getBoundingClientRect().top) / k; };
+  function goToday(smooth) { list.scrollTo({ top: todayTop(), behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' }); }
+
+  // mese nella testata = mese del giorno in cima
+  let ticking = false;
+  list.addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      let m = null;
+      for (const s of list.querySelectorAll('.day')) { if (s.offsetTop + s.offsetHeight > list.scrollTop + 1) { m = +s.dataset.month; break; } }
+      if (m != null) $('#month').textContent = `${MESI[m]} 2026`;
+    });
+  }, { passive: true });
+
+  list.addEventListener('click', e => { const r = e.target.closest('.ag'); if (r) toast(TOAST[r.dataset.k]); });
+  list.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ag')) { e.preventDefault(); e.target.click(); } });
+  $('#todayBtn').addEventListener('click', () => goToday(true));
+  $('#fab').addEventListener('click', () => toast('Nuovo evento'));
+  $('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+  P.querySelectorAll('.tb-i').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.n === 'Oggi') toast('Apre la home'); else if (b.dataset.n !== 'Calendario') toast('Qui si apre ' + b.dataset.n);
+  }));
+  $('.tb-more').addEventListener('click', () => toast('Allenamenti · Coach'));
+
+  document.getElementById('sim').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    nowMin = +b.dataset.m; $('#clk').textContent = b.dataset.c;
+    document.querySelectorAll('#sim button').forEach(x => x.classList.toggle('on', x === b));
+    const st = list.scrollTop; build(); list.scrollTop = st;
+  });
+
+  build(); goToday(false);
+  document.fonts && document.fonts.ready.then(() => { if (list.scrollTop < 5 || true) goToday(false); });
+</script>
+</body>
+</html>

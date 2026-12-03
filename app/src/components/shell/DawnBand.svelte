@@ -1,0 +1,111 @@
+<script>
+  // Fascia alba in cima alle schermate (spike/home.html, A4).
+  // Scorrendo la pagina: la data piccola sfuma (0–30px), la sfumatura sotto la barra di stato diventa piena (15–50px),
+  // la capsula in vetro con la data compare (95–135px). Tocco sulla capsula = torna in cima.
+  // La pagina scorre sul documento (window), quindi la capsula è position: fixed.
+  import { onMount } from 'svelte';
+  import { t } from '../../i18n/index.js';
+  import { href } from '../../lib/router.js';
+  import { reducedMotion } from '../../lib/focus.js';
+  import Icon from '../Icon.svelte';
+
+  // kicker = data piccola sopra il titolo; capsule = testo della capsula (default = kicker); children = contenuto extra della fascia
+  let { kicker = '', title = '', capsule = '', gear = true, children } = $props();
+
+  let root;
+  let scrolled = $state(false);
+  let miniOn = $state(false);
+
+  const cl = v => Math.min(1, Math.max(0, v));
+
+  function onScroll() {
+    if (!root) return;
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    const p = cl((y - 95) / 40);
+    root.style.setProperty('--mini-p', p.toFixed(3));
+    root.style.setProperty('--date-p', cl(y / 30).toFixed(3));
+    root.style.setProperty('--band-p', cl((y - 15) / 35).toFixed(3));
+    scrolled = y > 15;
+    miniOn = p > 0.5;
+  }
+
+  function toTop() {
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  onMount(() => {
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  });
+</script>
+
+<div class="dawn" class:scrolled class:mini-on={miniOn} bind:this={root}>
+  <header class="sky">
+    {#if gear}
+      <a class="gear" href={href('impostazioni')} aria-label={t('nav.settings')}><Icon name="gear" size={22} /></a>
+    {/if}
+    <div class="skyin">
+      {#if kicker}<p class="date">{kicker}</p>{/if}
+      <h1 class="hello">{title}</h1>
+    </div>
+    {@render children?.()}
+  </header>
+
+  <!-- capsula: fuori dall'albero accessibile finché non è visibile; da tastiera si raggiunge quando è attiva -->
+  <div class="mini" aria-hidden={!miniOn}>
+    <button class="mini-t" type="button" tabindex={miniOn ? 0 : -1} onclick={toTop} aria-label={t('dawn.backToTop')}>
+      {capsule || kicker || title}
+    </button>
+  </div>
+</div>
+
+<style>
+  .dawn { background: var(--sky); color: var(--ink); }
+
+  .sky {
+    position: relative;
+    /* spike: barra di stato 54px, testo a 58px → 4px sotto la zona sicura (12px minimi fuori dalla PWA) */
+    /* in basso 36px + il raggio del foglio, che sale sopra la fascia con margin-top negativo (angoli tondi sull'alba) */
+    padding: calc(max(var(--safe-top), 12px) + 4px) calc(20px + var(--safe-right)) calc(36px + var(--r-lg)) calc(20px + var(--safe-left));
+  }
+  .gear {
+    position: absolute; top: calc(max(var(--safe-top), 12px) + 2px); right: calc(12px + var(--safe-right));
+    width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+    color: var(--on-sky); opacity: .8;
+  }
+  .gear:hover { opacity: 1; }
+  .date { font-size: 14px; color: var(--on-sky); font-weight: 500; opacity: calc(1 - var(--date-p, 0)); }
+  .hello { font: 400 38px/1.08 var(--serif); letter-spacing: -1px; margin-top: 4px; overflow-wrap: anywhere; }
+
+  /* capsula: sfumatura dietro la barra di stato + la data in una pillola centrata */
+  .mini {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    display: flex; justify-content: center; align-items: flex-start;
+    height: calc(max(var(--safe-top), 8px) + 46px); padding-top: max(var(--safe-top), 8px);
+    visibility: hidden; pointer-events: none;
+  }
+  /* la sfumatura diventa piena in fretta (--band-p), la capsula compare dopo, più lenta (--mini-p): niente testo che trasparisce */
+  .mini::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; opacity: var(--band-p, 0);
+    background: linear-gradient(to bottom, rgba(var(--sky-band-rgb), 1) 0, rgba(var(--sky-band-rgb), .97) 55%, rgba(var(--sky-band-rgb), 0) 100%);
+  }
+  .scrolled .mini { visibility: visible; }
+  .mini-on .mini-t { pointer-events: auto; }
+  .mini-t {
+    position: relative;
+    opacity: var(--mini-p, 0);
+    transform: translateY(calc((1 - var(--mini-p, 0)) * 6px)) scale(calc(.94 + var(--mini-p, 0) * .06));
+    font-size: 13px; font-weight: 500; color: var(--ink);
+    padding: 6px 14px; border-radius: var(--r-full); background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge);
+    pointer-events: none;
+  }
+  /* area di tocco ≥44px senza cambiare l'aspetto */
+  .mini-t::after { content: ''; position: absolute; inset: -8px -6px; }
+</style>

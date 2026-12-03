@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo · DayFlow</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: #1b1b1f; color: #888; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px; }
+  .top { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .top button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px system-ui, sans-serif; padding: 6px 11px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .top button.on { background: #3a3a42; color: #fff; }
+  #fr { width: 330px; height: 600px; border: 0; background: transparent; opacity: 0; transition: opacity .18s ease; display: block; flex: none; }
+  #fr.show { opacity: 1; }
+  body.ctl #fr { width: min(100%, 1000px); height: calc(100vh - 110px); min-height: 700px; }
+  .note { font-size: 12px; color: #6b6b73; text-align: center; }
+  .note a { color: #9a9aa5; }
+</style>
+</head>
+<body>
+  <div class="top"><button id="ctl" aria-pressed="false">Controlli</button><span id="hint">Premi la barra in basso per navigare</span></div>
+  <iframe id="fr" title="Prototipo DayFlow"></iframe>
+  <div class="note">Spike: <span id="cur"></span> · <a id="solo" href="#" target="_blank" rel="noopener">Apri da solo ↗</a></div>
+
+<script>
+(function () {
+  // schermate: file dello spike, voce attiva della barra (null = secondaria)
+  var SCREENS = {
+    oggi:        { file: 'home.html',            tab: 'Oggi' },
+    pianifica:   { file: 'pianifica.html',       tab: 'Pianifica' },
+    calendario:  { file: 'calendario.html',      tab: 'Calendario' },
+    discover:    { file: 'discover-d2e.html',    tab: 'Discover' },
+    impostazioni:{ file: 'impostazioni.html',    tab: null },
+    giornata:    { file: 'giornata-g1.html',     tab: null },
+    allenamento: { file: 'allenamento-w1b.html', tab: null },
+    flow:        { file: 'agente-a1.html',       tab: null }
+  };
+  var fr = document.getElementById('fr');
+  var cur = null, hist = [], controls = false, busy = false;
+
+  // CSS iniettato nello spike: niente tasti di simulazione, telefono centrato
+  var HIDE_CSS =
+    'html,body{background:#1b1b1f !important;margin:0 !important;padding:0 !important;overflow:hidden !important}' +
+    'body{min-height:100vh !important;display:flex !important;align-items:center !important;justify-content:center !important}' +
+    'body>*:not(.phone){display:none !important}' +
+    '.phone{margin:0 auto !important}';
+  var MENU_CSS =
+    '.pmenu{position:absolute;right:14px;bottom:96px;z-index:60;display:none;flex-direction:column;gap:2px;padding:6px;border-radius:24px;' +
+    'background:rgba(253,250,246,.86);-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);' +
+    'box-shadow:0 10px 30px rgba(90,45,20,.16),inset 0 0 0 1px rgba(255,255,255,.7)}' +
+    '.pmenu.on{display:flex}' +
+    '.pmenu button{border:0;background:transparent;color:#2b211c;font:500 15px Inter,system-ui,sans-serif;height:48px;padding:0 20px;border-radius:18px;cursor:pointer;text-align:left;white-space:nowrap}' +
+    '.pmenu button:active{background:#f3dccd;color:#b4603c}' +
+    '.tb-more.pm-on{background:#f3dccd !important;color:#b4603c !important}';
+
+  function go(id, opts) {
+    opts = opts || {};
+    if (!SCREENS[id] || busy) return;
+    if (id === cur && !opts.force) return;
+    if (!opts.back && cur) {
+      if (SCREENS[id].tab) hist = [];          // da una voce principale a un'altra: si riparte
+      else hist.push(cur);                      // verso una secondaria: si può tornare indietro
+    }
+    busy = true;
+    fr.classList.remove('show');
+    setTimeout(function () {
+      cur = id;
+      history.replaceState(null, '', '#' + id);
+      document.getElementById('cur').textContent = SCREENS[id].file;
+      document.getElementById('solo').href = SCREENS[id].file;
+      fr.contentWindow.location.replace(SCREENS[id].file);
+    }, 180);
+  }
+  function back() { go(hist.length ? hist.pop() : 'oggi', { back: true }); }
+
+  function wire() {
+    var doc, win;
+    try { doc = fr.contentDocument; win = fr.contentWindow; } catch (e) { return; }
+    if (!doc || !doc.body) return;
+    var phone = doc.querySelector('.phone');
+    var st = doc.createElement('style');
+    st.id = 'proto-style'; st.textContent = MENU_CSS + (controls ? '' : HIDE_CSS);
+    doc.head.appendChild(st);
+    if (!phone) return;
+
+    var sc = SCREENS[cur];
+    // voce attiva coerente con la schermata
+    doc.querySelectorAll('.tb-i').forEach(function (b) { b.classList.toggle('cur', b.dataset.n === sc.tab); });
+
+    // menu a comparsa sopra il tondo
+    var more = doc.querySelector('.tb-more');
+    var menu = null;
+    if (more) {
+      menu = doc.createElement('div');
+      menu.className = 'pmenu';
+      menu.innerHTML = '<button data-go="giornata">Allenamento</button><button data-go="flow">Flow</button>';
+      phone.appendChild(menu);
+    }
+    function toggleMenu(on) {
+      if (!menu) return;
+      var o = on === undefined ? !menu.classList.contains('on') : on;
+      menu.classList.toggle('on', o);
+      more.classList.toggle('pm-on', o);
+    }
+
+    // un solo listener catturato: intercetta prima dei gestori dello spike
+    doc.addEventListener('click', function (e) {
+      var t = e.target; if (!t || !t.closest) return;
+      var target = null, act = null;
+      var el;
+      if ((el = t.closest('.pmenu [data-go]'))) { target = el.dataset.go; }
+      else if ((el = t.closest('.tb-i[data-n]'))) {
+        var n = el.dataset.n.toLowerCase();
+        target = n === 'oggi' || n === 'pianifica' || n === 'calendario' || n === 'discover' ? n : null;
+      }
+      else if (t.closest('.tb-more')) { act = 'menu'; }
+      else if (t.closest('.gear')) { target = 'impostazioni'; }
+      else if (cur === 'giornata' && t.closest('[data-a="start"]')) { target = 'allenamento'; }
+      else if ((cur === 'giornata' || cur === 'allenamento' || cur === 'flow') && t.closest('.ibtn[data-a="back"]')) { act = 'back'; }
+      else if (cur === 'impostazioni' && t.closest('#x')) { act = 'back'; }
+      else {
+        if (menu && menu.classList.contains('on') && !t.closest('.pmenu')) { toggleMenu(false); }
+        return;                                  // click normale: lo gestisce lo spike
+      }
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (act === 'menu') toggleMenu();
+      else if (act === 'back') back();
+      else if (target) go(target);
+    }, true);
+
+    fr.classList.add('show');
+    busy = false;
+  }
+
+  fr.addEventListener('load', function () { if (cur) wire(); });
+
+  document.getElementById('ctl').addEventListener('click', function () {
+    controls = !controls;
+    this.classList.toggle('on', controls);
+    this.setAttribute('aria-pressed', controls);
+    document.body.classList.toggle('ctl', controls);
+    var doc = fr.contentDocument, s = doc && doc.getElementById('proto-style');
+    if (s) s.textContent = MENU_CSS + (controls ? '' : HIDE_CSS);
+  });
+
+  window.addEventListener('hashchange', function () {
+    var id = location.hash.slice(1);
+    if (SCREENS[id] && id !== cur) { hist = []; go(id, { back: true }); }
+  });
+
+  var start = location.hash.slice(1);
+  go(SCREENS[start] ? start : 'oggi', { force: true });
+})();
+</script>
+</body>
+</html>

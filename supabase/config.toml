@@ -1,0 +1,8 @@
+# Configurazione minima della Supabase CLI per DayFlow (deploy da GitHub Actions, vedi SETUP.md → "Deploy automatico").
+# Solo quello che serve a `db push` e `functions deploy`: niente stack locale configurato.
+project_id = "iqlxjazrshqzqrltkjoz"
+
+[functions.generate-feed]
+# Il gateway deve lasciar passare il cron (chiave anon) e le chiamate dell'app: i controlli li fa la funzione
+# (segreto del cron oppure JWT dell'utente verificato con auth.getUser).
+verify_jwt = false

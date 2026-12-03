@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Allenamento W1b · Serie in colonna</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; overflow: clip; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  #W {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink); user-select: none; -webkit-user-select: none;
+  }
+  #W .sky { position: absolute; top: 0; left: 0; right: 0; height: 270px; background: var(--sky); }
+  #W .sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 45%, var(--paper)); }
+
+  /* barra di stato */
+  #W .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #W .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #W .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+
+  /* riga alta */
+  #W .top { position: absolute; top: 58px; left: 0; right: 0; height: 44px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+  #W .ibtn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--glass); color: var(--on-sky); display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #W .ibtn svg { width: 20px; height: 20px; }
+  #W .chrono { height: 36px; padding: 0 16px; border-radius: 999px; background: rgba(255,255,255,.5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    box-shadow: 0 6px 18px rgba(90,45,20,.14), inset 0 0 0 1px rgba(255,255,255,.7); display: flex; align-items: center; gap: 7px; font: 600 15px Inter; font-variant-numeric: tabular-nums; color: var(--ink); }
+  #W .chrono i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #W .endbtn { height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--glass); color: var(--on-sky); font: 600 13px Inter; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+  /* palco */
+  #W .stage { position: absolute; top: 106px; left: 0; right: 0; bottom: 0; z-index: 5; touch-action: pan-y; cursor: grab; overflow: hidden; }
+  #W .stage:active { cursor: grabbing; }
+  #W .page { position: absolute; inset: 0; padding: 4px 20px 24px; display: flex; flex-direction: column; will-change: transform; }
+  #W .page.from-r { animation: fromR .28s cubic-bezier(.2,.8,.2,1); }
+  #W .page.from-l { animation: fromL .28s cubic-bezier(.2,.8,.2,1); }
+  @keyframes fromR { from { transform: translateX(70px); opacity: 0; } }
+  @keyframes fromL { from { transform: translateX(-70px); opacity: 0; } }
+
+  #W .sslabel { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--acc); color: #fff; font: 600 12px Inter; margin-bottom: 8px; }
+  #W .sslabel svg { width: 13px; height: 13px; }
+  #W .exname { font: 500 36px/1.08 Fraunces, serif; letter-spacing: -.8px; margin-top: 2px; }
+  #W .navrow { display: flex; align-items: center; justify-content: space-between; margin: 8px -8px 0; }
+  #W .navrow .ibtn { background: rgba(255,255,255,.45); }
+  #W .navrow .ibtn[disabled] { opacity: .35; cursor: default; }
+  #W .navmid { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  #W .navmid b { font: 500 13px Inter; color: var(--on-sky); }
+  #W .dots { display: flex; gap: 6px; }
+  #W .dots i { width: 8px; height: 8px; border-radius: 99px; background: rgba(138,95,72,.25); transition: all .2s; }
+  #W .dots i.dn { background: var(--acc); opacity: .55; }
+  #W .dots i.cur { width: 24px; background: var(--acc); opacity: 1; }
+
+  #W .pips { display: flex; justify-content: center; gap: 8px; margin-top: 22px; }
+  #W .pip { width: 52px; height: 44px; border-radius: 14px; border: 0; background: var(--tile); color: var(--ink2); font: 600 15px Inter; cursor: pointer; display: grid; place-items: center; }
+  #W .pip.done { background: var(--acc); color: #fff; }
+  #W .pip.cur { background: var(--paper); color: var(--acc); box-shadow: inset 0 0 0 2.5px var(--acc); }
+  #W .pip svg { width: 18px; height: 18px; }
+
+  #W .rows { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 16px; overflow-y: auto; overflow-x: hidden; }
+  #W .rl { position: relative; display: flex; flex-direction: column; gap: 8px; }
+  #W .hl { position: absolute; left: 0; right: 0; top: 0; height: 0; border-radius: 16px; background: var(--acc-soft); transition: top .25s cubic-bezier(.2,.8,.2,1), height .25s cubic-bezier(.2,.8,.2,1); }
+  #W .srow { position: relative; z-index: 1; width: 100%; min-height: 52px; border: 0; background: none; border-radius: 16px; padding: 0 16px; display: flex; align-items: center; gap: 12px; text-align: left; color: var(--ink3); }
+  #W .srow .n { font: 600 13px Inter; width: 18px; flex: none; text-align: center; }
+  #W .srow .v { font: 500 26px Fraunces, serif; letter-spacing: -.4px; flex: 1; white-space: nowrap; }
+  #W .srow.done { color: var(--ink2); cursor: pointer; }
+  #W .srow .ck { color: var(--acc); width: 24px; height: 24px; flex: none; }
+  #W .srow .ck svg { width: 24px; height: 24px; }
+  #W .srow.cur { height: 88px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; color: var(--ink); padding: 0 18px; }
+  #W .srow.cur .lab { font: 600 12px Inter; color: var(--ink2); }
+  #W .srow.cur .v { flex: none; font-size: 44px; line-height: 1.05; letter-spacing: -1px; display: flex; align-items: baseline; gap: 8px; }
+  #W .srow.cur .v small { font: 400 22px Fraunces, serif; color: var(--ink2); letter-spacing: 0; }
+  #W .srow.cur .v button { border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 0 2px; min-height: 44px; border-bottom: 3px dotted var(--ink3); }
+  #W .rowlast { margin-top: 12px; font: 400 14px Inter; color: var(--ink2); text-align: center; flex: none; }
+  #W .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 0; }
+  #W .big { font: 500 56px/1 Fraunces, serif; letter-spacing: -1.5px; display: flex; align-items: baseline; justify-content: center; gap: 10px; white-space: nowrap; }
+  #W .big small { font: 400 26px Fraunces, serif; color: var(--ink3); letter-spacing: 0; }
+  #W .big button { border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; padding: 6px 4px 8px; min-height: 44px; border-bottom: 3px dotted var(--ink3); }
+  #W .sub { margin-top: 14px; font: 600 17px Inter; color: var(--ink); }
+  #W .last { margin-top: 6px; font: 400 14px Inter; color: var(--ink2); }
+  #W .hint { margin-top: 10px; font: 400 12px Inter; color: var(--ink3); }
+  #W .alldone { font: 500 34px/1.1 Fraunces, serif; color: var(--acc); }
+
+  #W .partner { width: 100%; border: 0; border-radius: var(--r-md); background: var(--tile); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; cursor: pointer; min-height: 56px; margin-bottom: 14px; color: var(--ink); }
+  #W .partner .pl { font: 600 11px Inter; color: var(--acc); }
+  #W .partner .pn { font: 500 17px Fraunces, serif; margin-top: 1px; }
+  #W .partner .pv { font: 500 14px Inter; color: var(--ink2); text-align: right; white-space: nowrap; }
+  #W .partner .pv small { display: block; font-size: 12px; color: var(--ink3); }
+
+  #W .main { height: 64px; border: 0; border-radius: 20px; background: var(--acc); color: #fff; font: 600 20px Inter; width: 100%; cursor: pointer; box-shadow: 0 10px 24px rgba(180,96,60,.35); flex: none; }
+  #W .main:active { transform: scale(.985); }
+
+  /* recupero */
+  #W .rest { position: absolute; inset: 0; z-index: 20; touch-action: none; background: var(--sky); display: none; flex-direction: column; align-items: center; padding: 126px 24px 34px; }
+  #W .rest.on { display: flex; animation: fade .25s; }
+  @keyframes fade { from { opacity: 0; } }
+  #W .rest .rl { font: 600 12px Inter; letter-spacing: 1.4px; text-transform: uppercase; color: var(--on-sky); }
+  #W .ring { position: relative; width: 272px; height: 272px; margin-top: 22px; display: grid; place-items: center; }
+  #W .ring svg { position: absolute; inset: 0; width: 272px; height: 272px; transform: rotate(-90deg); }
+  #W .ring .tm { font: 500 84px/1 Fraunces, serif; letter-spacing: -2px; font-variant-numeric: tabular-nums; text-align: center; }
+  #W .ring .tm.fin { font-size: 34px; letter-spacing: -.5px; color: var(--acc); line-height: 1.15; }
+  #W .nxt { margin-top: 26px; font: 500 15px Inter; color: var(--ink2); text-align: center; }
+  #W .nxt b { display: block; margin-top: 4px; font: 500 22px Fraunces, serif; color: var(--ink); }
+  #W .rbtns { margin-top: auto; display: flex; gap: 12px; width: 100%; }
+  #W .rbtns button { flex: 1; height: 60px; border-radius: 18px; border: 0; font: 600 17px Inter; cursor: pointer; }
+  #W .rb1 { background: var(--glass); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
+  #W .rb2 { background: var(--ink); color: var(--paper); }
+  #W .rest.drag { transition: none; }
+  #W .rest.out { transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s; opacity: 0; pointer-events: none; }
+  #W .rest .swh { position: absolute; top: 96px; left: 0; right: 0; text-align: center; font: 500 12px Inter; color: var(--on-sky); opacity: .8; }
+  #W .chrono.resting { background: var(--acc-soft); color: var(--acc); cursor: pointer; font-weight: 600; }
+  #W .chrono.resting i { animation: none; }
+  #W .chrono.ping { animation: ping .6s 2; }
+  @keyframes ping { 50% { transform: scale(1.08); } }
+  #W .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 21; }
+  #W .flash.go { animation: flash .7s ease-out; }
+  @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+
+  /* sheet modifica + dialog + riepilogo */
+  #W .scrim { position: absolute; inset: 0; z-index: 50; background: rgba(43,33,28,.35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #W .scrim.on { opacity: 1; pointer-events: auto; }
+  #W .esheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 51; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 22px 20px 28px; transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -16px 40px rgba(90,45,20,.2); }
+  #W .esheet.on { transform: none; }
+  #W .esheet h3 { font: 500 24px Fraunces, serif; text-align: center; }
+  #W .esheet .hs { text-align: center; font: 400 12px Inter; color: var(--ink3); margin: 4px 0 6px; }
+  #W .strow { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  #W .strow .lb { font: 600 14px Inter; color: var(--ink2); width: 64px; }
+  #W .strow .vv { flex: 1; text-align: center; font: 500 46px/1 Fraunces, serif; font-variant-numeric: tabular-nums; }
+  #W .strow button { width: 64px; height: 64px; border: 0; border-radius: 20px; background: var(--tile); color: var(--ink); font: 500 30px Inter; cursor: pointer; }
+  #W .esheet .main { margin-top: 24px; }
+
+  #W .dlg { position: absolute; left: 24px; right: 24px; top: 50%; z-index: 52; background: var(--paper); border-radius: var(--r-lg); padding: 24px 22px 18px; transform: translateY(-50%) scale(.94); opacity: 0; pointer-events: none; transition: all .2s; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  #W .dlg.on { opacity: 1; pointer-events: auto; transform: translateY(-50%); }
+  #W .dlg h3 { font: 500 24px/1.15 Fraunces, serif; }
+  #W .dlg p { margin-top: 8px; font: 400 15px/1.45 Inter; color: var(--ink2); }
+  #W .dlg .db { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+  #W .dlg .db button { height: 52px; border-radius: 16px; border: 0; font: 600 16px Inter; cursor: pointer; background: var(--tile); color: var(--ink); }
+  #W .dlg .db button.p { background: var(--acc); color: #fff; }
+
+  #W .sum { position: absolute; inset: 0; z-index: 45; background: var(--paper); display: none; flex-direction: column; padding: 0 20px 28px; }
+  #W .sum.on { display: flex; animation: fade .3s; }
+  #W .sum .sk { position: absolute; top: 0; left: 0; right: 0; height: 300px; background: var(--sky); }
+  #W .sum .sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 55%, var(--paper)); }
+  #W .sum .hd { position: relative; margin-top: 128px; }
+  #W .sum .hd small { font: 600 12px Inter; letter-spacing: 1.4px; text-transform: uppercase; color: var(--on-sky); }
+  #W .sum .hd h2 { font: 400 44px/1.05 Fraunces, serif; letter-spacing: -1px; margin-top: 6px; }
+  #W .sum .grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+  #W .sum .st { background: var(--tile); border-radius: var(--r-md); padding: 16px 18px; }
+  #W .sum .st.w { grid-column: span 2; }
+  #W .sum .st b { display: block; font: 500 44px/1 Fraunces, serif; letter-spacing: -1px; }
+  #W .sum .st b small { font: 400 20px Fraunces, serif; color: var(--ink3); }
+  #W .sum .st span { display: block; margin-top: 6px; font: 500 13px Inter; color: var(--ink2); }
+  #W .sum .main { margin-top: auto; position: relative; }
+
+  #W .toast { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: 999px; font: 500 13px Inter; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 60; }
+  #W .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Simula</span>
+    <button data-s="rest5">Recupero 5s</button>
+    <button data-s="reset">Reset</button>
+  </div>
+
+  <div class="phone" id="W">
+    <div class="sky"></div>
+
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+
+    <div class="top">
+      <button class="ibtn" data-a="back" aria-label="Esci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="chrono" id="chrono" data-a="chrono"><i></i><span id="chr">23:41</span></div>
+      <button class="endbtn" data-a="end">Termina</button>
+    </div>
+
+    <div class="stage" id="stage"><div class="page" id="page"></div></div>
+
+    <!-- recupero -->
+    <div class="rest" id="rest">
+      <div class="rl">Recupero</div>
+      <div class="swh">Scorri per tornare alla scheda</div>
+      <div class="ring">
+        <svg viewBox="0 0 272 272"><circle cx="136" cy="136" r="122" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="16"/><circle id="arc" cx="136" cy="136" r="122" fill="none" stroke="#b4603c" stroke-width="16" stroke-linecap="round" stroke-dasharray="766.5" stroke-dashoffset="0"/></svg>
+        <div class="tm" id="rtm">2:00</div>
+      </div>
+      <div class="nxt" id="rnxt"></div>
+      <div class="rbtns" id="rbtns"><button class="rb1" data-a="plus">+15 s</button><button class="rb2" data-a="skip">Salta</button></div>
+      <div class="flash" id="flash"></div>
+    </div>
+
+    <!-- riepilogo -->
+    <div class="sum" id="sum">
+      <div class="sk"></div>
+      <div class="hd"><small>Push A</small><h2>Allenamento finito</h2></div>
+      <div class="grid" id="sumgrid"></div>
+      <button class="main" data-a="sumdone">Fatto</button>
+    </div>
+
+    <div class="scrim" id="scrim" data-a="closeall"></div>
+
+    <div class="esheet" id="esheet">
+      <h3 id="eh">Modifica serie</h3>
+      <div class="hs" id="ehs"></div>
+      <div class="strow"><span class="lb">kg</span><button data-a="kg-" aria-label="Meno kg">−</button><div class="vv" id="vkg"></div><button data-a="kg+" aria-label="Più kg">+</button></div>
+      <div class="strow"><span class="lb">Ripetizioni</span><button data-a="rp-" aria-label="Meno ripetizioni">−</button><div class="vv" id="vrp"></div><button data-a="rp+" aria-label="Più ripetizioni">+</button></div>
+      <button class="main" data-a="esave">Ok</button>
+    </div>
+
+    <div class="dlg" id="dlg">
+      <h3>Terminare l'allenamento?</h3>
+      <p id="dlgp"></p>
+      <div class="db"><button class="p" data-a="closeall">Continua</button><button data-a="endnow">Termina lo stesso</button></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmt = n => String(n).replace('.', ',');
+  const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+
+  const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  const ICON_L = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+  const ICON_R = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+  const ICON_LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 7H7a5 5 0 000 10h2M15 7h2a5 5 0 010 10h-2M8 12h8"/></svg>';
+
+  // reps: 0 = "max"
+  const mk = (n, kg, reps, count, done) => Array.from({ length: count }, (_, i) => ({ kg, reps, done: i < done }));
+  const fresh = () => ([
+    { n: 'Panca piana',       rest: 120, last: '57,5 × 8',   ss: -1, max: false, sets: mk(0, 60, 8, 4, 2) },
+    { n: 'Croci ai cavi',     rest: 90,  last: '15 × 12',    ss: 2,  max: false, sets: mk(0, 15, 12, 3, 0) },
+    { n: 'Push-up',           rest: 90,  last: 'Corpo × 12', ss: 1,  max: true,  sets: mk(0, 0, 0, 3, 0) },
+    { n: 'Lento avanti manubri', rest: 90, last: '18 × 10',   ss: -1, max: false, sets: mk(0, 20, 10, 3, 0) },
+    { n: 'Dip',               rest: 60,  last: 'Corpo × 10', ss: -1, max: false, sets: mk(0, 0, 10, 3, 0) },
+  ]);
+
+  let ex, page, startMs, rest, edit, finished, frozen;
+  const N = () => ex.length;
+  const curSet = i => ex[i].sets.findIndex(s => !s.done);
+  const val = s => (s.kg ? fmt(s.kg) + ' kg' : 'Corpo') + ' × ' + (s.reps ? s.reps : 'max');
+  const valParts = s => ({ kg: s.kg ? fmt(s.kg) : 'Corpo', unit: s.kg ? 'kg' : '', reps: s.reps ? String(s.reps) : 'max' });
+  const totals = () => { let d = 0, t = 0, v = 0; ex.forEach(e => e.sets.forEach(s => { t++; if (s.done) { d++; v += s.kg * s.reps; } })); return { d, t, v }; };
+
+  function init() {
+    ex = fresh(); page = 0; startMs = Date.now() - (23 * 60 + 41) * 1000; rest = null; edit = null; finished = false; frozen = 0;
+    $('rest').classList.remove('on'); $('sum').classList.remove('on'); closeAll();
+    render();
+  }
+
+  // prossimo esercizio da fare dopo i
+  function target(i) {
+    const e = ex[i];
+    if (e.ss >= 0) { const a = Math.min(i, e.ss), b = Math.max(i, e.ss); if (curSet(a) !== -1) return a; if (curSet(b) !== -1) return b; }
+    else if (curSet(i) !== -1) return i;
+    for (let k = 1; k <= N(); k++) {
+      const j = (i + k) % N();
+      if (curSet(j) !== -1) return (ex[j].ss >= 0 && ex[j].ss < j && curSet(ex[j].ss) !== -1) ? ex[j].ss : j;
+    }
+    return -1;
+  }
+
+  function render(dir) {
+    const e = ex[page], ci = curSet(page), tot = totals();
+    const dots = ex.map((x, i) => `<i class="${i === page ? 'cur' : (curSet(i) === -1 ? 'dn' : '')}"></i>`).join('');
+    const rowsH = e.sets.map((x, i) => {
+      if (x.done) return `<button class="srow done" data-a="pip" data-i="${i}" aria-label="Serie ${i + 1} fatta, tocca per riaprire"><span class="n">${i + 1}</span><span class="v">${val(x)}</span><span class="ck">${ICON_CHECK}</span></button>`;
+      if (i === ci) { const p = valParts(x); return `<div class="srow cur"><div class="lab">Ora · serie ${i + 1} di ${e.sets.length}</div><div class="v"><button data-a="edit" aria-label="Modifica carico">${p.kg}</button>${p.unit ? `<small>${p.unit}</small>` : ''}<small>×</small><button data-a="edit" aria-label="Modifica ripetizioni">${p.reps}</button></div></div>`; }
+      return `<div class="srow fut"><span class="n">${i + 1}</span><span class="v">${val(x)}</span></div>`;
+    }).join('');
+    const center = `<div class="rows"><div class="rl" id="rl"><div class="hl" id="hl"></div>${rowsH}</div><div class="rowlast">${ci === -1 ? 'Esercizio completato · ' : ''}Ultima volta ${e.last}</div></div>`;
+    let partner = '', label = '';
+    if (e.ss >= 0) {
+      const o = ex[e.ss], oc = curSet(e.ss);
+      label = `<div class="sslabel">${ICON_LINK}Superserie</div>`;
+      partner = `<button class="partner" data-a="goto" data-i="${e.ss}"><div><div class="pl">${e.ss > page ? 'POI' : 'PRIMA'}</div><div class="pn">${o.n}</div></div><div class="pv">${oc === -1 ? 'Completato' : val(o.sets[oc])}<small>${oc === -1 ? o.sets.length + ' serie' : 'Serie ' + (oc + 1) + ' di ' + o.sets.length}</small></div></button>`;
+    }
+    let btn;
+    if (tot.d === tot.t) btn = `<button class="main" data-a="end">Termina allenamento ✓</button>`;
+    else if (ci === -1) btn = `<button class="main" data-a="next">Avanti ›</button>`;
+    else btn = `<button class="main" data-a="done">Fatta ✓</button>`;
+
+    const pg = $('page');
+    pg.className = 'page' + (dir ? (dir > 0 ? ' from-r' : ' from-l') : '');
+    pg.style.transform = '';
+    pg.innerHTML = `${label}<div class="exname">${e.n}</div>
+      <div class="navrow"><button class="ibtn" data-a="prev" aria-label="Esercizio precedente" ${page === 0 ? 'disabled' : ''}>${ICON_L}</button>
+        <div class="navmid"><b>${page + 1} di ${N()} esercizi</b><div class="dots">${dots}</div></div>
+        <button class="ibtn" data-a="nextex" aria-label="Esercizio successivo" ${page === N() - 1 ? 'disabled' : ''}>${ICON_R}</button></div>
+      ${center}
+      ${partner}${btn}`;
+    layoutRows(dir);
+  }
+
+  let LAST = null;
+  function layoutRows(dir) {
+    const rl = $('rl'), hl = $('hl'); if (!rl) { LAST = null; return; }
+    const rows = [...rl.querySelectorAll('.srow')], cur = rows.find(r => r.classList.contains('cur'));
+    const tops = rows.map(r => r.offsetTop), now = cur ? { top: cur.offsetTop, height: cur.offsetHeight } : null;
+    const anim = LAST && LAST.page === page && !dir && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!now) hl.style.display = 'none';
+    else {
+      const from = anim && LAST.hl ? LAST.hl : now;
+      hl.style.transition = 'none'; hl.style.top = from.top + 'px'; hl.style.height = from.height + 'px'; void hl.offsetWidth;
+      hl.style.transition = ''; hl.style.top = now.top + 'px'; hl.style.height = now.height + 'px';
+    }
+    if (anim && LAST.tops.length === tops.length) rows.forEach((r, i) => { const d = LAST.tops[i] - tops[i]; if (d && r.animate) r.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+    LAST = { page, tops, hl: now };
+  }
+
+  function go(d) {
+    const np = page + d;
+    if (np < 0 || np >= N()) { render(); return; }
+    page = np; render(d);
+  }
+
+  // ---- azioni
+  function markDone() {
+    if (rest && rest.min) { rest = null; $('rest').classList.remove('on', 'out'); paintChrono(); }
+    const i = page, ci = curSet(i);
+    if (ci === -1) return;
+    ex[i].sets[ci].done = true;
+    const e = ex[i];
+    if (totals().d === totals().t) { render(); toast('Tutte le serie fatte'); return; }
+    // prima della coppia: niente recupero, si passa al partner
+    if (e.ss > i && curSet(e.ss) !== -1) { page = e.ss; render(1); toast('Ora ' + ex[page].n); return; }
+    startRest(e.rest, i); // il render (e lo scorrimento della card) avviene a fine recupero
+  }
+
+  function startRest(sec, from, noTarget) {
+    const t = noTarget ? page : target(from);
+    rest = { end: Date.now() + sec * 1000, total: sec, target: t, done: false };
+    const r = $('rest'); r.classList.remove('out', 'drag'); r.style.transform = ''; r.style.opacity = '';
+    paintRestStatic(); r.classList.add('on'); tick();
+  }
+  function restNextText() {
+    const t = rest.target; if (t == null || t < 0) return 'Ultima serie fatta';
+    const ci = curSet(t); if (ci === -1) return ex[t].n;
+    return `Prossima: ${ex[t].n} · ${val(ex[t].sets[ci])}`;
+  }
+  function paintRestStatic() {
+    const t = rest.target, ci = t >= 0 ? curSet(t) : -1;
+    $('rnxt').innerHTML = (t >= 0 && ci !== -1)
+      ? `Prossima<b>${ex[t].n} · ${val(ex[t].sets[ci])}</b>` : `<b>Tutto fatto</b>`;
+    $('rbtns').style.display = '';
+    $('rtm').classList.remove('fin');
+  }
+  function endRest() {
+    if (!rest) return;
+    const t = rest.target, wasMin = rest.min; rest = null; $('rest').classList.remove('on', 'out'); paintChrono();
+    if (wasMin) { render(); return; }   // la scheda è già sull'esercizio giusto: resta dove l'utente è
+    if (t != null && t >= 0 && t !== page) { const d = t > page ? 1 : -1; page = t; render(d); } else render();
+  }
+  function finishRest() {
+    rest.done = true;
+    if (rest.min) {
+      const c = $('chrono'); c.classList.remove('ping'); void c.offsetWidth; c.classList.add('ping');
+      if (navigator.vibrate) try { navigator.vibrate(200); } catch (e) {}
+      toast('Recupero finito'); endRest(); return;
+    }
+    $('rtm').textContent = 'Recupero finito'; $('rtm').classList.add('fin');
+    $('arc').style.strokeDashoffset = 766.5; $('rbtns').style.display = 'none';
+    const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    if (navigator.vibrate) try { navigator.vibrate(200); } catch (e) {}
+    rest.closeAt = Date.now() + 1900;
+  }
+
+  function tick() {
+    const el = finished ? frozen : (Date.now() - startMs) / 1000;
+    $('chr').textContent = mmss(el);
+    if (rest && rest.min && !rest.done) $('chr').textContent = 'Recupero ' + mmss(Math.max(0, Math.ceil((rest.end - Date.now()) / 1000)));
+    if (rest) {
+      if (!rest.done) {
+        const rem = (rest.end - Date.now()) / 1000;
+        if (rem <= 0) finishRest();
+        else { $('rtm').textContent = mmss(Math.ceil(rem)); $('arc').style.strokeDashoffset = 766.5 * (1 - rem / rest.total); }
+      } else if (Date.now() >= rest.closeAt) endRest();
+    }
+  }
+  setInterval(tick, 100);
+
+  function openEdit() {
+    const ci = curSet(page); if (ci === -1) return;
+    const s = ex[page].sets[ci];
+    edit = { kg: s.kg, reps: s.reps };
+    $('eh').textContent = ex[page].n;
+    $('ehs').textContent = `Serie ${ci + 1} di ${ex[page].sets.length} · vale anche per le serie dopo (kg 0 = peso corpo)`;
+    paintEdit(); $('scrim').classList.add('on'); $('esheet').classList.add('on');
+  }
+  function paintEdit() { $('vkg').textContent = edit.kg ? fmt(edit.kg) : '0'; $('vrp').textContent = edit.reps ? edit.reps : 'max'; }
+  function saveEdit() {
+    const ci = curSet(page);
+    ex[page].sets.forEach((s, i) => { if (i >= ci && !s.done) { s.kg = edit.kg; s.reps = edit.reps; } });
+    edit = null; closeAll(); render();
+  }
+  function closeAll() { $('scrim').classList.remove('on'); $('esheet').classList.remove('on'); $('dlg').classList.remove('on'); }
+
+  function askEnd() {
+    const t = totals();
+    if (t.d === t.t) return showSummary();
+    $('dlgp').textContent = `Mancano ${t.t - t.d} serie su ${t.t}. Le serie non fatte non verranno contate.`;
+    $('scrim').classList.add('on'); $('dlg').classList.add('on');
+  }
+  function showSummary() {
+    closeAll(); rest = null; $('rest').classList.remove('on');
+    frozen = (Date.now() - startMs) / 1000; finished = true;
+    const t = totals(), min = Math.floor(frozen / 60);
+    $('sumgrid').innerHTML = `
+      <div class="st w"><b>${mmss(frozen)}<small> min</small></b><span>Durata</span></div>
+      <div class="st"><b>${t.d}<small> / ${t.t}</small></b><span>Serie fatte</span></div>
+      <div class="st"><b>${Math.round(t.v).toLocaleString('it-IT')}<small> kg</small></b><span>Volume</span></div>`;
+    $('sum').classList.add('on');
+  }
+
+  // ---- click delegati
+  let moved = false;
+  $('W').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-a]'); if (!b) return;
+    if (moved) { moved = false; return; }
+    const a = b.dataset.a;
+    if (a === 'done') markDone();
+    else if (a === 'next') { const t = target(page); if (t >= 0) { const d = t > page ? 1 : -1; page = t; render(d); } else go(1); }
+    else if (a === 'prev') go(-1);
+    else if (a === 'nextex') go(1);
+    else if (a === 'goto') { const t = +b.dataset.i; const d = t > page ? 1 : -1; page = t; render(d); }
+    else if (a === 'pip') { const s = ex[page].sets[+b.dataset.i]; if (s.done) { s.done = false; render(); toast('Serie riaperta'); } }
+    else if (a === 'edit') openEdit();
+    else if (a === 'kg-') { edit.kg = Math.max(0, Math.round((edit.kg - 2.5) * 10) / 10); paintEdit(); }
+    else if (a === 'kg+') { edit.kg = Math.round((edit.kg + 2.5) * 10) / 10; paintEdit(); }
+    else if (a === 'rp-') { edit.reps = Math.max(ex[page].max ? 0 : 1, edit.reps - 1); paintEdit(); }
+    else if (a === 'rp+') { edit.reps = edit.reps + 1; paintEdit(); }
+    else if (a === 'esave') saveEdit();
+    else if (a === 'plus') { if (rest && !rest.done) { rest.end += 15000; rest.total += 15; tick(); } }
+    else if (a === 'skip') endRest();
+    else if (a === 'chrono') { if (rest && rest.min) restoreRest(); }
+    else if (a === 'end') askEnd();
+    else if (a === 'endnow') showSummary();
+    else if (a === 'closeall') closeAll();
+    else if (a === 'back') toast('Torni alla home, l\'allenamento continua');
+    else if (a === 'sumdone') { toast('Allenamento salvato (finto)'); setTimeout(init, 1400); }
+  });
+
+  // ---- recupero: swipe in qualsiasi direzione = torna alla scheda, il recupero continua nella capsula in alto
+  function paintChrono() { $('chrono').classList.toggle('resting', !!(rest && rest.min)); $('chrono').setAttribute('role', rest && rest.min ? 'button' : ''); }
+  function minimizeRest(dx, dy) {
+    if (!rest || rest.done) return;
+    const r = $('rest'), z = parseFloat(getComputedStyle($('W')).zoom) || 1, horiz = Math.abs(dx) > Math.abs(dy);
+    r.classList.remove('drag'); r.classList.add('out');
+    r.style.transform = horiz ? `translateX(${dx < 0 ? -100 : 100}%)` : `translateY(${dy < 0 ? -100 : 100}%)`;
+    rest.min = true; paintChrono(); tick();
+    const t = rest.target;   // la scheda passa subito alla prossima serie
+    if (t != null && t >= 0 && t !== page) { const d = t > page ? 1 : -1; page = t; render(d); } else render();
+    setTimeout(() => { if (rest && rest.min) $('rest').classList.remove('on'); }, 300);
+  }
+  function restoreRest() {
+    const r = $('rest'); rest.min = false; paintChrono();
+    r.classList.remove('out', 'drag'); r.style.transform = ''; r.style.opacity = ''; r.classList.add('on'); tick();
+  }
+  let rdrag = null;
+  $('rest').addEventListener('pointerdown', ev => { if (!rest || rest.done || rest.min) return; rdrag = { x: ev.clientX, y: ev.clientY, dx: 0, dy: 0, lock: false }; });
+  window.addEventListener('pointermove', ev => {
+    if (!rdrag) return;
+    const z = parseFloat(getComputedStyle($('W')).zoom) || 1, dx = ev.clientX - rdrag.x, dy = ev.clientY - rdrag.y;
+    if (!rdrag.lock) { if (Math.hypot(dx, dy) < 8) return; rdrag.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; $('rest').classList.add('drag'); }
+    moved = true; rdrag.dx = dx; rdrag.dy = dy;
+    const d = rdrag.lock === 'x' ? dx : dy;
+    $('rest').style.transform = rdrag.lock === 'x' ? `translateX(${dx / z}px)` : `translateY(${dy / z}px)`;
+    $('rest').style.opacity = String(1 - Math.min(.6, Math.abs(d / z) / 500));
+  });
+  const rEnd = () => {
+    if (!rdrag) return; const d = rdrag; rdrag = null;
+    if (!d.lock) return;
+    const v = d.lock === 'x' ? d.dx : d.dy;
+    if (Math.abs(v) > 70) minimizeRest(d.lock === 'x' ? d.dx : 0, d.lock === 'y' ? d.dy : 0);
+    else { const r = $('rest'); r.classList.remove('drag'); r.style.transition = 'transform .2s, opacity .2s'; r.style.transform = ''; r.style.opacity = ''; setTimeout(() => { r.style.transition = ''; }, 220); }
+    setTimeout(() => { moved = false; }, 60);
+  };
+  window.addEventListener('pointerup', rEnd); window.addEventListener('pointercancel', rEnd);
+
+  // ---- swipe (touch + mouse)
+  const stage = $('stage'); let drag = null;
+  stage.addEventListener('pointerdown', ev => {
+    if ((rest && !rest.min) || ev.target.closest('.main')) return;
+    drag = { x: ev.clientX, y: ev.clientY, dx: 0, lock: false };
+  });
+  window.addEventListener('pointermove', ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (!drag.lock) { if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) drag.lock = true; else if (Math.abs(dy) > 12) { drag = null; return; } else return; }
+    drag.dx = dx; moved = true;
+    const z = parseFloat(getComputedStyle($('W')).zoom) || 1;
+    $('page').style.transform = `translateX(${dx / z * .6}px)`; $('page').style.opacity = String(1 - Math.min(.5, Math.abs(dx) / 500));
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    $('page').style.opacity = '';
+    if (d.lock && Math.abs(d.dx) > 60) { go(d.dx < 0 ? 1 : -1); } else { $('page').style.transform = ''; }
+    setTimeout(() => { moved = false; }, 60);
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  document.addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') go(-1); if (ev.key === 'ArrowRight') go(1); });
+
+  // ---- simulazione
+  $('sim').addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.s === 'reset') init();
+    if (b.dataset.s === 'rest5') {
+      if (finished) return;
+      startRest(5, page, true);
+    }
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>

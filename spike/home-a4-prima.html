@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .switch { display: flex; gap: 6px; background: #2a2a30; padding: 4px; border-radius: 12px; flex-wrap: wrap; justify-content: center; }
+  .switch button { border: 0; background: transparent; color: #aaa; font: 500 13px Inter; padding: 8px 12px; border-radius: 9px; cursor: pointer; }
+  .switch button.on { background: #fff; color: #111; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); flex-direction: column; }
+  .scroll { flex: 1; overflow-y: auto; padding: 54px 20px 110px; }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; display: grid; grid-template-columns: repeat(4,1fr);
+         padding: 10px 8px 26px; }
+  .nav div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+  .nav i { font-style: normal; font-size: 20px; }
+  .tap { cursor: pointer; user-select: none; }
+  .v { display: none; } .v.on { display: flex; }
+  .ck { color: transparent; }
+  .done .ck { color: #fff; }
+
+  /* ===== A · ORIGINALE ===== */
+  #A { background: #f6f3ee; color: #2b2925; }
+  #A .hello { font: 600 30px/1.15 Fraunces, serif; letter-spacing: -.5px; }
+  #A .date { color: #8a847a; font-size: 14px; margin-top: 6px; }
+  #A .bar { height: 6px; background: #e7e1d7; border-radius: 6px; margin: 22px 0 6px; overflow: hidden; }
+  #A .bar span { display: block; height: 100%; background: #6b8f71; border-radius: 6px; transition: width .3s; }
+  #A .barlbl { font-size: 13px; color: #8a847a; }
+  #A h3 { font: 600 13px Inter; color: #8a847a; margin: 28px 0 10px; }
+  #A .card { background: #fff; border-radius: 18px; padding: 6px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  #A .row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid #f0ebe3; font-size: 16px; }
+  #A .row:last-child { border-bottom: 0; }
+  #A .ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cfc7ba; flex: none; display: grid; place-items: center; font-size: 13px; }
+  #A .done .ck { background: #6b8f71; border-color: #6b8f71; }
+  #A .done .t { color: #b0a99d; text-decoration: line-through; }
+  #A .meta { margin-left: auto; font-size: 13px; color: #a39c90; }
+  #A .pri { width: 6px; height: 6px; border-radius: 50%; background: #d9774b; margin-left: auto; }
+  #A .wk { background: #2b2925; color: #f6f3ee; border-radius: 18px; padding: 18px; display: flex; align-items: center; gap: 14px; }
+  #A .wk b { font: 600 18px Fraunces, serif; display: block; }
+  #A .wk small { color: #bdb6aa; font-size: 13px; }
+  #A .wk .go { margin-left: auto; background: #f6f3ee; color: #2b2925; border-radius: 999px; padding: 9px 14px; font-weight: 600; font-size: 14px; }
+  #A .nav { background: rgba(246,243,238,.92); backdrop-filter: blur(12px); border-top: 1px solid #e7e1d7; color: #a39c90; }
+  #A .nav .cur { color: #2b2925; font-weight: 600; }
+
+  /* ===== A1 · CARTA (editoriale, senza card) ===== */
+  #A1 { background: #fbf8f2; color: #26231f; }
+  #A1 .date { font: 500 12px Inter; letter-spacing: 1.5px; text-transform: uppercase; color: #a0957f; }
+  #A1 .hello { font: 400 40px/1.05 Fraunces, serif; letter-spacing: -1px; margin-top: 10px; }
+  #A1 .hello em { font-style: italic; color: #c0633b; }
+  #A1 .prog { font: 400 17px Fraunces, serif; color: #7a7164; margin-top: 14px; }
+  #A1 .prog b { color: #26231f; font-weight: 600; }
+  #A1 .dots { display: flex; gap: 5px; margin-top: 10px; }
+  #A1 .dots i { width: 100%; height: 3px; background: #e9e1d3; border-radius: 2px; }
+  #A1 .dots i.on { background: #c0633b; }
+  #A1 h3 { font: 500 22px Fraunces, serif; margin: 34px 0 4px; display: flex; align-items: baseline; gap: 10px; }
+  #A1 h3 small { font: 500 12px Inter; color: #a0957f; }
+  #A1 .row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #ece4d6; font-size: 16px; }
+  #A1 .n { font: 500 15px Fraunces, serif; color: #c0633b; width: 14px; }
+  #A1 .ck { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid #c9bea9; flex: none; display: grid; place-items: center; font-size: 12px; margin-left: auto; }
+  #A1 .lead .ck { margin-left: 0; }
+  #A1 .done .ck { background: #26231f; border-color: #26231f; }
+  #A1 .done .t { color: #b3a993; text-decoration: line-through; text-decoration-color: #c0633b; }
+  #A1 .meta { font-size: 13px; color: #a0957f; }
+  #A1 .wk { margin-top: 30px; border: 1.5px solid #26231f; border-radius: 4px; padding: 16px 18px; display: flex; align-items: center; }
+  #A1 .wk b { font: 500 22px Fraunces, serif; display: block; }
+  #A1 .wk small { font-size: 13px; color: #7a7164; }
+  #A1 .wk .go { margin-left: auto; font-weight: 600; font-size: 14px; color: #c0633b; }
+  #A1 .nav { background: rgba(251,248,242,.94); backdrop-filter: blur(12px); border-top: 1px solid #ece4d6; color: #b3a993; }
+  #A1 .nav .cur { color: #26231f; font-weight: 600; }
+
+  /* ===== A2 · SALVIA (morbida, blocchi singoli) ===== */
+  #A2 { background: #eef1ea; color: #263127; }
+  #A2 .head { display: flex; align-items: center; gap: 16px; }
+  #A2 .hello { font: 600 28px/1.1 Fraunces, serif; letter-spacing: -.5px; }
+  #A2 .date { color: #78867a; font-size: 14px; margin-top: 4px; }
+  #A2 .ring { width: 62px; height: 62px; position: relative; margin-left: auto; flex: none; }
+  #A2 .ring svg { transform: rotate(-90deg); }
+  #A2 .ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 600 15px Fraunces, serif; }
+  #A2 h3 { font: 600 14px Inter; color: #5d6c5f; margin: 26px 4px 10px; display: flex; justify-content: space-between; }
+  #A2 h3 small { font-weight: 500; color: #8d9a8e; }
+  #A2 .row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fff; border-radius: 16px; margin-bottom: 8px; font-size: 16px; transition: background .2s; }
+  #A2 .row.done { background: #dfe8dc; }
+  #A2 .ck { width: 26px; height: 26px; border-radius: 50%; background: #eef1ea; flex: none; display: grid; place-items: center; font-size: 13px; }
+  #A2 .done .ck { background: #5b8a63; }
+  #A2 .done .t { color: #6f8371; }
+  #A2 .meta { margin-left: auto; font-size: 13px; color: #8d9a8e; }
+  #A2 .pri { margin-left: auto; font-size: 11px; font-weight: 600; color: #b0603a; background: #f6e6dc; padding: 3px 8px; border-radius: 999px; }
+  #A2 .wk { background: #5b8a63; color: #fff; border-radius: 22px; padding: 18px; display: flex; align-items: center; gap: 14px; }
+  #A2 .wk .ico { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.18); display: grid; place-items: center; font-size: 22px; }
+  #A2 .wk b { font: 600 19px Fraunces, serif; display: block; }
+  #A2 .wk small { color: rgba(255,255,255,.8); font-size: 13px; }
+  #A2 .wk .go { margin-left: auto; background: #fff; color: #3f6a47; border-radius: 999px; padding: 9px 15px; font-weight: 600; font-size: 14px; }
+  #A2 .habs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #A2 .hab { background: #fff; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; transition: background .2s; }
+  #A2 .hab .e { font-size: 22px; }
+  #A2 .hab small { font-size: 12px; color: #8d9a8e; }
+  #A2 .hab.done { background: #5b8a63; color: #fff; }
+  #A2 .hab.done small { color: rgba(255,255,255,.8); }
+  #A2 .nav { background: rgba(238,241,234,.92); backdrop-filter: blur(12px); border-top: 1px solid #dde3d8; color: #8d9a8e; }
+  #A2 .nav .cur { color: #263127; font-weight: 600; }
+
+  /* ===== A3 · MATTINA (testata calda + foglio) ===== */
+  #A3 { background: linear-gradient(170deg,#f7d9b8 0%,#f3c7a6 40%,#eab9a0 100%); color: #2d2520; }
+  #A3 .scroll { padding: 0 0 110px; }
+  #A3 .sky { padding: 58px 22px 34px; }
+  #A3 .date { font-size: 14px; color: #8a5f48; font-weight: 500; }
+  #A3 .hello { font: 600 34px/1.08 Fraunces, serif; letter-spacing: -.8px; margin-top: 6px; }
+  #A3 .pills { display: flex; gap: 8px; margin-top: 18px; }
+  #A3 .pill { background: rgba(255,255,255,.55); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 500; }
+  #A3 .sheet { background: #fdfaf6; border-radius: 30px 30px 0 0; padding: 26px 20px 20px; min-height: 600px; }
+  #A3 h3 { font: 600 13px Inter; color: #a08a7a; margin: 0 0 12px; display: flex; justify-content: space-between; }
+  #A3 h3 + * { margin-bottom: 28px; }
+  #A3 .task { display: flex; align-items: center; gap: 14px; padding: 12px 0; font-size: 16px; }
+  #A3 .num { width: 34px; height: 34px; border-radius: 12px; background: #f5ebe1; color: #b46a45; display: grid; place-items: center; font: 600 16px Fraunces, serif; flex: none; transition: .2s; }
+  #A3 .done .num { background: #b46a45; color: #fff; }
+  #A3 .done .t { color: #bfae9f; text-decoration: line-through; }
+  #A3 .pri { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #d1553a; }
+  #A3 .wk { background: #2d2520; color: #fdfaf6; border-radius: 20px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; }
+  #A3 .wk b { font: 600 18px Fraunces, serif; display: block; }
+  #A3 .wk small { color: #c7b8ab; font-size: 13px; }
+  #A3 .wk .go { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; background: #f3c7a6; color: #2d2520; display: grid; place-items: center; font-size: 16px; }
+  #A3 .habs { display: flex; justify-content: space-between; }
+  #A3 .hab { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #7d6c60; width: 72px; text-align: center; }
+  #A3 .hab .c { width: 58px; height: 58px; border-radius: 50%; background: #f5ebe1; display: grid; place-items: center; font-size: 24px; border: 2px solid transparent; transition: .2s; }
+  #A3 .hab.done .c { background: #fff; border-color: #b46a45; box-shadow: 0 0 0 4px #f5ebe1; }
+  #A3 .hab.done { color: #2d2520; font-weight: 600; }
+  #A3 .ev { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: #f5ebe1; border-radius: 14px; font-size: 15px; }
+  #A3 .ev .h { font: 600 15px Fraunces, serif; color: #b46a45; }
+  #A3 .ev.done { opacity: .5; }
+  #A3 .nav { background: rgba(253,250,246,.94); backdrop-filter: blur(12px); border-top: 1px solid #efe5da; color: #bfae9f; }
+  #A3 .nav .cur { color: #2d2520; font-weight: 600; }
+
+  /* ===== A4 · MATTINA con i font di CARTA ===== */
+  #A4 { background: linear-gradient(170deg,#f7d9b8 0%,#f3c7a6 40%,#eab9a0 100%); color: #2d2520; }
+  #A4 .scroll { padding: 0 0 110px; }
+  #A4 .sky { padding: 58px 22px 34px; position: relative; touch-action: pan-y; cursor: grab; user-select: none; }
+  #A4 .gear { position: absolute; top: 50px; right: 16px; width: 44px; height: 44px; display: grid; place-items: center; font-size: 20px; color: #8a5f48; opacity: .75; }
+  #A4 .skyin { will-change: transform; }
+  #A4.focus .sheet .done { display: none; }
+  #A4.focus .sheet .done.exiting { display: flex; }
+  /* transizione focus: il nuovo aspetto scende dall'alto (View Transition + maschera sfumata) */
+  #A4 { view-transition-name: a4; }
+  ::view-transition-old(a4) { animation: none; }
+  ::view-transition-new(a4) {
+    animation: a4wipe .4s cubic-bezier(.45,.05,.25,1) both;
+    -webkit-mask-image: linear-gradient(#000 0 40%, transparent 60% 100%); mask-image: linear-gradient(#000 0 40%, transparent 60% 100%);
+    -webkit-mask-size: 100% 250%; mask-size: 100% 250%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  }
+  @keyframes a4wipe { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+  /* tieni premuto per segnare fatto */
+  [data-k] { -webkit-touch-callout: none; transition: transform .12s; }
+  [data-k].pressing { transform: scale(.96); transition: transform .28s ease-out; }
+  #A4 .num, #A4 .hab .c { position: relative; overflow: hidden; }
+  #A4 .num::after, #A4 .hab .c::after { content: ''; position: absolute; inset: 0; background: rgba(180,106,69,.35); transform: scaleY(0); transform-origin: bottom; }
+  #A4 .pressing .num::after, #A4 .pressing .c::after { transform: scaleY(1); transition: transform .28s linear; }
+  #A4 .sky { background: transparent; }
+  #A4.focus { background: radial-gradient(120% 60% at 80% 0%, #4a2a1c 0%, #1d1512 55%, #141010 100%); color: #f3e9e0; }
+  #A4.focus .date, #A4.focus .gear { color: #c99a7c; }
+  #A4.focus .pill { background: rgba(255,255,255,.08); color: #e9dccf; }
+  #A4.focus .focus-pill { background: #0c0908; color: #f3c7a6; box-shadow: inset 0 0 0 1px rgba(243,199,166,.25); }
+  #A4.focus .sheet { background: #161211; }
+  #A4.focus h3 small, #A4.focus .hab { color: #9c8878; }
+  #A4.focus .num { background: #261e1a; color: #e8936a; }
+  #A4.focus .hab .c { background: #261e1a; }
+  #A4.focus .ev { background: #211a17; }
+  #A4.focus .ev .h { color: #e8936a; }
+  #A4.focus .wk { background: #261e1a; }
+  #A4.focus .wk .go { background: #e8936a; color: #161211; }
+  #A4.focus .nav { background: rgba(22,18,17,.94); border-top-color: #2a221e; color: #6f5f54; }
+  #A4.focus .nav .cur { color: #f3c7a6; }
+  #A4 .toast { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); background: #2d2520; color: #fdfaf6; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+  #A4 .toast.on { opacity: 1; }
+  #A4 .date { font-size: 14px; color: #8a5f48; font-weight: 500; }
+  #A4 .hello { font: 400 38px/1.08 Fraunces, serif; letter-spacing: -1px; margin-top: 6px; }
+  #A4 .hello em { font-style: italic; color: #a4502c; }
+  #A4 .pills { display: flex; gap: 8px; margin-top: 20px; flex-wrap: nowrap; overflow: hidden; }
+  #A4 .pill[hidden] { display: none; }
+  #A4 .pill { white-space: nowrap; flex: none;background: rgba(255,255,255,.55); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 500; }
+  #A4 .pill b { font: 600 14px Fraunces, serif; }
+  #A4 .pill:empty { display: none; }
+  #A4 .pill .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #d1553a; margin-right: 6px; vertical-align: 1px; animation: blink 1.2s infinite; }
+  #A4 .wk-pill.st-live { background: #2d2520; color: #fdfaf6; }
+  #A4 .wk-pill.st-done { color: #6b5a4e; }
+  #A4 .wk-pill.st-rest { background: rgba(255,255,255,.3); color: #8a5f48; }
+  @keyframes blink { 50% { opacity: .3; } }
+  #A4 .sheet { background: #fdfaf6; border-radius: 30px 30px 0 0; padding: 14px 20px 20px; min-height: 600px; }
+  #A4 h3 { font: 500 22px Fraunces, serif; margin: 18px 0 8px; display: flex; align-items: baseline; gap: 10px; }
+  #A4 h3 small { font: 500 12px Inter; color: #a08a7a; }
+  #A4 h3 + * { margin-bottom: 16px; }
+  #A4 .task { display: flex; align-items: center; gap: 14px; padding: 11px 0; font-size: 16px; }
+  #A4 .num { width: 34px; height: 34px; border-radius: 12px; background: #f5ebe1; color: #b46a45; display: grid; place-items: center; font: 500 17px Fraunces, serif; flex: none; transition: .2s; }
+  #A4 .done .num { background: #b46a45; color: #fff; }
+  #A4 .done .t { color: #bfae9f; text-decoration: line-through; text-decoration-color: #b46a45; }
+  #A4 .pri { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #d1553a; }
+  #A4 .wk { background: #2d2520; color: #fdfaf6; border-radius: 20px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; }
+  #A4 .wk b { font: 400 22px Fraunces, serif; display: block; }
+  #A4 .wk small { color: #c7b8ab; font-size: 13px; }
+  #A4 .wk .go { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; background: #f3c7a6; color: #2d2520; display: grid; place-items: center; font-size: 16px; }
+  #A4 .habs { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 18px; }
+  #A4 .hab { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #7d6c60; text-align: center; }
+  #A4 .hab small { font-size: 11px; color: #a08a7a; margin-top: -4px; font-weight: 400; }
+  #A4 .ev + .wk { margin-top: 28px; }
+  #A4 .hab .c { width: 58px; height: 58px; border-radius: 50%; background: #f5ebe1; display: grid; place-items: center; font-size: 24px; border: 2px solid transparent; transition: .2s; }
+  #A4 .hab.done .c { background: #fff; border-color: #b46a45; box-shadow: 0 0 0 4px #f5ebe1; }
+  #A4 .hab.done { color: #2d2520; font-weight: 600; }
+  #A4 .ev { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: #f5ebe1; border-radius: 14px; font-size: 15px; }
+  #A4 .ev .h { font: 500 16px Fraunces, serif; color: #b46a45; }
+  #A4 .ev.done { opacity: .5; }
+  #A4 .nav { background: rgba(253,250,246,.94); backdrop-filter: blur(12px); border-top: 1px solid #efe5da; color: #bfae9f; }
+  #A4 .nav .cur { color: #2d2520; font-weight: 600; }
+</style>
+</head>
+<body>
+  <div class="switch">
+    <button data-v="A4" class="on">A4 · Mattina + Carta</button>
+    <button data-v="A">A · Originale</button>
+    <button data-v="A1">A1 · Carta</button>
+    <button data-v="A2">A2 · Salvia</button>
+    <button data-v="A3">A3 · Mattina</button>
+  </div>
+  <div class="sim" id="sim">
+    <span>Simula ora</span>
+    <button data-now="560" class="on">9:20</button><button data-now="840">14:00</button><button data-now="1290">21:30</button>
+    <span>Allenamento</span>
+    <button data-wk="todo" class="on">da fare</button><button data-wk="live">in corso</button><button data-wk="done">fatto</button><button data-wk="rest">recupero</button>
+  </div>
+
+  <!-- A -->
+  <!-- A4 · MATTINA + CARTA -->
+  <div class="phone v on" id="A4"><div class="scroll">
+    <div class="sky">
+      <div class="gear tap" title="Impostazioni">⚙︎</div>
+      <div class="skyin">
+        <div class="date">mercoledì 2 dicembre</div>
+        <div class="hello">Buongiorno ☀︎</div>
+      </div>
+      <div class="pills"><div class="pill tap focus-pill"><b class="pct-n"></b> fatto</div><div class="pill tap ev-pill"></div><div class="pill tap wk-pill"></div></div>
+    </div>
+    <div class="sheet">
+      <h3>Le tre cose <small class="cnt-t"></small></h3>
+      <div>
+        <div class="task tap" data-k="t1"><div class="num">1</div><div class="t">Mandare preventivo a Luca</div><div class="pri"></div></div>
+        <div class="task tap" data-k="t2"><div class="num">2</div><div class="t">Prenotare dentista</div></div>
+        <div class="task tap" data-k="t3"><div class="num">3</div><div class="t">Rispondere a Giulia</div></div>
+      </div>
+      <h3>Abitudini <small class="cnt-h"></small></h3>
+      <div class="habs">
+        <div class="hab tap" data-k="h1"><div class="c">🧘</div>Meditazione</div>
+        <div class="hab tap" data-k="h2"><div class="c">📖</div>Leggere</div>
+        <div class="hab tap" data-k="h3"><div class="c">💧</div>Acqua</div>
+        <div class="hab tap" data-k="h4"><div class="c">🤸</div>Stretching<small>2 di 3</small></div>
+        <div class="hab tap" data-k="h5"><div class="c">💊</div>Integratori</div>
+        <div class="hab tap" data-k="h6"><div class="c">🚶</div>10k passi</div>
+        <div class="hab tap" data-k="h7"><div class="c">📵</div>No social</div>
+      </div>
+      <h3>Impegni</h3>
+      <div class="ev tap" data-k="i1"><span class="h">10:00</span>Riunione team</div>
+    </div>
+  </div>
+  <div class="toast"></div>
+  <div class="nav"><div class="cur"><i>☀︎</i>Oggi</div><div><i>✎</i>Pianifica</div><div><i>◎</i>Discover</div><div><i>▦</i>Calendario</div></div>
+  </div>
+
+  <div class="phone v" id="A"><div class="scroll">
+    <div class="hello">Buongiorno.<br>Tre cose, oggi.</div>
+    <div class="date">mercoledì 2 dicembre</div>
+    <div class="bar"><span class="pct-bar"></span></div>
+    <div class="barlbl"><span class="pct-n"></span> della giornata</div>
+    <h3>Le tre cose</h3>
+    <div class="card">
+      <div class="row tap" data-k="t1"><div class="ck">✓</div><div class="t">Mandare preventivo a Luca</div><div class="pri"></div></div>
+      <div class="row tap" data-k="t2"><div class="ck">✓</div><div class="t">Prenotare dentista</div></div>
+      <div class="row tap" data-k="t3"><div class="ck">✓</div><div class="t">Rispondere a Giulia</div></div>
+    </div>
+    <h3>Allenamento</h3>
+    <div class="wk"><div><b>Push A</b><small>6 esercizi · ~55 min</small></div><div class="go">Inizia</div></div>
+    <h3>Abitudini</h3>
+    <div class="card">
+      <div class="row tap" data-k="h1"><div class="ck">✓</div><div class="t">Meditazione</div><div class="meta">10 min</div></div>
+      <div class="row tap" data-k="h2"><div class="ck">✓</div><div class="t">Leggere</div><div class="meta">20 pag</div></div>
+      <div class="row tap" data-k="h3"><div class="ck">✓</div><div class="t">2 litri d'acqua</div></div>
+      <div class="row tap" data-k="h4"><div class="ck">✓</div><div class="t">Stretching</div><div class="meta">2/3 sett.</div></div>
+    </div>
+    <h3>Impegni</h3>
+    <div class="card">
+      <div class="row tap" data-k="i1"><div class="ck">✓</div><div class="t">Riunione team</div><div class="meta">10:00</div></div>
+    </div>
+  </div>
+  <div class="nav"><div class="cur"><i>☀︎</i>Oggi</div><div><i>✎</i>Pianifica</div><div><i>◎</i>Discover</div><div><i>▦</i>Calendario</div></div>
+  </div>
+
+  <!-- A1 · CARTA -->
+  <div class="phone v" id="A1"><div class="scroll">
+    <div class="date">Mercoledì · 2 dicembre</div>
+    <div class="hello">Una giornata,<br><em>tre cose.</em></div>
+    <div class="prog"><b class="cnt-all"></b> fatte finora</div>
+    <div class="dots"></div>
+
+    <h3>Le tre cose <small class="cnt-t"></small></h3>
+    <div class="row tap lead" data-k="t1"><div class="n">1</div><div class="t">Mandare preventivo a Luca</div><div class="ck">✓</div></div>
+    <div class="row tap lead" data-k="t2"><div class="n">2</div><div class="t">Prenotare dentista</div><div class="ck">✓</div></div>
+    <div class="row tap lead" data-k="t3"><div class="n">3</div><div class="t">Rispondere a Giulia</div><div class="ck">✓</div></div>
+
+    <div class="wk"><div><b>Push A</b><small>6 esercizi · circa 55 minuti</small></div><div class="go">Inizia →</div></div>
+
+    <h3>Abitudini <small class="cnt-h"></small></h3>
+    <div class="row tap" data-k="h1"><div class="t">Meditazione</div><div class="meta">10 min</div><div class="ck">✓</div></div>
+    <div class="row tap" data-k="h2"><div class="t">Leggere</div><div class="meta">20 pag</div><div class="ck">✓</div></div>
+    <div class="row tap" data-k="h3"><div class="t">2 litri d'acqua</div><div class="ck">✓</div></div>
+    <div class="row tap" data-k="h4"><div class="t">Stretching</div><div class="meta">2 di 3</div><div class="ck">✓</div></div>
+
+    <h3>Impegni</h3>
+    <div class="row tap" data-k="i1"><div class="meta" style="width:44px">10:00</div><div class="t">Riunione team</div><div class="ck">✓</div></div>
+  </div>
+  <div class="nav"><div class="cur"><i>☀︎</i>Oggi</div><div><i>✎</i>Pianifica</div><div><i>◎</i>Discover</div><div><i>▦</i>Calendario</div></div>
+  </div>
+
+  <!-- A2 · SALVIA -->
+  <div class="phone v" id="A2"><div class="scroll">
+    <div class="head">
+      <div><div class="hello">Buongiorno</div><div class="date">mercoledì 2 dicembre</div></div>
+      <div class="ring"><svg width="62" height="62"><circle cx="31" cy="31" r="26" stroke="#d6ded3" stroke-width="6" fill="none"/><circle class="pct-ring" cx="31" cy="31" r="26" stroke="#5b8a63" stroke-width="6" fill="none" stroke-linecap="round" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span class="pct-n"></span></div>
+    </div>
+    <h3>Le tre cose <small class="cnt-t"></small></h3>
+    <div class="row tap" data-k="t1"><div class="ck">✓</div><div class="t">Mandare preventivo a Luca</div><div class="pri">priorità</div></div>
+    <div class="row tap" data-k="t2"><div class="ck">✓</div><div class="t">Prenotare dentista</div></div>
+    <div class="row tap" data-k="t3"><div class="ck">✓</div><div class="t">Rispondere a Giulia</div></div>
+    <h3>Allenamento</h3>
+    <div class="wk"><div class="ico">🏋️</div><div><b>Push A</b><small>6 esercizi · ~55 min</small></div><div class="go">Inizia</div></div>
+    <h3>Abitudini <small class="cnt-h"></small></h3>
+    <div class="habs">
+      <div class="hab tap" data-k="h1"><span class="e">🧘</span>Meditazione<small>10 min</small></div>
+      <div class="hab tap" data-k="h2"><span class="e">📖</span>Leggere<small>20 pagine</small></div>
+      <div class="hab tap" data-k="h3"><span class="e">💧</span>Acqua<small>2 litri</small></div>
+      <div class="hab tap" data-k="h4"><span class="e">🤸</span>Stretching<small>2 di 3 questa settimana</small></div>
+    </div>
+    <h3>Impegni</h3>
+    <div class="row tap" data-k="i1"><div class="ck">✓</div><div class="t">Riunione team</div><div class="meta">10:00</div></div>
+  </div>
+  <div class="nav"><div class="cur"><i>☀︎</i>Oggi</div><div><i>✎</i>Pianifica</div><div><i>◎</i>Discover</div><div><i>▦</i>Calendario</div></div>
+  </div>
+
+  <!-- A3 · MATTINA -->
+  <div class="phone v" id="A3"><div class="scroll">
+    <div class="sky">
+      <div class="date">mercoledì 2 dicembre</div>
+      <div class="hello">Buongiorno ☀︎</div>
+      <div class="pills"><div class="pill"><span class="pct-n"></span> fatto</div><div class="pill">10:00 Riunione</div><div class="pill">🏋️ Push A</div></div>
+    </div>
+    <div class="sheet">
+      <h3>LE TRE COSE <span class="cnt-t"></span></h3>
+      <div>
+        <div class="task tap" data-k="t1"><div class="num">1</div><div class="t">Mandare preventivo a Luca</div><div class="pri"></div></div>
+        <div class="task tap" data-k="t2"><div class="num">2</div><div class="t">Prenotare dentista</div></div>
+        <div class="task tap" data-k="t3"><div class="num">3</div><div class="t">Rispondere a Giulia</div></div>
+      </div>
+      <h3>ABITUDINI <span class="cnt-h"></span></h3>
+      <div class="habs">
+        <div class="hab tap" data-k="h1"><div class="c">🧘</div>Meditazione</div>
+        <div class="hab tap" data-k="h2"><div class="c">📖</div>Leggere</div>
+        <div class="hab tap" data-k="h3"><div class="c">💧</div>Acqua</div>
+        <div class="hab tap" data-k="h4"><div class="c">🤸</div>Stretching 2/3</div>
+      </div>
+      <h3>ALLENAMENTO</h3>
+      <div class="wk"><div><b>Push A</b><small>6 esercizi · ~55 min</small></div><div class="go">▶</div></div>
+      <h3>IMPEGNI</h3>
+      <div class="ev tap" data-k="i1"><span class="h">10:00</span>Riunione team</div>
+    </div>
+  </div>
+  <div class="nav"><div class="cur"><i>☀︎</i>Oggi</div><div><i>✎</i>Pianifica</div><div><i>◎</i>Discover</div><div><i>▦</i>Calendario</div></div>
+  </div>
+
+<script>
+  const done = new Set(['h1', 't2']);
+  const keys = ['t1','t2','t3','h1','h2','h3','h4','i1']; // A4 ha anche h5-h7, contati a parte
+  const HABS = () => document.querySelector('.v.on').querySelectorAll('.hab[data-k], .row[data-k^="h"]').length || 4;
+  const total = keys.length + 1; // +1 allenamento
+  function paint() {
+    document.querySelectorAll('[data-k]').forEach(el => el.classList.toggle('done', done.has(el.dataset.k)));
+    const pct = Math.round(done.size / total * 100);
+    document.querySelectorAll('.pct-n').forEach(e => e.textContent = pct + '%');
+    document.querySelectorAll('.pct-bar').forEach(e => e.style.width = pct + '%');
+    document.querySelectorAll('.pct-ring').forEach(e => { const L = +e.getAttribute('stroke-dasharray'); e.style.strokeDashoffset = L * (1 - pct / 100); });
+    const t = ['t1','t2','t3'].filter(k => done.has(k)).length;
+    const nh = HABS();
+    const h = ['h1','h2','h3','h4','h5','h6','h7'].slice(0, nh).filter(k => done.has(k)).length;
+    document.querySelectorAll('.cnt-t').forEach(e => e.textContent = t + ' di 3');
+    document.querySelectorAll('.cnt-h').forEach(e => e.textContent = h + ' di ' + nh);
+    document.querySelectorAll('.cnt-all').forEach(e => e.textContent = done.size + ' di ' + total);
+    document.querySelectorAll('.dots').forEach(e => e.innerHTML = Array.from({ length: total }, (_, i) => `<i class="${i < done.size ? 'on' : ''}"></i>`).join(''));
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.switch button'); if (b) {
+      document.querySelectorAll('.switch button').forEach(x => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.v').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
+      paint();
+    }
+  });
+  paint();
+
+  /* ---- A4: focus, impostazioni, swipe giorno ---- */
+  const A4 = document.getElementById('A4');
+  const toast = (msg) => { const t = A4.querySelector('.toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1400); };
+  A4.querySelector('.focus-pill').addEventListener('click', () => {
+    const flip = () => { A4.classList.toggle('focus'); setDay(off); };
+    document.startViewTransition ? document.startViewTransition(flip) : flip();
+  });
+
+  // segna fatto solo tenendo premuto ~450 ms (un tocco veloce non fa nulla)
+  const HOLD = 280;
+  let press = null;
+  document.addEventListener('pointerdown', e => {
+    const k = e.target.closest('[data-k]'); if (!k) return;
+    k.classList.add('pressing');
+    press = { k, x: e.clientX, y: e.clientY, t: setTimeout(async () => {
+      k.classList.remove('pressing');
+      press = null;
+      const key = k.dataset.k;
+      const marking = !done.has(key);
+      navigator.vibrate && navigator.vibrate(12);
+      // in focus, una voce appena fatta esce di lato invece di sparire
+      if (marking && A4.classList.contains('focus') && A4.contains(k)) {
+        k.classList.add('done', 'exiting');               // si vede spuntata mentre esce
+        await new Promise(r => setTimeout(r, 120));       // un attimo fermo, spuntata
+        await k.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(110%)', opacity: 0 }],
+          { duration: 420, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' }).finished;
+        if (!k.classList.contains('hab')) {                // le righe si richiudono, i cerchi lasciano scorrere la griglia
+          const h = k.offsetHeight;
+          k.style.overflow = 'hidden';
+          await k.animate([{ height: h + 'px', paddingTop: getComputedStyle(k).paddingTop, paddingBottom: getComputedStyle(k).paddingBottom },
+                           { height: '0px', paddingTop: '0px', paddingBottom: '0px' }],
+            { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished;
+          k.style.overflow = '';
+        }
+        k.classList.remove('exiting');
+        k.getAnimations().forEach(a => a.cancel());
+      }
+      marking ? done.add(key) : done.delete(key);
+      daysDone[off] = new Set(done);
+      paint();
+    }, HOLD) };
+  });
+  const cancelPress = () => { if (!press) return; clearTimeout(press.t); press.k.classList.remove('pressing'); press = null; };
+  document.addEventListener('pointerup', cancelPress);
+  document.addEventListener('pointercancel', cancelPress);
+  document.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress(); });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('[data-k]')) e.preventDefault(); });
+  A4.querySelector('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+
+  const GIORNI = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+  const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  const TODAY = new Date(2026, 11, 2);
+  let off = 0;
+  const daysDone = { 0: new Set(done) };
+  function setDay(o) {
+    off = o;
+    const d = new Date(TODAY); d.setDate(d.getDate() + o);
+    A4.querySelector('.date').textContent = `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
+    A4.querySelector('.hello').textContent = A4.classList.contains('focus') ? 'Focus' : o === 0 ?'Buongiorno ☀︎' : o === -1 ? 'Ieri' : o === 1 ? 'Domani' : o < 0 ? `${-o} giorni fa` : `Tra ${o} giorni`;
+    paintPills();
+    daysDone[o] = daysDone[o] || new Set();
+    done.clear(); daysDone[o].forEach(k => done.add(k));
+    paint();
+  }
+
+  /* ---- etichette vive ---- */
+  const EVENTI = [ { m: 600, t: 'Riunione team' }, { m: 780, t: 'Pranzo con Marta' }, { m: 1110, t: 'Chiamata Luca' } ];
+  const SIM = { now: 560, wk: 'todo', start: Date.now() - (23 * 60 + 10) * 1000 };
+  const hhmm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  function evLabel() {
+    if (off < 0) return '';
+    const list = off === 0 ? EVENTI.filter(e => e.m > SIM.now) : EVENTI;
+    if (!list.length) return '';
+    const e = list[0];
+    if (off === 0) {
+      const d = e.m - SIM.now;
+      const when = d <= 90 ? `tra ${d} min` : hhmm(e.m);
+      return `<b>${when}</b> · ${e.t}`;
+    }
+    return `<b>${hhmm(e.m)}</b> ${e.t}`;
+  }
+  function wkLabel() {
+    const st = off === 0 ? SIM.wk : off < 0 ? 'done' : 'todo';
+    const el = A4.querySelector('.wk-pill');
+    el.className = 'pill tap wk-pill st-' + st;
+    if (st === 'todo') return '🏋️ Push A';
+    if (st === 'live') { const s = Math.floor((Date.now() - SIM.start) / 1000); return `<span class="live"></span><b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> Push A`; }
+    if (st === 'done') return '✓ Push A · 52 min';
+    return '🌙 Recupero';
+  }
+  // una riga sola: priorità % > impegno > allenamento; si nascondono intere da destra finché non ci stanno.
+  // Allenamento in corso: solo quello.
+  function paintPills() {
+    const ev = A4.querySelector('.ev-pill'), wk = A4.querySelector('.wk-pill'), pct = A4.querySelector('.focus-pill');
+    ev.innerHTML = evLabel();
+    wk.innerHTML = wkLabel();
+    const live = wk.classList.contains('st-live');
+    [pct, ev, wk].forEach(p => p.hidden = false);
+    if (live) { pct.hidden = true; ev.hidden = true; return; }
+    const row = A4.querySelector('.pills');
+    for (const p of [wk, ev]) { if (row.scrollWidth <= row.clientWidth) break; p.hidden = true; }
+  }
+  paintPills();
+  setInterval(() => { if (SIM.wk === 'live' && off === 0) A4.querySelector('.wk-pill').innerHTML = wkLabel(); }, 1000);
+  A4.querySelector('.ev-pill').addEventListener('click', () => toast('Apre il Calendario su quell\'ora'));
+  A4.querySelector('.wk-pill').addEventListener('click', () => toast('Apre Allenamenti'));
+  document.getElementById('sim').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const grp = b.dataset.now ? '[data-now]' : '[data-wk]';
+    document.querySelectorAll('#sim ' + grp).forEach(x => x.classList.toggle('on', x === b));
+    if (b.dataset.now) SIM.now = +b.dataset.now; else SIM.wk = b.dataset.wk;
+    paintPills();
+  });
+
+  const sky = A4.querySelector('.sky'), inner = A4.querySelector('.skyin');
+  let sx = null, sy = 0, dx = 0, lock = null;
+  sky.addEventListener('pointerdown', e => { if (e.target.closest('.tap')) return; sx = e.clientX; sy = e.clientY; dx = 0; lock = null; inner.style.transition = 'none'; });
+  window.addEventListener('pointermove', e => {
+    if (sx === null) return;
+    dx = e.clientX - sx; const dy = e.clientY - sy;
+    if (!lock && Math.hypot(dx, dy) > 6) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (lock === 'x') { inner.style.transform = `translateX(${dx}px)`; inner.style.opacity = 1 - Math.min(Math.abs(dx) / 260, .6); }
+  });
+  window.addEventListener('pointerup', () => {
+    if (sx === null) return; sx = null;
+    if (lock === 'x' && Math.abs(dx) > 60) {
+      const dir = dx < 0 ? 1 : -1;
+      inner.style.transition = 'transform .16s ease-in, opacity .16s';
+      inner.style.transform = `translateX(${dx < 0 ? -140 : 140}px)`; inner.style.opacity = 0;
+      setTimeout(() => {
+        setDay(off + dir);
+        inner.style.transition = 'none'; inner.style.transform = `translateX(${dx < 0 ? 140 : -140}px)`;
+        requestAnimationFrame(() => { inner.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s'; inner.style.transform = ''; inner.style.opacity = 1; });
+      }, 160);
+    } else { inner.style.transition = 'transform .2s, opacity .2s'; inner.style.transform = ''; inner.style.opacity = 1; }
+  });
+</script>
+</body>
+</html>

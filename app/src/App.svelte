@@ -1,0 +1,47 @@
+<script>
+  // Guscio della nuova UI: schermata dell'hash corrente + barra in basso + avviso.
+  // {#key $lang}: cambiare lingua ricrea tutto l'albero, così ogni t() viene rieseguito senza store nei componenti.
+  // Sessione (lib/data.js): 'loading' = solo lo sfondo, 'out' = schermata di accesso, 'in' = app.
+  import { lang } from './i18n/index.js';
+  import { session } from './lib/data.js';
+  import Accesso from './screens/Accesso.svelte';
+  import { route } from './lib/router.js';
+  import TabBar from './components/shell/TabBar.svelte';
+  import Toast from './components/ui/Toast.svelte';
+  import Placeholder from './screens/Placeholder.svelte';
+  import Impostazioni from './screens/Impostazioni.svelte';
+  import Prova from './screens/Prova.svelte';
+
+  // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento)
+  $effect(() => {
+    $route;
+    window.scrollTo(0, 0);
+  });
+</script>
+
+{#key $lang}
+  {#if $session.status === 'loading'}
+    <div class="app boot" aria-busy="true"></div>
+  {:else if $session.status === 'out'}
+    <Accesso />
+  {:else}
+  <div class="app">
+    {#key $route}
+      {#if $route === 'impostazioni'}
+        <Impostazioni />
+      {:else if $route === 'prova'}
+        <Prova />
+      {:else}
+        <Placeholder id={$route} />
+      {/if}
+    {/key}
+  </div>
+  <TabBar current={$route} />
+  {/if}
+  <Toast />
+{/key}
+
+<style>
+  .app { min-height: 100vh; min-height: 100dvh; background: var(--paper); }
+  .boot { background: var(--sky); }
+</style>

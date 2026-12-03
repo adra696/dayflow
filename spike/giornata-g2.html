@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Giornata G2 · Percorso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .sim button.on { color: #fff; border-color: #b4603c; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; overflow: clip; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  #W {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink); user-select: none; -webkit-user-select: none;
+  }
+  #W .sky { position: absolute; top: 0; left: 0; right: 0; height: 250px; background: var(--sky); }
+  #W .sky::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 45%, var(--paper)); }
+
+  #W .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #W .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #W .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+
+  #W .top { position: absolute; top: 58px; left: 0; right: 0; height: 44px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+  #W .ibtn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--glass); color: var(--on-sky); display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #W .ibtn svg { width: 20px; height: 20px; }
+
+  #W .col { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; }
+  #W .head { flex: none; padding: 104px 20px 6px; }
+  #W .date { font: 600 12px Inter; letter-spacing: 1.2px; text-transform: uppercase; color: var(--on-sky); }
+  #W .hrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  #W h1 { font: 500 38px/1.05 Fraunces, serif; letter-spacing: -.8px; }
+  #W .pill { height: 32px; padding: 0 13px; border-radius: 999px; background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7);
+    display: inline-flex; align-items: center; gap: 7px; font: 600 14px Inter; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+  #W .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #W .meta { margin-top: 6px; font: 500 13px Inter; color: var(--ink2); }
+  #W .meta b { color: var(--acc); font-weight: 600; }
+  #W .sumrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  #W .sumrow div { background: rgba(255,255,255,.6); border-radius: 14px; padding: 9px 10px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); }
+  #W .sumrow b { display: block; font: 500 24px/1 Fraunces, serif; letter-spacing: -.4px; }
+  #W .sumrow b small { font: 400 13px Fraunces, serif; color: var(--ink2); }
+  #W .sumrow span { display: block; margin-top: 4px; font: 500 11px Inter; color: var(--ink2); }
+  #W .delta { margin-top: 8px; font: 600 13px Inter; color: var(--acc); display: flex; align-items: center; gap: 6px; }
+  #W .delta svg { width: 16px; height: 16px; }
+
+  #W .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-top: 10px; scrollbar-width: none; }
+  #W .scroll::-webkit-scrollbar { display: none; }
+
+  /* percorso */
+  #W .path { position: relative; padding: 4px 20px 24px; }
+  #W .track { position: absolute; left: 34px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--line); }
+  #W .fill { position: absolute; left: 34px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--acc); transition: height .4s; }
+  #W .stop { position: relative; padding-left: 34px; margin-bottom: 6px; }
+  #W .dot { position: absolute; left: 0; top: 10px; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 3px var(--line);
+    display: grid; place-items: center; color: #fff; z-index: 2; }
+  #W .dot svg { width: 16px; height: 16px; }
+  #W .stop.done .dot { background: var(--acc); box-shadow: none; }
+  #W .stop.cur .dot { background: var(--paper); box-shadow: inset 0 0 0 3.5px var(--acc), 0 0 0 6px var(--acc-soft); }
+  #W .stop.cur .dot::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); }
+  #W .stop.cardio .dot { border-radius: 9px; color: var(--ink2); }
+  #W .stop.cardio.done .dot { color: #fff; }
+  #W .in { border-radius: 16px; padding: 8px 12px 10px; margin: 0 -12px 0 0; }
+  #W .stop.cur .in { background: var(--acc-soft); }
+  #W .nm { font: 500 22px/1.15 Fraunces, serif; letter-spacing: -.3px; padding-top: 4px; }
+  #W .nm small { font: 500 13px Inter; color: var(--ink2); letter-spacing: 0; margin-left: 6px; white-space: nowrap; }
+  #W .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #W .chip { min-width: 54px; height: 30px; padding: 0 10px; border-radius: 10px; background: var(--tile); color: var(--ink2); font: 600 13px Inter; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+  #W .chip.d { background: var(--acc); color: #fff; }
+  #W .chip.c { background: var(--paper); color: var(--acc); box-shadow: inset 0 0 0 2px var(--acc); }
+  #W .stop.cur .chip:not(.d):not(.c) { background: rgba(255,255,255,.6); }
+  #W .lastt { margin-top: 7px; font: 400 12px Inter; color: var(--ink2); }
+  #W .ss { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--acc); color: #fff; font: 600 11px Inter; margin-top: 4px; }
+  #W .ss svg { width: 12px; height: 12px; }
+  #W .sub + .sub { margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(138,95,72,.3); }
+  #W .sub .nm { font-size: 19px; padding-top: 0; }
+  #W .sub:first-of-type { margin-top: 6px; }
+
+  #W .bubble { position: relative; margin: 10px 0 2px; background: var(--paper); border-radius: 14px; padding: 9px 12px; box-shadow: 0 0 0 1.5px var(--acc-soft); font: 400 13px/1.4 Inter; color: var(--ink); }
+  #W .bubble::before { content: ''; position: absolute; top: -7px; left: 22px; width: 12px; height: 12px; background: var(--paper); transform: rotate(45deg); box-shadow: -1.5px -1.5px 0 var(--acc-soft); }
+  #W .bubble b { display: block; font: 600 11px Inter; color: var(--acc); margin-bottom: 2px; }
+
+  #W .cardbox { background: var(--tile); border-radius: 16px; padding: 10px 12px; margin: 0 -12px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #W .cardbox .nm { padding-top: 0; font-size: 20px; }
+  #W .cardbox .st { font: 500 12px Inter; color: var(--ink2); margin-top: 2px; }
+  #W .cardbox .st.ok { color: var(--acc); font-weight: 600; }
+  #W .fbtn { height: 44px; min-width: 76px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--acc); color: #fff; font: 600 15px Inter; cursor: pointer; flex: none; }
+  #W .fbtn.off { background: transparent; color: var(--acc); box-shadow: inset 0 0 0 2px var(--acc-soft); }
+
+  #W .msg { margin: 6px 20px 14px; background: var(--tile); border-radius: var(--r-md); padding: 18px; }
+  #W .msg h2 { font: 500 24px/1.15 Fraunces, serif; }
+  #W .msg p { margin-top: 8px; font: 400 15px/1.45 Inter; color: var(--ink2); }
+
+  #W .bar { flex: none; padding: 14px 20px 22px; background: linear-gradient(to bottom, rgba(253,250,246,0), var(--paper) 22%); position: relative; z-index: 6; }
+  #W .main { height: 64px; border: 0; border-radius: 20px; background: var(--acc); color: #fff; font: 600 20px Inter; width: 100%; cursor: pointer; box-shadow: 0 10px 24px rgba(180,96,60,.35); display: block; }
+  #W .main:active { transform: scale(.985); }
+  #W .sec { height: 52px; border: 0; border-radius: 16px; background: var(--tile); color: var(--ink); font: 600 16px Inter; width: 100%; cursor: pointer; margin-top: 10px; }
+  #W .links { display: flex; justify-content: space-around; margin-top: 4px; }
+  #W .links button { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink2); font: 500 14px Inter; cursor: pointer; }
+
+  #W .toast { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: 999px; font: 500 13px Inter; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 60; }
+  #W .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Stato</span>
+    <button data-s="todo">Da fare</button>
+    <button data-s="doing">In corso</button>
+    <button data-s="done">Fatto</button>
+    <button data-s="rest">Riposo</button>
+    <button data-s="none">Nessuna scheda</button>
+    <button data-s="cardio">Cardio: ripristina</button>
+  </div>
+
+  <div class="phone" id="W">
+    <div class="sky"></div>
+
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+
+    <div class="top">
+      <button class="ibtn" data-a="back" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    </div>
+
+    <div class="col">
+      <div class="head" id="head"></div>
+      <div class="scroll" id="scroll"></div>
+      <div class="bar" id="bar"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1900); };
+
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  const LINK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 7H7a5 5 0 000 10h2M15 7h2a5 5 0 010 10h-2M8 12h8"/></svg>';
+  const RUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="4.5" r="2"/><path d="M8 21l3-6-3-3 2-5 4 2 3 3M11 15l4 2 1 4M10 7l-3 3"/></svg>';
+  const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11l6-6 6 6"/></svg>';
+
+  // ex: n, sets [label], note, done per stato
+  const EX = [
+    { n: 'Panca piana', info: '4×8 · 60 kg', chips: ['60×8','60×8','60×8','60×8'], last: 'Ultima volta 57,5×8', coach: true },
+    { ss: true, parts: [
+      { n: 'Croci ai cavi', info: '3×12 · 15 kg', chips: ['15×12','15×12','15×12'], last: 'Ultima volta 15×12' },
+      { n: 'Push-up', info: '3×max', chips: ['max','max','max'], last: 'Ultima volta corpo×12' } ] },
+    { n: 'Lento avanti manubri', info: '3×10 · 20 kg', chips: ['20×10','20×10','20×10'], last: 'Ultima volta 18×10' },
+    { n: 'Dip', info: '3×10', chips: ['corpo×10','corpo×10','corpo×10'], last: 'Ultima volta corpo×10' },
+  ];
+  // serie fatte per esercizio nello stato "in corso": panca 4, croci 2, push-up 1, resto 0
+  const DOING = { 'Panca piana': 4, 'Croci ai cavi': 2, 'Push-up': 1 };
+
+  let state = 'todo', cardioDone = false, secs = 23 * 60 + 41, tick = null;
+  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+  const doneOf = n => state === 'done' ? 99 : state === 'doing' ? (DOING[n] || 0) : 0;
+  const chipsHTML = (e, cur) => {
+    const d = doneOf(e.n);
+    return '<div class="chips">' + e.chips.map((c, i) => `<span class="chip${i < d ? ' d' : (cur === i ? ' c' : '')}">${c}</span>`).join('') + '</div>';
+  };
+
+  function stopsHTML() {
+    let curIdx = -1;
+    const stops = EX.map((x, i) => {
+      const names = x.ss ? x.parts.map(p => p.n) : [x.n];
+      const allDone = state === 'done' || (state === 'doing' && names.every(n => doneOf(n) >= (x.ss ? x.parts.find(p => p.n === n) : x).chips.length));
+      return { x, i, allDone };
+    });
+    if (state === 'doing') { const c = stops.find(s => !s.allDone); curIdx = c ? c.i : -1; }
+
+    let html = '';
+    stops.forEach(({ x, i, allDone }) => {
+      const cur = i === curIdx;
+      const cls = 'stop' + (allDone ? ' done' : '') + (cur ? ' cur' : '');
+      let inner;
+      if (x.ss) {
+        // prossima serie della superserie: chi ne ha fatte meno (a parita' il primo)
+        const d0 = doneOf(x.parts[0].n), d1 = doneOf(x.parts[1].n);
+        const nextEx = d1 < d0 ? 1 : 0;
+        inner = `<span class="ss">${LINK}Superserie</span>` + x.parts.map((p, k) =>
+          `<div class="sub"><div class="nm">${p.n}<small>${p.info}</small></div>${chipsHTML(p, cur && k === nextEx ? doneOf(p.n) : -1)}<div class="lastt">${p.last}</div></div>`).join('');
+      } else {
+        const d = doneOf(x.n);
+        inner = `<div class="nm">${x.n}<small>${x.info}</small></div>${chipsHTML(x, cur ? d : -1)}<div class="lastt">${x.last}</div>`;
+        if (x.coach && state === 'todo') inner += `<div class="bubble"><b>Il Coach</b>Prova 62,5 sulla panca se le prime due serie vanno lisce.</div>`;
+      }
+      html += `<div class="${cls}"><div class="dot">${allDone ? CHECK : ''}</div><div class="in">${inner}</div></div>`;
+    });
+    return { html, curIdx };
+  }
+
+  function cardioHTML() {
+    const done = cardioDone;
+    return `<div class="stop cardio${done ? ' done' : ''}" id="cstop"><div class="dot">${done ? CHECK : RUN}</div>
+      <div class="cardbox"><div><div class="nm">Corsa 5 km · 30 min</div>
+      <div class="st${done ? ' ok' : ''}">${done ? '✓ Cardio fatto' : 'Cardio · previsto oggi'}</div></div>
+      <button class="fbtn${done ? ' off' : ''}" data-a="cardio">${done ? 'Annulla' : 'Fatto'}</button></div></div>`;
+  }
+
+  function layoutLine() {
+    const path = $('path'); if (!path) return;
+    const stops = [...path.querySelectorAll('.stop')];
+    if (stops.length < 2) return;
+    const cy = s => s.offsetTop + 24;
+    const top = cy(stops[0]), end = cy(stops[stops.length - 1]);
+    const tr = path.querySelector('.track'), fl = path.querySelector('.fill');
+    tr.style.top = top + 'px'; tr.style.height = (end - top) + 'px';
+    fl.style.top = top + 'px';
+    let to = top;
+    if (state === 'done') to = end;
+    else if (state === 'doing') { const c = stops.find(s => s.classList.contains('cur')); to = c ? cy(c) : top; }
+    fl.style.height = (to - top) + 'px';
+  }
+
+  function render() {
+    document.querySelectorAll('#sim button[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === state));
+    const head = $('head'), sc = $('scroll'), bar = $('bar');
+    const date = '<div class="date">Mercoledì 3 dicembre</div>';
+    let h = '', s = '', b = '';
+
+    if (state === 'todo' || state === 'doing' || state === 'done') {
+      const st = stopsHTML();
+      if (state === 'todo') {
+        h = `${date}<div class="hrow"><h1>Push A</h1><span class="pill">~55 min</span></div>
+          <div class="meta">16 serie · ultima volta lun 1 dic · 52 min · 4.320 kg</div>`;
+        b = `<button class="main" data-a="start">Inizia allenamento</button>
+          <div class="links"><button data-a="move">Sposta a…</button><button data-a="plan">Cambia scheda</button><button data-a="rest">Oggi riposo</button></div>`;
+      } else if (state === 'doing') {
+        h = `${date}<div class="hrow"><h1>Push A</h1><span class="pill"><i></i><span id="chr">${mmss(secs)}</span></span></div>
+          <div class="meta"><b>7 / 16 serie</b> · ti manca poco più di mezz'ora</div>`;
+        b = `<button class="main" data-a="start">Riprendi</button>`;
+      } else {
+        h = `${date}<div class="hrow"><h1>Fatto, bravo</h1><span class="pill" style="color:var(--acc)">✓ Push A</span></div>
+          <div class="sumrow"><div><b>51<small> min</small></b><span>Durata</span></div><div><b>16<small>/16</small></b><span>Serie</span></div><div><b>4.500<small> kg</small></b><span>Volume</span></div></div>
+          <div class="delta">${UP}+180 kg rispetto a lunedì</div>`;
+        b = `<button class="main" data-a="review">Rivedi l'allenamento</button>`;
+      }
+      s = `<div class="path" id="path"><div class="track"></div><div class="fill"></div>${st.html}${cardioHTML()}</div>`;
+    } else if (state === 'rest') {
+      h = `${date}<div class="hrow"><h1>Giorno di recupero</h1></div><div class="meta">Il corpo cresce mentre riposi</div>`;
+      s = `<div class="msg"><h2>Oggi si riposa.</h2><p>Nessun obiettivo da inseguire: il recupero fa parte dell'allenamento. Se ti va, una corsa leggera resta qui sotto.</p></div>
+        <div class="path" id="path">${cardioHTML()}</div>`;
+      b = `<button class="main" data-a="start" style="background:var(--tile);color:var(--ink);box-shadow:none">Allenati comunque</button>
+        <div class="links"><button data-a="plan">Cambia scheda</button><button data-a="unrest">Annulla il riposo</button></div>`;
+    } else {
+      h = `${date}<div class="hrow"><h1>Nessuna scheda</h1></div><div class="meta">Per oggi non c'è niente in programma</div>`;
+      s = `<div class="msg"><h2>Da dove partiamo?</h2><p>Puoi creare una scheda con i tuoi esercizi, oppure chiedere al Coach di proporne una su misura. Ci vogliono due minuti.</p></div>`;
+      b = `<button class="main" data-a="create">Crea una scheda</button><button class="sec" data-a="coach">Chiedi al Coach</button>`;
+    }
+    head.innerHTML = h; sc.innerHTML = s; bar.innerHTML = b;
+    layoutLine();
+    clearInterval(tick);
+    if (state === 'doing') tick = setInterval(() => { secs++; const c = $('chr'); if (c) c.textContent = mmss(secs); }, 1000);
+  }
+
+  const MSG = {
+    back: 'Torni alla home',
+    start: 'Qui si apre l\'allenamento in corso (W1b)',
+    review: 'Qui si apre il dettaglio (W1b)',
+    move: 'Sposta a… (qui si sceglie il giorno)',
+    plan: 'Cambia scheda (qui si sceglie un\'altra scheda)',
+    rest: 'Oggi riposo: giornata segnata come recupero',
+    unrest: 'Riposo annullato',
+    create: 'Qui si crea una scheda',
+    coach: 'Qui si apre il Coach'
+  };
+
+  $('W').addEventListener('click', e => {
+    const el = e.target.closest('[data-a]'); if (!el) return;
+    const a = el.dataset.a;
+    if (a === 'cardio') { cardioDone = !cardioDone; render(); toast(cardioDone ? 'Cardio segnato come fatto' : 'Cardio di nuovo previsto'); return; }
+    if (a === 'rest') { state = 'rest'; render(); toast(MSG.rest); return; }
+    if (a === 'unrest') { state = 'todo'; render(); toast(MSG.unrest); return; }
+    if (MSG[a]) toast(MSG[a]);
+  });
+  $('sim').addEventListener('click', e => {
+    const s = e.target.dataset.s; if (!s) return;
+    if (s === 'cardio') { cardioDone = false; render(); return; }
+    state = s; render();
+    $('scroll').scrollTop = 0;
+  });
+  document.fonts && document.fonts.ready.then(layoutLine);
+  render();
+})();
+</script>
+</body>
+</html>

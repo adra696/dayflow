@@ -1,0 +1,145 @@
+# Pubblica su Supabase le migrazioni (supabase/migrations) e la Edge Function generate-feed.
+# PRIMA di attivarlo serve il setup una tantum di supabase/SETUP.md → "Deploy automatico (una tantum)":
+# le migrazioni di base sono già applicate a mano in produzione e vanno segnate come applicate con `migration repair`.
+#
+# Secret GitHub richiesti: SUPABASE_ACCESS_TOKEN (entrambi i job), SUPABASE_DB_PASSWORD (solo migrazioni).
+# CLI fissata alla versione con cui sono stati controllati i comandi (v3: i comandi remoti usano --remote=<ref>).
+name: Supabase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/functions/**'
+  workflow_dispatch:
+    inputs:
+      migrations:
+        description: 'Applica le migrazioni (db push)'
+        type: boolean
+        default: true
+      functions:
+        description: 'Pubblica la funzione generate-feed'
+        type: boolean
+        default: true
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+env:
+  PROJECT_REF: iqlxjazrshqzqrltkjoz
+  SUPABASE_CLI_VERSION: 3.5.0
+  # migrazioni già eseguite a mano prima del deploy automatico: devono risultare applicate in remoto
+  BASELINE_VERSIONS: >-
+    20261203000001 20261203000002 20261203000003 20261203000004
+    20261203000005 20261203000006 20261203000007
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      migrations: ${{ steps.diff.outputs.migrations }}
+      functions: ${{ steps.diff.outputs.functions }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_MIGRATIONS: ${{ inputs.migrations }}
+          IN_FUNCTIONS: ${{ inputs.functions }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "migrations=$IN_MIGRATIONS" >> "$GITHUB_OUTPUT"
+            echo "functions=$IN_FUNCTIONS" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # push: guarda quali cartelle sono cambiate (primo push del ramo / before sconosciuto → tutto)
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git ls-files supabase)
+          else
+            files=$(git diff --name-only "$BEFORE" "$AFTER")
+          fi
+          echo "$files" | grep -q '^supabase/migrations/' && m=true || m=false
+          echo "$files" | grep -q '^supabase/functions/' && f=true || f=false
+          echo "migrations=$m" >> "$GITHUB_OUTPUT"
+          echo "functions=$f" >> "$GITHUB_OUTPUT"
+          echo "migrazioni: $m · funzioni: $f"
+
+  migrations:
+    needs: changes
+    if: needs.changes.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - name: Controlla i secret
+        run: |
+          missing=""
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$SUPABASE_DB_PASSWORD" ] || missing="$missing SUPABASE_DB_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Mancano i secret GitHub:$missing. Database non toccato. Vedi supabase/SETUP.md → Deploy automatico (una tantum)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Stato delle migrazioni (locale / remoto)
+        run: |
+          set -o pipefail
+          supabase migration list --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" | tee "$RUNNER_TEMP/migrations.txt"
+
+      # Le migrazioni di base sono già in produzione: se il remoto non le conosce, db push le rieseguirebbe.
+      - name: Controlla che le migrazioni di base risultino applicate
+        run: |
+          bad=""
+          for v in $BASELINE_VERSIONS; do
+            # una riga applicata ha la versione sia nella colonna locale sia in quella remota
+            n=$(grep -E "(^|[^0-9])$v([^0-9]|$)" "$RUNNER_TEMP/migrations.txt" | head -n1 | grep -oE "(^|[^0-9])$v([^0-9]|$)" | wc -l)
+            [ "$n" -ge 2 ] || bad="$bad $v"
+          done
+          if [ -n "$bad" ]; then
+            echo "::error::Migrazioni di base non segnate come applicate in remoto:$bad. Nessun push fatto. Esegui prima 'supabase migration repair --status applied …' (supabase/SETUP.md → Deploy automatico)."
+            exit 1
+          fi
+          echo "Migrazioni di base: tutte applicate in remoto."
+
+      - name: Anteprima (dry run)
+        run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --skip-vault --dry-run
+
+      - name: Applica le migrazioni nuove
+        run: supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --skip-vault --yes
+
+  functions:
+    needs: changes
+    if: needs.changes.outputs.functions == 'true'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Controlla i secret
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Manca il secret GitHub SUPABASE_ACCESS_TOKEN. Funzione non pubblicata. Vedi supabase/SETUP.md → Deploy automatico (una tantum)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      # --use-api: bundle sul server di Supabase, senza Docker. --no-verify-jwt come in config.toml (il cron usa la chiave anon).
+      - name: Pubblica generate-feed
+        run: supabase functions deploy generate-feed --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes

@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Agente A3 · Foglio sopra l'app</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; overflow: clip; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  #W {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink); user-select: none; -webkit-user-select: none;
+  }
+  #W input { user-select: text; -webkit-user-select: text; }
+
+  #W .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #W .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #W .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+
+  #W .ibtn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--glass); color: var(--on-sky); display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); flex: none; }
+  #W .ibtn svg { width: 20px; height: 20px; }
+
+  #W .toast { position: absolute; left: 50%; bottom: 170px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: 999px; font: 500 13px Inter; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 80; }
+  #W .toast.on { opacity: 1; }
+
+  /* struttura chat */
+  #W .app { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: 54px; z-index: 5; }
+  #W .sky { position: absolute; left: 0; right: 0; top: 0; height: 200px; z-index: 1; pointer-events: none;
+    background: linear-gradient(180deg, #f7d9b8 0%, #f3c7a6 38%, rgba(243,199,166,0) 100%); }
+  #W .tb { position: relative; z-index: 6; flex: none; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; }
+  #W .who { display: flex; align-items: center; gap: 10px; }
+  #W .av { width: 36px; height: 36px; border-radius: 50%; background: var(--acc); color: #fff; display: grid; place-items: center; }
+  #W .av svg { width: 19px; height: 19px; }
+  #W .who b { display: block; font: 500 22px/1.05 Fraunces, serif; letter-spacing: -.3px; }
+  #W .who small { display: block; font: 500 12px Inter; color: var(--on-sky); margin-top: 1px; }
+
+  #W .log { position: relative; z-index: 5; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+    padding: 14px 20px 10px; display: flex; flex-direction: column; gap: 16px; }
+  #W .log::-webkit-scrollbar { display: none; }
+  #W .log > :first-child { margin-top: auto; }
+
+  #W .um { align-self: flex-end; max-width: 82%; background: var(--acc-soft); padding: 11px 15px; border-radius: 20px 20px 6px 20px; font: 400 16px/1.4 Inter; }
+  #W .am { align-self: stretch; }
+  #W .am .at { font: 400 16px/1.5 Inter; color: var(--ink); }
+  #W .pop { animation: pop .28s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px); } }
+
+  #W .acts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; align-items: flex-start; }
+  #W .acts.row { flex-direction: row; flex-wrap: wrap; }
+  #W .chip { display: flex; align-items: center; gap: 2px; min-height: 44px; max-width: 100%; padding: 0 14px; border-radius: 14px; background: var(--tile); font: 500 14px Inter; }
+  #W .chip .u { border: 0; background: none; color: var(--acc); font: 600 14px Inter; min-height: 44px; padding: 0 10px 0 12px; margin-right: -8px; cursor: pointer; }
+  #W .chip.off .t { text-decoration: line-through; color: var(--ink3); }
+  #W .chip .st { font: 500 12px Inter; color: var(--ink3); padding-left: 10px; }
+  #W .cbtn2 { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--acc); color: var(--acc); background: transparent; font: 600 14px Inter; cursor: pointer; }
+
+  #W .prop { margin-top: 10px; background: var(--tile); border-radius: var(--r-md); padding: 4px 14px 14px; }
+  #W .prop .ph { font: 600 11px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--ink3); padding: 10px 0 2px; }
+  #W .pr { display: flex; gap: 10px; align-items: center; min-height: 44px; font: 500 14px/1.35 Inter; border-bottom: 1px solid var(--line); }
+  #W .pr .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); flex: none; }
+  #W .pb { display: flex; gap: 8px; margin-top: 12px; }
+  #W .pb button { flex: 1; height: 48px; border-radius: 14px; border: 0; font: 600 15px Inter; cursor: pointer; }
+  #W .pb .ap { background: var(--acc); color: #fff; }
+  #W .pb .no { background: var(--paper); color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line); flex: .6; }
+  #W .pb .ap:disabled { opacity: .4; cursor: default; }
+
+  #W .dots { display: inline-flex; gap: 5px; align-items: center; height: 24px; }
+  #W .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); animation: dot 1.1s infinite; }
+  #W .dots i:nth-child(2) { animation-delay: .18s; }
+  #W .dots i:nth-child(3) { animation-delay: .36s; }
+  @keyframes dot { 0%, 70%, 100% { opacity: .25; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-4px); } }
+  #W .thk { display: flex; align-items: center; gap: 10px; font: 500 13px Inter; color: var(--ink3); }
+
+  #W .empty h2 { font: 500 34px/1.05 Fraunces, serif; letter-spacing: -1px; }
+  #W .empty p { margin-top: 8px; font: 400 16px/1.45 Inter; color: var(--ink2); }
+  #W .empty .eb { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; align-items: flex-start; }
+
+  #W .sugg { position: relative; z-index: 6; flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 6px 20px 8px; scrollbar-width: none; }
+  #W .sugg::-webkit-scrollbar { display: none; }
+  #W .sg { flex: none; height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font: 500 14px Inter; color: var(--ink2); cursor: pointer; white-space: nowrap; }
+  #W .sg:active { background: var(--tile); }
+  #W .is-empty .sugg.row { display: none; }
+
+  #W .comp { position: relative; z-index: 6; flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 14px 22px; background: var(--paper); }
+  #W .field { flex: 1; min-width: 0; height: 48px; border-radius: 24px; background: var(--tile); display: flex; align-items: center; padding: 0 2px 0 16px; }
+  #W .field input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: 0; font: 400 16px Inter; color: var(--ink); }
+  #W .field input::placeholder { color: var(--ink3); }
+  #W .mic { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #W .mic svg { width: 22px; height: 22px; }
+  #W .mic.rec { color: #fff; background: var(--alert); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  #W .send { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--acc); color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; box-shadow: 0 6px 16px rgba(180,96,60,.3); }
+  #W .send svg { width: 22px; height: 22px; }
+  /* home finta sotto */
+  #W .home { position: absolute; inset: 0; z-index: 1; filter: blur(2.5px); pointer-events: none; }
+  #W .home .cover { background: var(--sky); padding: 100px 24px 40px; }
+  #W .home .day { font: 600 13px Inter; color: var(--on-sky); }
+  #W .home h1 { font: 500 56px/.98 Fraunces, serif; letter-spacing: -1.8px; margin-top: 4px; }
+  #W .home .list { padding: 18px 24px; }
+  #W .home .li { display: flex; align-items: center; gap: 14px; min-height: 60px; border-bottom: 1px solid var(--line); font: 500 18px Fraunces, serif; }
+  #W .home .li i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ink3); flex: none; }
+  #W .dim { position: absolute; inset: 0; z-index: 6; background: rgba(43,33,28,.32); transition: opacity .25s; }
+  #W .dim.gone { opacity: 0; pointer-events: none; }
+
+  /* foglio */
+  #W .sheet3 { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--paper); border-radius: 28px 28px 0 0;
+    box-shadow: 0 -12px 40px rgba(43,33,28,.28); display: flex; flex-direction: column; overflow: hidden;
+    transition: height .3s cubic-bezier(.2,.8,.2,1), transform .3s cubic-bezier(.2,.8,.2,1); }
+  #W .sheet3.dragging { transition: none; }
+  #W .sheet3.closed { transform: translateY(105%); }
+  #W .hz { flex: none; height: 44px; display: grid; place-items: center; touch-action: none; cursor: grab; }
+  #W .hz:active { cursor: grabbing; }
+  #W .hz i { width: 44px; height: 5px; border-radius: 3px; background: var(--ink3); opacity: .6; }
+  #W .big { flex: none; margin: 0 16px; height: 60px; border-radius: 22px; background: var(--tile); display: flex; align-items: center; padding: 0 8px 0 18px; gap: 4px; }
+  #W .big input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: 0; font: 400 18px Inter; color: var(--ink); }
+  #W .big input::placeholder { color: var(--ink3); }
+  #W .big .mic { width: 44px; height: 44px; color: var(--acc); }
+  #W .big .send { width: 44px; height: 44px; box-shadow: none; }
+  #W .big .send svg { width: 20px; height: 20px; }
+  #W .sheet3 .sugg { padding: 10px 16px 6px; }
+  #W .sheet3 .log { padding: 8px 16px 110px; gap: 12px; }
+  #W .sheet3 .um { font-size: 15px; padding: 9px 13px; }
+  #W .sheet3 .am .at { font-size: 15px; line-height: 1.45; }
+  #W .sheet3 .empty h2 { font-size: 26px; }
+  #W .sheet3 .empty p { font-size: 15px; }
+
+  /* barra in basso */
+  #W .cap { position: absolute; left: 14px; right: 14px; bottom: 18px; height: 64px; z-index: 30; display: flex; gap: 10px; align-items: center; }
+  #W .pill { flex: 1; height: 64px; border-radius: 32px; background: rgba(255,255,255,.88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    box-shadow: 0 8px 28px rgba(43,33,28,.18), inset 0 0 0 1px var(--line); display: flex; align-items: center; justify-content: space-around; padding: 0 6px; }
+  #W .tab { width: 48px; height: 48px; border: 0; background: none; color: var(--ink3); display: grid; place-items: center; border-radius: 50%; cursor: pointer; }
+  #W .tab svg { width: 24px; height: 24px; }
+  #W .tab.cur { color: var(--ink); }
+  #W .fab { width: 64px; height: 64px; flex: none; border-radius: 50%; border: 0; background: rgba(255,255,255,.88); color: var(--acc); display: grid; place-items: center; cursor: pointer;
+    box-shadow: 0 8px 28px rgba(43,33,28,.18), inset 0 0 0 1px var(--line); transition: all .25s; }
+  #W .fab svg { width: 28px; height: 28px; }
+  #W .fab.on { background: var(--acc); color: #fff; box-shadow: 0 0 0 5px var(--acc-soft), 0 10px 26px rgba(180,96,60,.45); }
+  #W .toast { bottom: 100px; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Stato</span>
+    <button data-s="empty">Vuota</button>
+    <button data-s="conv" class="on">Conversazione</button>
+    <button data-s="think">Sta pensando</button>
+  </div>
+
+  <div class="phone" id="W">
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+    <div class="home" aria-hidden="true">
+      <div class="cover"><div class="day">Mercoledì 2 dic</div><h1>Buongiorno</h1></div>
+      <div class="list">
+        <div class="li"><i></i>Preparare la fattura</div>
+        <div class="li"><i></i>Comprare il regalo</div>
+        <div class="li"><i></i>Push A · palestra</div>
+      </div>
+    </div>
+    <div class="dim" id="dim"></div>
+
+    <div class="sheet3" id="sheet" role="dialog" aria-label="Assistente">
+      <div class="hz" id="hz" role="button" aria-label="Trascina per ingrandire"><i></i></div>
+      <div class="big">
+        <input id="inp" type="text" autocomplete="off" enterkeyhint="send" aria-label="Messaggio">
+        <button class="mic" data-mic aria-label="Microfono" id="micb"></button>
+        <button class="send" id="send" aria-label="Invia"></button>
+      </div>
+      <div class="sugg" id="sugg"></div>
+      <div class="log" id="log" role="log" aria-live="polite"></div>
+    </div>
+
+    <div class="cap">
+      <div class="pill" id="pill"></div>
+      <button class="fab on" id="fab" data-a="fab" aria-label="Apri o chiudi l'assistente"></button>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+(() => {
+  const AGENT_NAME = 'Flow';   // nome provvisorio: cambialo solo qui
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+
+  const I = {
+    send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11l6-6 6 6"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>'
+  };
+  const SUGG = ['Pianifica domani', "Com'è la settimana?", 'Aggiungi impegno'];
+
+  let uidn = 0;
+  const act = (label, extra = {}) => ({ id: 'a' + (++uidn), label, live: true, undone: false, armed: false, ...extra });
+
+  function buildConv() {
+    return [
+      { role: 'u', text: 'Domani dentista alle 10, e sposta la palestra a giovedì' },
+      { role: 'a', short: 'Fatto.', text: 'Fatto. Il dentista è in agenda e Push A passa a giovedì.', actions: [
+        act('📅 Dentista · gio 3 dic 10:00', { kind: 'cal', d: { day: 'GIO', num: '3', title: 'Dentista', sub: '10:00 – 11:00' } }),
+        act('↪️ Push A spostato · mer → gio', { kind: 'mov', d: { title: 'Push A', from: 'MER', fromN: '2', to: 'GIO', toN: '3' } }) ] },
+      { role: 'u', text: 'Oggi sono a pezzi, alleggerisci la giornata' },
+      { role: 'a', short: 'Ecco una giornata più leggera.', text: 'Ok, niente pressione. Ti propongo una giornata più leggera:', proposal: {
+        state: 'pending', title: 'Giornata più leggera',
+        items: [ { t: 'Sposta «Preparare la fattura» a domani', on: true }, { t: 'Salta «Lettura 20 min»', on: true }, { t: 'Tieni solo «Camminata» come abitudine', on: true } ],
+        done: act('✅ Giornata alleggerita · 3 modifiche', { kind: 'ok', d: { title: 'Giornata alleggerita', sub: '3 modifiche applicate' } }) } },
+      { role: 'u', text: "Com'è andata la settimana in palestra?" },
+      { role: 'a', short: 'Settimana buona.', text: 'Settimana buona: 3 allenamenti su 4, volume +6%. Sulla panca prova 62,5 kg: le ultime serie erano lisce.',
+        stats: [ { n: '3/4', l: 'allenamenti' }, { n: '+6%', l: 'volume' }, { n: '62,5', l: 'kg · panca' } ],
+        chips: [ { label: 'Proponi scheda', k: 'scheda' } ] }
+    ];
+  }
+
+  const chipHTML = a => `<div class="chip${a.undone ? ' off' : ''}"><span class="t">${esc(a.label)}</span>${
+    a.undone ? '<span class="st">Annullato</span>' : a.live ? `<button class="u" data-undo="${a.id}">Annulla</button>` : ''}</div>`;
+
+  function propChat(p, i) {
+    if (p.state === 'applied') return `<div class="acts">${chipHTML(p.done)}</div>`;
+    if (p.state === 'no') return `<div class="acts"><div class="chip off"><span class="t">${esc(p.title)}</span><span class="st">Non applicata</span></div></div>`;
+    return `<div class="prop"><div class="ph">Proposta · non ancora applicata</div>${p.items.map(it => `<div class="pr"><span class="dot"></span><span>${esc(it.t)}</span></div>`).join('')}
+      <div class="pb"><button class="ap" data-prop="apply:${i}">Applica</button><button class="no" data-prop="no:${i}">No</button></div></div>`;
+  }
+
+  function msgChat(m, i) {
+    if (m.role === 'u') return `<div class="um${m.fresh ? ' pop' : ''}">${esc(m.text)}</div>`;
+    let h = `<div class="am${m.fresh ? ' pop' : ''}"><div class="at">${esc(m.text)}</div>`;
+    if (m.actions) h += `<div class="acts">${m.actions.map(chipHTML).join('')}</div>`;
+    if (m.proposal) h += propChat(m.proposal, i);
+    if (m.chips) h += `<div class="acts row">${m.chips.map(c => `<button class="cbtn2" data-chip="${c.k}">${esc(c.label)}</button>`).join('')}</div>`;
+    return h + '</div>';
+  }
+  const thinkingHTML = () => `<div class="thk"><span class="dots"><i></i><i></i><i></i></span>${AGENT_NAME} sta pensando…</div>`;
+  const emptyBtns = () => `<div class="eb">${SUGG.map(s => `<button class="sg" data-sugg="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+
+  let V = null;
+
+  const HALF = 470, FULL = 736;
+  const TABS = [
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>'
+  ];
+  let h = HALF, open = true;
+
+  V = {
+    msg: msgChat,
+    thinking: thinkingHTML,
+    empty: () => `<div class="empty"><h2>Ciao, sono ${AGENT_NAME}.</h2><p>Scrivimi o dettami: giornata, impegni, palestra.</p></div>`,
+    placeholder: () => 'Cosa ti serve?',
+    action(a) {
+      if (a === 'fab') { open = !open; $('sheet').classList.toggle('closed', !open); $('fab').classList.toggle('on', open); $('dim').classList.toggle('gone', !open); }
+    },
+    init() {
+      $('micb').innerHTML = I.mic; $('send').innerHTML = I.send; $('fab').innerHTML = I.spark;
+      $('pill').innerHTML = TABS.map((t, i) => `<button class="tab${i === 0 ? ' cur' : ''}" aria-label="Scheda ${i + 1}">${t}</button>`).join('');
+      $('sugg').innerHTML = SUGG.map(s => `<button class="sg" data-sugg="${esc(s)}">${esc(s)}</button>`).join('');
+
+      const sh = $('sheet'), hz = $('hz'), ph = $('W');
+      const zoom = () => ph.getBoundingClientRect().width / ph.offsetWidth || 1;   // correzione zoom .7
+      const setH = v => { h = Math.max(HALF, Math.min(FULL, v)); sh.style.height = h + 'px'; };
+      setH(HALF);
+      let d = null;
+      hz.addEventListener('pointerdown', e => {
+        d = { y: e.clientY, h, moved: false, ly: e.clientY, lt: performance.now(), v: 0 };
+        hz.setPointerCapture(e.pointerId); sh.classList.add('dragging');
+      });
+      hz.addEventListener('pointermove', e => {
+        if (!d) return;
+        const dy = (e.clientY - d.y) / zoom();
+        if (Math.abs(dy) > 3) d.moved = true;
+        const t = performance.now();
+        if (t > d.lt) { d.v = (d.ly - e.clientY) / zoom() / (t - d.lt) * .6 + d.v * .4; d.ly = e.clientY; d.lt = t; }
+        setH(d.h - dy);
+      });
+      const end = () => {
+        if (!d) return;
+        sh.classList.remove('dragging');
+        if (!d.moved) setH(h > HALF + 10 ? HALF : FULL);
+        else setH(d.v > .35 ? FULL : d.v < -.35 ? HALF : (h > (HALF + FULL) / 2 ? FULL : HALF));
+        d = null;
+      };
+      hz.addEventListener('pointerup', end);
+      hz.addEventListener('pointercancel', end);
+    }
+  };
+
+  let msgs = [], thinking = false, busy = false, gen = 0;
+
+  function armAll() {
+    const arm = a => { if (a && a.live && !a.undone && !a.armed) { a.armed = true; setTimeout(() => { a.live = false; renderLog(); }, 5000); } };
+    msgs.forEach(m => { (m.actions || []).forEach(arm); if (m.proposal && m.proposal.state === 'applied') arm(m.proposal.done); });
+  }
+
+  function renderLog(stick) {
+    const log = $('log');
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60, st = log.scrollTop;
+    let h = msgs.length ? msgs.map((m, i) => V.msg(m, i)).join('') : V.empty();
+    if (thinking) h += V.thinking();
+    log.innerHTML = h;
+    log.scrollTop = (stick || near) ? log.scrollHeight : st;
+    msgs.forEach(m => { m.fresh = false; });
+    $('W').classList.toggle('is-empty', !msgs.length && !thinking);
+    armAll();
+  }
+
+  function setMode(s) {
+    gen++; busy = false;
+    if (s === 'empty') { msgs = []; thinking = false; }
+    else { msgs = buildConv(); thinking = s === 'think'; }
+    document.querySelectorAll('#sim button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+    renderLog(true);
+  }
+
+  function send(text) {
+    text = (text || '').trim();
+    if (!text || busy) return;
+    busy = true; const g = gen;
+    $('inp').value = '';
+    msgs.push({ role: 'u', text, fresh: true });
+    thinking = true; renderLog(true);
+    setTimeout(() => {
+      if (g !== gen) return;
+      thinking = false; busy = false;
+      msgs.push({ role: 'a', short: "Fatto, l'ho segnato.", text: "Fatto, l'ho segnato.", actions: [act('📝 Nota salvata', { kind: 'note', d: { title: 'Nota salvata', sub: 'Aggiunta alle tue note' } })], fresh: true });
+      renderLog(true);
+    }, 1200);
+  }
+
+  function findAct(id) {
+    for (const m of msgs) {
+      for (const a of (m.actions || [])) if (a.id === id) return a;
+      if (m.proposal && m.proposal.done.id === id) return m.proposal.done;
+    }
+    return null;
+  }
+
+  document.addEventListener('click', e => {
+    const s = e.target.closest('#sim [data-s]');
+    if (s) { setMode(s.dataset.s); return; }
+    if (!e.target.closest('#W')) return;
+    let el;
+    if ((el = e.target.closest('[data-undo]'))) {
+      const a = findAct(el.dataset.undo);
+      if (a) { a.undone = true; a.live = false; renderLog(); toast('Annullato'); }
+    } else if ((el = e.target.closest('[data-prop]'))) {
+      const [k, i] = el.dataset.prop.split(':'); const p = msgs[+i] && msgs[+i].proposal;
+      if (!p) return;
+      if (k === 'apply') {
+        const n = p.items.filter(x => x.on).length;
+        p.state = 'applied'; p.done.d.sub = n + (n === 1 ? ' modifica applicata' : ' modifiche applicate'); p.done.label = '✅ Giornata alleggerita · ' + n + (n === 1 ? ' modifica' : ' modifiche');
+        toast('Giornata alleggerita');
+      } else { p.state = 'no'; toast('Va bene, resta com’è'); }
+      renderLog();
+    } else if ((el = e.target.closest('[data-tog]'))) {
+      const [i, j] = el.dataset.tog.split(':').map(Number); const it = msgs[i].proposal.items[j];
+      it.on = !it.on; renderLog();
+    } else if ((el = e.target.closest('[data-chip]'))) {
+      toast('Scheda proposta: la trovi in Allenamenti');
+    } else if ((el = e.target.closest('[data-sugg]'))) {
+      send(el.dataset.sugg);
+    } else if ((el = e.target.closest('[data-mic]'))) {
+      el.classList.add('rec'); toast('Ti ascolto… (finto)');
+      clearTimeout(el.h); el.h = setTimeout(() => el.classList.remove('rec'), 2200);
+    } else if (e.target.closest('#send')) {
+      send($('inp').value); $('inp').focus();
+    } else if ((el = e.target.closest('[data-a]'))) {
+      const a = el.dataset.a;
+      if (a === 'back') toast('Torni alla home');
+      else if (a === 'new') { setMode('empty'); toast('Nuova conversazione'); }
+      else if (V.action) V.action(a, el);
+    }
+  });
+  $('inp').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send($('inp').value); } });
+  document.querySelectorAll('#W .sugg').forEach(r => r.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { r.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false }));
+  document.querySelectorAll('.agent-name').forEach(n => { n.textContent = AGENT_NAME; });
+  $('inp').placeholder = V.placeholder ? V.placeholder(AGENT_NAME) : 'Scrivi a ' + AGENT_NAME + '…';
+  if (V.init) V.init();
+  setMode('conv');
+
+})();
+</script>
+</body>
+</html>

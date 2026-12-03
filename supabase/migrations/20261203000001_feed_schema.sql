@@ -97,6 +97,3 @@ revoke insert, update, delete on public.feed_runs from anon, authenticated;
 -- Genera un segreto casuale e lo mette nel Vault (solo se non esiste già).
 select vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'feed_cron_secret')
 where not exists (select 1 from vault.secrets where name = 'feed_cron_secret');
-
--- Mostra il segreto: copialo, serve al passo 3 (FEED_CRON_SECRET).
-select decrypted_secret as feed_cron_secret from vault.decrypted_secrets where name = 'feed_cron_secret';

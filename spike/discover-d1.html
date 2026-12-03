@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Discover D1 · Giornale del mattino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  button { font-family: inherit; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; zoom: .7; flex: none; }
+  .scroll { flex: 1; overflow-y: auto; padding: 0; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .tap { cursor: pointer; user-select: none; }
+
+  #D1 {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --bar-bg: rgba(253,250,246,.72); --bar-edge: rgba(255,255,255,.7); --bar-shadow: 0 10px 30px rgba(90,45,20,.16);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--sky); color: var(--ink);
+  }
+
+  /* testata */
+  #D1 .sky { padding: 58px 0 30px; position: relative; }
+  #D1 .gear { position: absolute; top: 56px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sky); opacity: .8; border: 0; background: none; }
+  #D1 .gear svg { width: 22px; height: 22px; }
+  #D1 .sky-t { padding: 0 20px; }
+  #D1 .date { font-size: 14px; color: var(--on-sky); font-weight: 500; }
+  #D1 .hello { font: 400 38px/1.08 Fraunces, serif; letter-spacing: -1px; margin-top: 4px; white-space: nowrap; }
+  #D1 .chips { display: flex; gap: 8px; margin-top: 18px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  #D1 .chips::-webkit-scrollbar { display: none; }
+  #D1 .chip { flex: none; white-space: nowrap; border: 0; background: var(--glass); color: var(--ink); border-radius: 999px; min-height: 44px; padding: 0 16px;
+    font-size: 14px; font-weight: 500; cursor: pointer; transition: background .2s, color .2s; scroll-snap-align: start; }
+  #D1 .chip.on { background: var(--ink); color: var(--paper); }
+  #D1 .chip .nb { font: 600 12px Inter; opacity: .6; margin-left: 4px; }
+
+  /* foglio */
+  #D1 .sheet { background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 26px 20px 140px; min-height: 620px; }
+  #D1 .kick { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); padding-bottom: 12px; border-bottom: 2px solid var(--ink); margin-bottom: 18px; }
+  #D1 .badge { display: inline-flex; align-items: center; gap: 6px; background: var(--acc-soft); color: var(--acc); border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 600; }
+  #D1 .lead { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 22px; }
+  #D1 .lead h2 { font: 500 30px/1.14 Fraunces, serif; letter-spacing: -.6px; margin: 12px 0 10px; }
+  #D1 .lead p.sum { font-size: 16px; line-height: 1.65; color: var(--ink2); }
+  #D1 .why { background: var(--tile); border-radius: var(--r-md); padding: 14px 16px; margin-top: 16px; }
+  #D1 .why b { display: block; font-size: 12px; font-weight: 600; color: var(--acc); margin-bottom: 4px; }
+  #D1 .why span { font-size: 15px; line-height: 1.5; color: var(--ink); }
+  #D1 .meta { font-size: 13px; color: var(--ink3); margin-top: 14px; line-height: 1.4; }
+  #D1 .meta .n { color: var(--ink2); font-weight: 500; }
+  #D1 h3 { font: 500 22px Fraunces, serif; margin: 30px 0 4px; display: flex; align-items: baseline; gap: 10px; }
+  #D1 h3 small { font: 500 12px Inter; color: var(--ink3); }
+  #D1 .row { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; cursor: pointer; padding: 14px 0; min-height: 64px; transition: opacity .25s; }
+  #D1 .row + .row, #D1 h3 + .row { border-top: 1px solid var(--line); }
+  #D1 h3 + .row { border-top: 0; }
+  #D1 .row .rt { font-size: 16px; line-height: 1.35; font-weight: 500; }
+  #D1 .row .meta { margin-top: 5px; }
+  #D1 .row:active, #D1 .lead:active { opacity: .7; }
+  #D1 .read { opacity: .5; }
+  #D1 .read .rt::after, #D1 .lead.read .meta::after { content: ' · letta'; font-weight: 400; font-size: 13px; color: var(--ink3); }
+  #D1 .lead.read .meta::after { content: ' · letta'; }
+  #D1 .empty { text-align: center; padding: 40px 10px; font: 400 19px Fraunces, serif; color: var(--ink2); }
+
+  /* fine pagina */
+  #D1 .end { text-align: center; padding: 40px 0 10px; border-top: 1px solid var(--line); margin-top: 30px; }
+  #D1 .end p { font: 400 22px Fraunces, serif; color: var(--ink); }
+  #D1 .end small { display: block; font-size: 14px; color: var(--ink3); margin-top: 6px; }
+  #D1 .more { margin-top: 18px; border: 1.5px solid var(--line); background: transparent; color: var(--ink2); border-radius: 999px; min-height: 44px; padding: 0 22px; font-size: 15px; font-weight: 500; cursor: pointer; }
+
+  /* barra di stato */
+  #D1 .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 6; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #D1 .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #D1 .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+  #D1 .statusbar svg { display: block; }
+
+  /* banda compatta */
+  #D1 .mini { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; visibility: hidden; height: 100px; padding-top: 54px; justify-content: center; align-items: flex-start; pointer-events: none; }
+  #D1 .mini::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: var(--band-p, 0);
+    background: linear-gradient(to bottom, rgba(243,199,166,1) 0, rgba(243,199,166,.97) 55%, rgba(243,199,166,0) 100%); }
+  #D1.scrolled .mini { visibility: visible; }
+  #D1 .mini-t { opacity: var(--mini-p, 0); font-size: 13px; font-weight: 500; color: var(--ink); padding: 6px 14px; border-radius: 999px; background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+
+  #D1 .toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 40; }
+  #D1 .toast.on { opacity: 1; }
+
+  /* barra in basso */
+  #D1 .tb { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 4; }
+  #D1 .tb-pill, #D1 .tb-more { background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+  #D1 .tb-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 32px; padding: 0 5px; }
+  #D1 .tb-i { border: 0; background: transparent; color: var(--ink3); font: 500 11px Inter; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex: 1; height: 54px; min-width: 0; border-radius: 27px; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  #D1 .tb-i svg { width: 24px; height: 24px; }
+  #D1 .tb-i.cur { color: var(--acc); background: var(--acc-soft); }
+  #D1 .tb-more { width: 64px; height: 64px; border-radius: 50%; border: 0; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #D1 .tb-more svg { width: 24px; height: 24px; }
+  #D1 .tb svg .fill { fill: currentColor; opacity: 0; transition: opacity .2s; }
+  #D1 .tb-i.cur svg .fill { opacity: .22; }
+  #D1 .tb-i.cur svg { stroke-width: 2; }
+
+  /* ===== articolo: foglio dal basso ===== */
+  #D1 .scrim { position: absolute; inset: 0; z-index: 20; background: rgba(43,33,28,.45); opacity: 0; pointer-events: none; }
+  #D1 .scrim.on { pointer-events: auto; }
+  #D1 .art { position: absolute; left: 0; right: 0; bottom: 0; top: 48px; z-index: 30; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0;
+    display: flex; flex-direction: column; transform: translateY(105%); visibility: hidden; box-shadow: 0 -10px 40px rgba(43,33,28,.25); }
+  #D1 .art.open { visibility: visible; }
+  #D1 .art-head { flex: none; position: relative; height: 52px; touch-action: none; cursor: grab; }
+  #D1 .grip { position: absolute; left: 50%; top: 10px; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--line); }
+  #D1 .art-x { position: absolute; right: 8px; top: 4px; width: 44px; height: 44px; border: 0; background: none; color: var(--ink2); font-size: 20px; cursor: pointer; display: grid; place-items: center; }
+  #D1 .art-body { flex: 1; overflow-y: auto; padding: 0 22px 60px; scrollbar-width: none; }
+  #D1 .art-body::-webkit-scrollbar { display: none; }
+  #D1 .art h1 { font: 500 29px/1.15 Fraunces, serif; letter-spacing: -.5px; margin: 12px 0 8px; }
+  #D1 .art .meta { margin-top: 0; }
+  #D1 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 6px; }
+  #D1 .tool { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--tile); color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .2s, color .2s; }
+  #D1 .tool.on { background: var(--ink); color: var(--paper); }
+  #D1 .tool.ic { padding: 0; width: 44px; font-size: 18px; }
+  #D1 .tl { background: var(--tile); border-radius: var(--r-md); padding: 16px 18px; margin: 18px 0 8px; }
+  #D1 .tl b { display: block; font: 500 17px Fraunces, serif; margin-bottom: 8px; }
+  #D1 .tl ul { list-style: none; }
+  #D1 .tl li { position: relative; padding-left: 18px; font-size: 15px; line-height: 1.5; margin-top: 7px; }
+  #D1 .tl li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+  #D1 .art h2 { font: 500 21px/1.25 Fraunces, serif; margin: 26px 0 8px; }
+  #D1 .art p.t { font-size: 16px; line-height: 1.65; color: var(--ink); margin-top: 12px; }
+  #D1 .srcs { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+  #D1 .srcs b { font-size: 12px; font-weight: 600; color: var(--ink3); letter-spacing: .08em; text-transform: uppercase; }
+  #D1 .srcs a { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+  #D1 .srcs a span { font-size: 13px; color: var(--ink3); }
+</style>
+</head>
+<body>
+  <div class="phone" id="D1"><div class="scroll" id="scroll">
+    <div class="sky">
+      <button class="gear tap" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <div class="sky-t">
+        <div class="date">mercoledì 2 dicembre</div>
+        <div class="hello">Il tuo giornale</div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="sheet" id="sheet"></div>
+  </div>
+
+  <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+  </span></div>
+  <div class="mini" aria-hidden="true"><span class="mini-t">Il tuo giornale · 2 dicembre</span></div>
+  <div class="toast" id="toast"></div>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="art" id="art" role="dialog" aria-modal="true" aria-label="Articolo">
+    <div class="art-head" id="arthead"><div class="grip"></div><button class="art-x" id="artx" aria-label="Chiudi">✕</button></div>
+    <div class="art-body" id="artbody"></div>
+  </section>
+
+  <nav class="tb">
+    <div class="tb-pill">
+      <button class="tb-i" data-n="Oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v1.8M12 19.7v1.8M2.5 12h1.8M19.7 12h1.8M5.3 5.3l1.3 1.3M17.4 17.4l1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/></svg><span>Oggi</span></button>
+      <button class="tb-i" data-n="Pianifica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="5" y="3" width="14" height="18" rx="3.5"/><rect x="5" y="3" width="14" height="18" rx="3.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg><span>Pianifica</span></button>
+      <button class="tb-i cur" data-n="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+      <button class="tb-i" data-n="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+    </div>
+    <button class="tb-more" title="Altre schermate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+  </nav>
+  </div>
+
+<script>
+  const D1 = document.getElementById('D1');
+  const $ = id => document.getElementById(id);
+  const TOPICS = [
+    { id: 'ai', e: '🤖', l: 'AI' }, { id: 'pol', e: '🏛️', l: 'Politica' }, { id: 'sci', e: '🧪', l: 'Scienza' },
+    { id: 'cal', e: '⚽', l: 'Calcio' }, { id: 'eco', e: '💰', l: 'Economia' }
+  ];
+  const topic = id => TOPICS.find(t => t.id === id);
+
+  // notizie finte (ordine = importanza; la prima è la notizia grande)
+  const NEWS = [
+    { id: 'n1', t: 'ai', title: 'L’Europa approva le regole sui modelli di AI più potenti: obblighi di test e trasparenza da giugno',
+      sum: 'Il Parlamento europeo ha dato il via libera definitivo al pacchetto che impone ai grandi modelli di intelligenza artificiale valutazioni di sicurezza indipendenti e un resoconto pubblico dei dati usati per l’addestramento. Le aziende avranno sei mesi per adeguarsi.',
+      why: 'Cambia cosa potranno offrire in Europa gli assistenti AI che usi ogni giorno, e come verranno spiegati i loro limiti.',
+      src: 'Il Sole 24 Ore', n: 3, h: 2, srcs: ['Il Sole 24 Ore', 'ANSA', 'Reuters'],
+      tl: ['Via libera definitivo del Parlamento europeo al pacchetto sui modelli di AI più grandi.', 'Obbligo di test di sicurezza esterni e di un riepilogo pubblico dei dati di addestramento.', 'Le aziende hanno tempo fino a giugno per adeguarsi, multe fino al 3% del fatturato.'],
+      body: [['Cosa prevede', 'Le nuove regole si applicano ai modelli che superano una certa soglia di potenza di calcolo. Chi li mette sul mercato europeo dovrà farli valutare da laboratori indipendenti e pubblicare una scheda che descrive limiti noti, usi vietati e categorie di dati utilizzati.', 'Per i modelli più piccoli e per quelli open source usati nella ricerca sono previsti obblighi più leggeri, pensati per non frenare università e start-up.'], ['Le reazioni', 'Le associazioni dei consumatori parlano di un passo avanti, mentre alcune aziende del settore avvertono che i tempi sono stretti. La Commissione ha promesso linee guida entro marzo per chiarire i punti ancora vaghi.']] },
+    { id: 'n2', t: 'ai', title: 'Un nuovo assistente vocale gira interamente sul telefono, senza connessione',
+      sum: 'Un laboratorio italiano presenta un modello compatto che trascrive e riassume le conversazioni direttamente sul dispositivo.',
+      why: 'Meno dati inviati online e risposte più veloci anche senza rete.',
+      src: 'Wired Italia', n: 2, h: 5, srcs: ['Wired Italia', 'Il Post'],
+      tl: ['Il modello pesa meno di 2 GB e funziona su telefoni dal 2023 in poi.', 'Trascrive e riassume senza inviare audio ai server.', 'Disponibile in beta da gennaio, in italiano e inglese.'],
+      body: [['Come funziona', 'Il sistema usa una versione molto compressa di un modello linguistico, addestrata per capire il parlato in condizioni rumorose. Il telefono non invia nulla fuori: l’audio resta in memoria solo il tempo della trascrizione.'], ['Limiti', 'Sui testi lunghi la qualità resta inferiore ai modelli online, e la batteria si scarica più in fretta durante l’uso prolungato. I ricercatori dicono di lavorare su entrambi i punti.']] },
+    { id: 'n3', t: 'ai', title: 'Le scuole sperimentano tutor AI: i primi risultati su 40 classi',
+      sum: 'Dopo un trimestre di prova, gli studenti che hanno usato un tutor digitale per i compiti di matematica migliorano leggermente, ma solo se l’insegnante guida l’uso.',
+      why: 'Mostra quando l’AI aiuta davvero a studiare e quando rischia di fare il lavoro al posto tuo.',
+      src: 'Corriere della Sera', n: 2, h: 9, srcs: ['Corriere della Sera', 'Orizzonte Scuola'],
+      tl: ['40 classi coinvolte per un trimestre.', 'Miglioramento medio contenuto nei test di matematica.', 'Gli effetti migliori dove l’insegnante imposta come usare lo strumento.'],
+      body: [['I numeri', 'Il gruppo che ha usato il tutor ha guadagnato in media quattro punti in più nelle verifiche finali. Un dato modesto ma costante, più evidente tra gli studenti che partivano da risultati bassi.'], ['Cosa dicono i docenti', 'Molti insegnanti riferiscono che il tutor funziona se si limita a dare indizi e non soluzioni. Dove lo strumento rispondeva direttamente, l’impegno degli studenti è calato.']] },
+    { id: 'n4', t: 'pol', title: 'Legge di bilancio, la maggioranza trova l’accordo sul taglio del cuneo fiscale',
+      sum: 'Dopo una notte di trattative, l’intesa sul taglio per i redditi medio-bassi. Resta aperto il capitolo pensioni, rinviato al passaggio al Senato.',
+      why: 'Decide quanto resta in busta paga da gennaio per milioni di lavoratori.',
+      src: 'la Repubblica', n: 4, h: 3, srcs: ['la Repubblica', 'ANSA', 'Il Fatto Quotidiano', 'Sky TG24'],
+      tl: ['Accordo di maggioranza sul taglio del cuneo fiscale.', 'Beneficio più marcato sotto i 35.000 euro di reddito.', 'Il tema pensioni slitta al passaggio al Senato.'],
+      body: [['L’intesa', 'Il testo prevede una riduzione dei contributi a carico dei lavoratori, finanziata in parte con tagli ai bonus e in parte con maggiori entrate. Il governo stima un guadagno tra 20 e 60 euro al mese a seconda del reddito.'], ['Cosa manca', 'Le opposizioni criticano la copertura, giudicata fragile. Sulle pensioni le posizioni dei partiti restano distanti e l’esame slitta a metà mese.']] },
+    { id: 'n5', t: 'pol', title: 'Vertice europeo sull’energia: più interconnessioni tra le reti nazionali',
+      sum: 'I leader chiedono di accelerare i collegamenti elettrici tra paesi per ridurre i prezzi e gli sprechi di energia rinnovabile.',
+      why: 'Può incidere sulle bollette dei prossimi anni.',
+      src: 'ANSA', n: 2, h: 6, srcs: ['ANSA', 'Euronews'],
+      tl: ['Più cavi e collegamenti tra reti elettriche nazionali.', 'Obiettivo: usare meglio l’energia rinnovabile prodotta in eccesso.', 'Un piano di finanziamento sarà discusso in primavera.'],
+      body: [['Perché serve', 'Oggi in alcune ore l’energia solare e eolica viene sprecata perché la rete locale non riesce ad assorbirla, mentre in altri paesi i prezzi salgono. Più collegamenti permetterebbero di spostarla dove serve.'], ['Tempi', 'I progetti richiedono anni, ma la dichiarazione finale impegna i governi a semplificare le autorizzazioni per le opere considerate prioritarie.']] },
+    { id: 'n6', t: 'sci', title: 'Il telescopio spaziale individua vapore acqueo nell’atmosfera di un pianeta roccioso',
+      sum: 'Un team internazionale ha rilevato tracce chiare di vapore acqueo attorno a un pianeta grande poco più della Terra, a 40 anni luce da noi.',
+      why: 'È uno dei primi indizi concreti sulle atmosfere di pianeti simili al nostro.',
+      src: 'Focus', n: 3, h: 4, srcs: ['Focus', 'Le Scienze', 'Nature News'],
+      tl: ['Vapore acqueo rilevato in un pianeta roccioso a 40 anni luce.', 'Il segnale è netto ma non prova la presenza di oceani.', 'Nuove osservazioni previste nei prossimi mesi.'],
+      body: [['La scoperta', 'Osservando il pianeta mentre passa davanti alla sua stella, gli astronomi hanno misurato come cambia la luce attraversando l’atmosfera. Il profilo corrisponde a quello del vapore acqueo.'], ['Cautela', 'Il pianeta è molto più caldo della Terra, quindi non è un candidato alla vita. Ma dimostra che gli strumenti riescono a leggere atmosfere sottili, aprendo la strada a bersagli più temperati.']] },
+    { id: 'n7', t: 'sci', title: 'Sonno e memoria: dormire dopo aver studiato rafforza i ricordi più del ripasso serale',
+      sum: 'Uno studio su 300 volontari confronta chi ripassa fino a tardi con chi va a letto presto dopo una sola lettura.',
+      why: 'Un motivo scientifico per smettere di studiare a notte fonda.',
+      src: 'Le Scienze', n: 2, h: 11, srcs: ['Le Scienze', 'Il Post'],
+      tl: ['300 volontari, due modi di prepararsi a un test.', 'Chi dorme almeno sette ore ricorda di più il giorno dopo.', 'Il ripasso breve la mattina aiuta ancora.'],
+      body: [['Lo studio', 'I ricercatori hanno misurato quanti elementi di una lista i partecipanti ricordavano dopo ventiquattro ore. Chi aveva dormito a sufficienza ne ricordava in media un quarto in più.'], ['Consiglio pratico', 'Gli autori suggeriscono di dividere lo studio in sessioni brevi e di lasciare un ripasso leggero per la mattina seguente.']] },
+    { id: 'n8', t: 'cal', title: 'Serie A, l’Inter vince il derby e allunga in classifica',
+      sum: 'Gol di rigore nel finale e portiere decisivo: i nerazzurri conquistano tre punti pesanti nella serata di San Siro.',
+      why: 'Il distacco dalle inseguitrici sale a cinque punti a metà stagione.',
+      src: 'La Gazzetta dello Sport', n: 3, h: 7, srcs: ['La Gazzetta dello Sport', 'Corriere dello Sport', 'Sky Sport'],
+      tl: ['Derby deciso da un rigore all’85°.', 'Tre parate importanti del portiere nel secondo tempo.', 'Classifica: distacco di cinque punti sulla seconda.'],
+      body: [['La partita', 'Primo tempo equilibrato, poi la squadra di casa ha preso il controllo. Il rigore, concesso dopo la revisione al video, ha sbloccato un match che sembrava destinato allo zero a zero.'], ['Prossimo turno', 'Sabato i nerazzurri ricevono una squadra di bassa classifica, mentre le rivali dirette si affrontano tra loro.']] },
+    { id: 'n9', t: 'cal', title: 'Champions League: sorteggio degli ottavi, due italiane evitano le big',
+      sum: 'Il sorteggio manda Napoli e Atalanta contro avversarie alla portata, mentre una grande europea incontra i campioni in carica.',
+      why: 'Cambiano le speranze di vedere più italiane ai quarti.',
+      src: 'Sky Sport', n: 2, h: 20, srcs: ['Sky Sport', 'La Gazzetta dello Sport'],
+      tl: ['Sorteggio favorevole per Napoli e Atalanta.', 'Sfida di cartello tra due big già agli ottavi.', 'Le partite d’andata a febbraio.'],
+      body: [['Gli abbinamenti', 'Per il Napoli un avversario di media fascia, per l’Atalanta una squadra reduce da un girone difficile. Le due italiane giocheranno il ritorno in casa.'], ['Le date', 'Andata a metà febbraio, ritorno a marzo. Il calendario definitivo sarà pubblicato entro la settimana.']] },
+    { id: 'n10', t: 'eco', title: 'Inflazione in calo, la banca centrale lascia i tassi invariati',
+      sum: 'Il consiglio ha confermato i tassi e indicato che eventuali tagli arriveranno solo con dati stabili nei prossimi mesi.',
+      why: 'Influisce sulle rate dei mutui a tasso variabile e sui rendimenti dei risparmi.',
+      src: 'Il Sole 24 Ore', n: 3, h: 8, srcs: ['Il Sole 24 Ore', 'Reuters', 'Milano Finanza'],
+      tl: ['Tassi invariati dopo la riunione del consiglio.', 'L’inflazione scende sotto il 2,5%.', 'Possibili tagli in primavera se i dati restano buoni.'],
+      body: [['La decisione', 'La banca centrale ha scelto la prudenza: l’inflazione scende, ma i prezzi dei servizi restano alti e i salari crescono ancora a un ritmo sostenuto.'], ['Per le famiglie', 'Chi ha un mutuo a tasso variabile non vedrà cambiamenti nella rata nel breve periodo. I tassi sui conti deposito potrebbero ridursi gradualmente.']] },
+    { id: 'n11', t: 'eco', title: 'Bollette, a dicembre il prezzo del gas scende per il terzo mese di fila',
+      sum: 'Secondo l’autorità di settore, la componente energia cala del 4% rispetto a novembre per i clienti nel mercato tutelato.',
+      why: 'Un piccolo respiro per le famiglie nei mesi più freddi.',
+      src: 'ANSA', n: 2, h: 13, srcs: ['ANSA', 'Il Messaggero'],
+      tl: ['Gas in calo del 4% su novembre.', 'Terzo ribasso consecutivo.', 'Le tariffe dell’elettricità restano stabili.'],
+      body: [['Il dato', 'Il calo è legato a scorte europee più alte della media e a un autunno mite. Per una famiglia tipo il risparmio stimato è di pochi euro al mese.'], ['Cosa aspettarsi', 'Se l’inverno resterà senza ondate di freddo, i prezzi potrebbero rimanere stabili fino a febbraio.']] }
+  ];
+  // "Altre notizie": appaiono al tocco del pulsante
+  const EXTRA = [
+    { id: 'x1', t: 'sci', title: 'Un nuovo materiale per batterie promette il doppio dell’autonomia', src: 'Focus', n: 2, h: 15, sum: 'Un gruppo di ricerca presenta un elettrodo che dura più cicli di ricarica senza degradarsi.', why: 'Potrebbe allungare la vita di telefoni e auto elettriche.' },
+    { id: 'x2', t: 'ai', title: 'Come riconoscere un testo scritto da un’AI: gli strumenti sono ancora inaffidabili', src: 'Il Post', n: 2, h: 16, sum: 'Un test su dieci rilevatori mostra errori frequenti, soprattutto sui testi di studenti non madrelingua.', why: 'Meglio non fidarsi ciecamente di questi strumenti.' },
+    { id: 'x3', t: 'eco', title: 'Smart working: sempre più aziende italiane scelgono due giorni a settimana', src: 'Il Sole 24 Ore', n: 2, h: 18, sum: 'Il modello ibrido diventa la regola nelle imprese medio-grandi, con orari concordati per team.', why: 'Racconta come cambia la routine di lavoro.' }
+  ];
+  const ALL = () => [...NEWS, ...extraShown];
+  let extraShown = [];
+
+  const read = new Set(['n5']);
+  const saved = new Set(['n6']);
+  const voted = {};
+  let filter = 'all';
+
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const ago = h => h < 1 ? 'ora' : h < 24 ? h + ' h fa' : 'ieri';
+  const metaHTML = n => `${esc(n.src)} · <span class="n">${n.n} fonti</span> · ${ago(n.h)}`;
+  const rowMeta = n => `${esc(n.src)} · ${n.h} h`;
+  const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1500); };
+
+  function chipsHTML() {
+    const items = [{ id: 'all', e: '', l: 'Tutto' }, ...TOPICS, { id: 'saved', e: '📌', l: 'Salvati' }];
+    $('chips').innerHTML = items.map(c => {
+      const nb = c.id === 'saved' ? `<span class="nb">${saved.size}</span>` : '';
+      return `<button class="chip${filter === c.id ? ' on' : ''}" data-f="${c.id}">${c.e ? c.e + ' ' : ''}${c.l}${nb}</button>`;
+    }).join('');
+  }
+
+  function rowHTML(n) { return `<button class="row${read.has(n.id) ? ' read' : ''}" data-id="${n.id}"><div class="rt">${esc(n.title)}</div><div class="meta">${rowMeta(n)}</div></button>`; }
+  function leadHTML(n) {
+    const t = topic(n.t);
+    return `<button class="lead${read.has(n.id) ? ' read' : ''}" data-id="${n.id}">
+      <span class="badge">${t.e} ${t.l}</span>
+      <h2>${esc(n.title)}</h2>
+      <p class="sum">${esc(n.sum)}</p>
+      <div class="why"><b>Perché conta</b><span>${esc(n.why)}</span></div>
+      <div class="meta">${metaHTML(n)}</div></button>`;
+  }
+
+  function renderSheet() {
+    const list = ALL();
+    let html = `<div class="kick"><span>Edizione del mattino</span><span>${list.filter(n => !read.has(n.id)).length} da leggere</span></div>`;
+    if (filter === 'saved') {
+      const s = list.filter(n => saved.has(n.id));
+      html += s.length ? s.map(rowHTML).join('') : '<div class="empty">Nessuna notizia salvata.<br>Tocca 📌 dentro un articolo.</div>';
+    } else if (filter === 'all') {
+      html += leadHTML(list[0]);
+      TOPICS.forEach(t => {
+        const rows = list.slice(1).filter(n => n.t === t.id);
+        if (rows.length) html += `<h3>${t.e} ${t.l} <small>${rows.length} ${rows.length === 1 ? 'notizia' : 'notizie'}</small></h3>` + rows.map(rowHTML).join('');
+      });
+    } else {
+      const f = list.filter(n => n.t === filter);
+      html += f.length ? leadHTML(f[0]) + (f.length > 1 ? `<h3>Ancora su ${topic(filter).l} <small>${f.length - 1}</small></h3>` + f.slice(1).map(rowHTML).join('') : '') : '<div class="empty">Niente di nuovo qui.</div>';
+    }
+    if (filter !== 'saved') {
+      html += `<div class="end"><p>Hai letto tutto per oggi ☕</p><small>Il resto può aspettare domani.</small>${extraShown.length ? '' : '<button class="more" id="more">Altre notizie</button>'}</div>`;
+    }
+    $('sheet').innerHTML = html;
+  }
+
+  /* ---- chip, righe, altre notizie ---- */
+  $('chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    filter = b.dataset.f; chipsHTML(); renderSheet();
+    $('scroll').scrollTo({ top: Math.min($('scroll').scrollTop, 0), behavior: 'auto' });
+    $('chips').querySelector('.on').scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  });
+  $('sheet').addEventListener('click', e => {
+    if (e.target.id === 'more') { extraShown = EXTRA.slice(); renderSheet(); toast('3 notizie in più'); return; }
+    const r = e.target.closest('[data-id]'); if (r) openArt(r.dataset.id);
+  });
+
+  /* ---- articolo ---- */
+  let cur = null, speaking = false, followed = new Set(), animOpen = null;
+  const scaleK = () => D1.getBoundingClientRect().height / D1.offsetHeight || 1;
+
+  function artHTML(n) {
+    const body = n.body || [['Il fatto', n.sum, 'Le fonti concordano sui punti principali; i dettagli verranno aggiornati nelle prossime ore.'], ['Perché ne parlano', n.why]];
+    const tl = n.tl || [n.sum.split('.')[0] + '.', 'Le fonti confermano i dati principali.', 'Sono attesi aggiornamenti nelle prossime ore.'];
+    const srcs = n.srcs || [n.src, 'ANSA'];
+    const t = topic(n.t);
+    return `<span class="badge">${t.e} ${t.l}</span>
+      <h1>${esc(n.title)}</h1>
+      <div class="meta">${metaHTML(n)}</div>
+      <div class="tools" id="tools"></div>
+      <div class="tl"><b>In 30 secondi</b><ul>${tl.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      ${body.map(s => `<h2>${esc(s[0])}</h2>${s.slice(1).map(p => `<p class="t">${esc(p)}</p>`).join('')}`).join('')}
+      <div class="srcs"><b>Fonti</b>${srcs.map(s => `<a href="#" onclick="return false">${esc(s)}<span>Apri ↗</span></a>`).join('')}</div>`;
+  }
+  function toolsHTML() {
+    const id = cur.id, v = voted[id];
+    $('tools').innerHTML = `
+      <button class="tool${speaking ? ' on' : ''}" data-a="listen">${speaking ? '■ Stop' : '🔊 Ascolta'}</button>
+      <button class="tool" data-a="ask">💬 Chiedi</button>
+      <button class="tool${followed.has(id) ? ' on' : ''}" data-a="follow">${followed.has(id) ? '✓ Storia seguita' : '📌 Segui la storia'}</button>
+      <button class="tool ic${saved.has(id) ? ' on' : ''}" data-a="save" aria-label="Salva">🔖</button>
+      <button class="tool ic${v === 1 ? ' on' : ''}" data-a="up" aria-label="Mi piace">👍</button>
+      <button class="tool ic${v === -1 ? ' on' : ''}" data-a="down" aria-label="Non mi piace">👎</button>`;
+  }
+  function openArt(id) {
+    cur = ALL().find(n => n.id === id); speaking = false;
+    $('artbody').innerHTML = artHTML(cur); $('artbody').scrollTop = 0; toolsHTML();
+    read.add(id);
+    const art = $('art'), sc = $('scrim');
+    art.classList.add('open'); sc.classList.add('on');
+    animOpen && animOpen.cancel();
+    art.style.transform = '';
+    animOpen = art.animate([{ transform: 'translateY(105%)' }, { transform: 'translateY(0)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+    sc.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+    $('artx').focus({ preventScroll: true });
+  }
+  async function closeArt(fromPx = 0) {
+    const art = $('art'), sc = $('scrim');
+    sc.classList.remove('on');
+    const a = art.animate([{ transform: `translateY(${fromPx}px)` }, { transform: 'translateY(105%)' }], { duration: 260, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' });
+    sc.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    try { await a.finished; } catch (e) { return; }
+    art.getAnimations().forEach(x => x.cancel()); sc.getAnimations().forEach(x => x.cancel());
+    art.classList.remove('open'); art.style.transform = '';
+    animOpen = null; speaking = false; cur = null;
+    chipsHTML(); renderSheet();
+  }
+  $('artx').addEventListener('click', () => closeArt());
+  $('scrim').addEventListener('click', () => closeArt());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur) closeArt(); });
+  $('artbody').addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, id = cur.id;
+    if (a === 'listen') { speaking = !speaking; toast(speaking ? 'Lettura in corso…' : 'Lettura fermata'); }
+    else if (a === 'ask') toast('Si apre la chat su questa notizia');
+    else if (a === 'follow') { followed.has(id) ? followed.delete(id) : followed.add(id); toast(followed.has(id) ? 'Ti avviso se ci sono novità' : 'Non segui più questa storia'); }
+    else if (a === 'save') { saved.has(id) ? saved.delete(id) : saved.add(id); toast(saved.has(id) ? 'Salvata' : 'Rimossa dai salvati'); }
+    else if (a === 'up') { voted[id] = voted[id] === 1 ? 0 : 1; if (voted[id]) toast('Te ne mostrerò di simili'); }
+    else if (a === 'down') { voted[id] = voted[id] === -1 ? 0 : -1; if (voted[id]) toast('Ne vedrai meno così'); }
+    toolsHTML();
+  });
+
+  // chiusura trascinando in giù (dalla maniglia)
+  (() => {
+    const head = $('arthead'), art = $('art');
+    let y0 = null, dy = 0, t0 = 0, vy = 0, lastY = 0, lastT = 0;
+    head.addEventListener('pointerdown', e => { if (e.target.closest('.art-x')) return; y0 = e.clientY; dy = 0; lastY = y0; lastT = performance.now(); vy = 0; head.setPointerCapture(e.pointerId); animOpen && animOpen.cancel(); });
+    head.addEventListener('pointermove', e => {
+      if (y0 === null) return;
+      dy = Math.max(0, (e.clientY - y0) / scaleK());
+      const now = performance.now(); vy = (e.clientY - lastY) / Math.max(1, now - lastT); lastY = e.clientY; lastT = now;
+      art.style.transform = `translateY(${dy}px)`;
+    });
+    const end = () => {
+      if (y0 === null) return; y0 = null;
+      if (dy > 120 || vy > 0.5) { art.style.transform = ''; closeArt(dy); }
+      else { art.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }); art.style.transform = ''; }
+    };
+    head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+  })();
+
+  /* ---- barra, impostazioni, banda compatta ---- */
+  D1.querySelectorAll('.tb-i').forEach(b => b.addEventListener('click', () => { if (b.dataset.n !== 'Discover') toast('Qui si apre ' + b.dataset.n); }));
+  D1.querySelector('.tb-more').addEventListener('click', () => toast('Allenamenti · Coach'));
+  D1.querySelector('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+  const sc = $('scroll');
+  const onScroll = () => {
+    const y = sc.scrollTop, cl = v => Math.min(1, Math.max(0, v));
+    D1.style.setProperty('--mini-p', cl((y - 95) / 40).toFixed(3));
+    D1.style.setProperty('--band-p', cl((y - 15) / 35).toFixed(3));
+    D1.classList.toggle('scrolled', y > 15);
+  };
+  sc.addEventListener('scroll', onScroll, { passive: true });
+  D1.querySelector('.mini').addEventListener('click', () => sc.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  chipsHTML(); renderSheet(); onScroll();
+</script>
+</body>
+</html>

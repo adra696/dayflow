@@ -1,0 +1,85 @@
+# Pubblica il sito su GitHub Pages: la vecchia app alla radice (URL invariato) + la nuova UI (app/, Svelte + Vite) in /nuova/.
+# Richiede Settings → Pages → Build and deployment → Source = "GitHub Actions" (vedi supabase/SETUP.md → "Deploy automatico").
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# un deploy alla volta; quello in corso finisce anche se ne arriva un altro
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # base_path = '/dayflow' su <utente>.github.io/dayflow ('' con un dominio personalizzato)
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Test della vecchia app
+        run: npm test
+
+      - name: Dipendenze della nuova UI
+        working-directory: app
+        run: npm ci
+
+      - name: Test della nuova UI
+        working-directory: app
+        run: npm test
+
+      - name: Build della nuova UI
+        working-directory: app
+        env:
+          DAYFLOW_BASE: ${{ steps.pages.outputs.base_path }}/nuova/
+        run: npm run build
+
+      - name: Componi il sito
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          # vecchia app: tutto il repo come oggi, tranne sorgenti e cartelle di lavoro
+          rsync -a \
+            --exclude='.*' \
+            --exclude='app/' \
+            --exclude='node_modules/' \
+            --exclude='supabase/' \
+            --exclude='docs/' \
+            --exclude='test/' \
+            --exclude='spike/' \
+            ./ "$RUNNER_TEMP/site/"
+          # nuova UI in /nuova/
+          mkdir -p "$RUNNER_TEMP/site/nuova"
+          cp -R app/dist/. "$RUNNER_TEMP/site/nuova/"
+          # nessun Jekyll: i file si servono così come sono
+          touch "$RUNNER_TEMP/site/.nojekyll"
+          ls -la "$RUNNER_TEMP/site" "$RUNNER_TEMP/site/nuova"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

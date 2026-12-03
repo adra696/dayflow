@@ -2,6 +2,8 @@
 
 Tutto si fa da browser su https://supabase.com/dashboard, progetto `iqlxjazrshqzqrltkjoz`. Ci vogliono circa 15 minuti. I file da incollare sono in questa cartella (`supabase/`).
 
+Gli SQL sono in `migrations/` (nell'ordine del nome) tranne `sql/03-feed-test.sql`, che è solo una prova manuale. I passi qui sotto descrivono il primo impianto fatto a mano dal dashboard: da quando il **deploy automatico** è attivo (sezione in fondo), migrazioni nuove e funzione si pubblicano da sole a ogni push su `main`.
+
 Cosa si ottiene: ogni mattina alle 6:00 (ora di Roma) una funzione nel cloud chiede a Gemini, con la ricerca Google, circa 40 notizie vere sui tuoi argomenti e le salva nella tabella `feed_items`. L'app non le legge ancora: il collegamento è la fase 3. Nel frattempo Discover continua a funzionare come oggi.
 
 ---
@@ -9,9 +11,9 @@ Cosa si ottiene: ogni mattina alle 6:00 (ora di Roma) una funzione nel cloud chi
 ## 1. Tabelle e segreto del cron
 
 1. Menu a sinistra → **SQL Editor** → **New query**.
-2. Incolla tutto `sql/01-feed-schema.sql` → **Run**.
-3. Il risultato in basso mostra una colonna `feed_cron_secret` con una stringa lunga. **Copiala**: serve al passo 3.
-   Per rivederla più tardi: `select decrypted_secret from vault.decrypted_secrets where name = 'feed_cron_secret';`
+2. Incolla tutto `migrations/20261203000001_feed_schema.sql` → **Run**.
+3. Leggi il segreto del cron con questa query, da eseguire da sola, e **copia** la stringa lunga: serve al passo 3. Si può rieseguire quando serve:
+   `select decrypted_secret from vault.decrypted_secrets where name = 'feed_cron_secret';`
 
 Se compare l'avviso "creates a table without enabling Row Level Security", scegli l'opzione che attiva RLS: lo script lo attiva comunque.
 
@@ -68,7 +70,7 @@ Per aggiornarla in futuro: apri la funzione → scheda **Code** → incolla la n
 
 ## 5. Il cron delle 6:00
 
-SQL Editor → nuova query → incolla `sql/02-feed-cron.sql` → **Run**. L'ultima riga del risultato deve mostrare il job `dayflow-feed-morning` con `active = true`.
+SQL Editor → nuova query → incolla `migrations/20261203000002_feed_cron.sql` → **Run**. L'ultima riga del risultato deve mostrare il job `dayflow-feed-morning` con `active = true`.
 
 Il job parte alle 4:00 e alle 5:00 UTC e la funzione lavora solo quando a Roma sono le 6, così l'ora legale è gestita da sola.
 
@@ -91,7 +93,7 @@ I log dettagliati sono in **Edge Functions → generate-feed → Logs**.
 
 ## 7. Fase 4: storie seguite, profilo dei gusti, preferenze
 
-1. SQL Editor → nuova query → incolla tutto `sql/04-feed-phase4.sql` → **Run** (se compare l'avviso RLS, scegli l'opzione che lo attiva). Si può rieseguire. L'ultima query deve restituire `follow_id = 1` e `policy = 4`.
+1. SQL Editor → nuova query → incolla tutto `migrations/20261203000003_feed_phase4.sql` → **Run** (se compare l'avviso RLS, scegli l'opzione che lo attiva). Si può rieseguire. L'ultima query deve restituire `follow_id = 1` e `policy = 4`.
    Crea la colonna `feed_items.follow_id` e la tabella `feed_follows` (storie seguite, scadono dopo 14 giorni).
 2. Ripubblica la funzione: **Edge Functions** → `generate-feed` → scheda **Code** → incolla tutto il nuovo `functions/generate-feed/index.ts` → **Deploy**. Verify JWT resta disattivato.
 
@@ -141,12 +143,12 @@ select sum(inserted) from public.feed_runs where kind = 'tts' and started_at >= 
 
 ## 9. Allenamenti e Coach
 
-1. **Allenamenti** (fase 1): SQL Editor → nuova query → incolla tutto `sql/05-allenamenti.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `tabelle = 3`, `policy = 12`, `trigger = 2`, `funzione = 1`.
-2. **Coach** (fase 2, dopo il passo 1): SQL Editor → nuova query → incolla tutto `sql/06-coach.sql` → **Run** (se compare l'avviso RLS, scegli l'opzione che lo attiva). Si può rieseguire. L'ultima query deve restituire `tabelle = 2`, `policy = 7`, `trigger = 1`.
+1. **Allenamenti** (fase 1): SQL Editor → nuova query → incolla tutto `migrations/20261203000004_allenamenti.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `tabelle = 3`, `policy = 12`, `trigger = 2`, `funzione = 1`.
+2. **Coach** (fase 2, dopo il passo 1): SQL Editor → nuova query → incolla tutto `migrations/20261203000005_coach.sql` → **Run** (se compare l'avviso RLS, scegli l'opzione che lo attiva). Si può rieseguire. L'ultima query deve restituire `tabelle = 2`, `policy = 7`, `trigger = 1`.
    Crea `coach_notes` (memoria del Coach: note per ambito `allenamento` / `nutrizione` / `generale`, archiviabili) e `coach_messages` (cronologia della chat, con le azioni del Coach in `azioni`). RLS: ognuno vede e scrive solo le proprie righe, anche quando scrive la funzione (usa il JWT dell'utente).
-3. **Coach con più poteri + cardio previsto** (v39, dopo i passi 1-2): SQL Editor → nuova query → incolla tutto `sql/07-coach-poteri.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `colonna_stato = 1`, `check_stato = 1`, `fonte_coach = 1`.
+3. **Coach con più poteri + cardio previsto** (v39, dopo i passi 1-2): SQL Editor → nuova query → incolla tutto `migrations/20261203000006_coach_poteri.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `colonna_stato = 1`, `check_stato = 1`, `fonte_coach = 1`.
    Aggiunge a `cardio_logs` la colonna `stato` (`'fatto'` di default, oppure `'previsto'` per il cardio pianificato) e permette `fonte = 'coach'`. Niente nuove tabelle o policy. Senza questo passo l'app funziona, ma il cardio previsto resta solo sul telefono (Impostazioni → Allenamenti lo segnala) e gli strumenti cardio del Coach rispondono «serve lo SQL 07».
-4. **Spostare un allenamento** (v40, dopo il passo 1): SQL Editor → nuova query → incolla tutto `sql/08-sposta-allenamenti.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `colonne = 2`, `check_spostata = 1`.
+4. **Spostare un allenamento** (v40, dopo il passo 1): SQL Editor → nuova query → incolla tutto `migrations/20261203000007_sposta_allenamenti.sql` → **Run**. Si può rieseguire. L'ultima query deve restituire `colonne = 2`, `check_spostata = 1`.
    Aggiunge a `workout_sessions` le colonne `spostata_a` (sul giorno di partenza) e `spostata_da` (sul giorno di arrivo), con un check che non siano uguali a `data`. Niente nuove tabelle o policy. Senza questo passo l'app funziona, ma gli allenamenti spostati restano solo sul telefono (pallino e Impostazioni → Allenamenti dicono «serve lo SQL 08») e lo strumento `sposta_allenamento` del Coach risponde «serve lo SQL 08». Eliminare una sessione non richiede SQL nuovo (la policy di delete c'è già da 05).
 5. Ripubblica la funzione: **Edge Functions** → `generate-feed` → scheda **Code** → incolla tutto il nuovo `functions/generate-feed/index.ts` → **Deploy** (va rifatto a ogni modifica di `index.ts`, anche per la v39 e la v40). Verify JWT resta disattivato. Il segreto `SUPABASE_ANON_KEY` c'è già in ogni Edge Function: non va aggiunto.
 
@@ -154,7 +156,7 @@ Come funziona il **mode `coach`** (JWT dell'utente, massimo 60 messaggi all'ora)
 - Richiesta `{ mode: 'coach', text, model? }`: `text` da 1 a 2000 caratteri; `model` facoltativo (altrimenti `GEMINI_MODEL` o `gemini-2.5-flash`), con lo stesso sostituto automatico se è ritirato.
 - La funzione legge le ultime 30 battute di `coach_messages` e le note attive di `coach_notes`, poi chiama Gemini con gli strumenti `storico_allenamenti`, `schede`, `cardio`, `proponi_scheda` (scheda validata come nell'app e inserita in `workout_plans` con `stato = 'proposta'`, `fonte = 'coach'`, al massimo 3 per messaggio), `leggi_note`, `salva_nota`, `aggiorna_nota`, `archivia_nota` e, dalla v39, `modifica_scheda` (scrive subito; solo schede attive o proposte; una scheda attiva toglie i suoi giorni alle altre attive), `archivia_scheda` ("eliminare" = archiviare), `registra_allenamento` (giorno non futuro, al massimo un anno fa: crea la sessione chiusa o aggiunge esercizi/serie a quella che c'è), `registra_cardio` (svolto) e `pianifica_cardio` (oggi o fino a 120 giorni avanti, `stato = 'previsto'`) e, dalla v40, `sposta_allenamento` (sposta la scheda di oggi o di un giorno futuro a uno dei 7 giorni dopo, una volta sola: due righe in `workout_sessions` come l'app, serve lo SQL 08) ed `elimina_allenamento` (cancella la sessione di un giorno, solo se l'utente l'ha chiesto o confermato; il cardio resta); al massimo 10 scritture per messaggio e 5 giri di strumenti, poi una risposta solo testo. Tutte le letture e scritture usano il **JWT dell'utente** (valgono le RLS); nessuno strumento cancella schede o cardio (solo `elimina_allenamento` cancella una sessione).
 - Risposta `200 { testo, azioni, messaggi, model }`: `azioni` = `[{ tipo: 'proposta', id, titolo }` | `{ tipo: 'nota', id, titolo, op: 'salvata' | 'aggiornata' | 'archiviata' }` | `{ tipo: 'scheda', id, titolo, op: 'modificata' | 'archiviata' }` | `{ tipo: 'allenamento', id, data, titolo, op? }` (`op: 'eliminato'` da `elimina_allenamento`) | `{ tipo: 'spostamento', id: '', da, a, titolo }` | `{ tipo: 'cardio', id, data, titolo, op: 'registrato' | 'previsto' }]`, `messaggi` = le due righe salvate in `coach_messages` (utente e coach: `id, ruolo, testo, azioni, created_at`), header `x-dayflow-model` con il modello usato. Se Gemini fallisce non viene salvato nessun messaggio (ma le note/proposte scritte prima dell'errore restano).
-- Errori (`{ error: { message } }`): `503 dayflow-coach-off` (manca `sql/06-coach.sql`), `429 dayflow-rate` (più di 60 messaggi in un'ora), `401 dayflow-auth`, `400` testo mancante o troppo lungo, `500` se manca `SUPABASE_ANON_KEY`; gli errori di Gemini tornano con il loro status (429, 5xx…).
+- Errori (`{ error: { message } }`): `503 dayflow-coach-off` (manca `migrations/20261203000005_coach.sql`), `429 dayflow-rate` (più di 60 messaggi in un'ora), `401 dayflow-auth`, `400` testo mancante o troppo lungo, `500` se manca `SUPABASE_ANON_KEY`; gli errori di Gemini tornano con il loro status (429, 5xx…).
 - Ogni messaggio (anche fallito) è registrato in `feed_runs` con `kind = 'coach'` e `detail` = modello, `rounds`, strumenti chiamati, token (`usage`) ed eventuale errore.
 
 Controllo:
@@ -176,3 +178,36 @@ from public.feed_runs where kind = 'coach' order by started_at desc limit 20;
 - **Rigenerare il segreto del cron**:
   1. `select vault.update_secret((select id from vault.secrets where name = 'feed_cron_secret'), 'NUOVO_VALORE');`
   2. Aggiorna anche `FEED_CRON_SECRET` al passo 3.
+
+---
+
+## Deploy automatico (una tantum)
+
+Da qui in poi le **migrazioni** (`supabase/migrations/`) e la funzione **`generate-feed`** si pubblicano da sole quando arrivano su `main` (workflow `.github/workflows/supabase.yml`): niente più copia-incolla nel dashboard. Il sito (vecchia app + nuova UI in `/nuova/`) si pubblica con `.github/workflows/pages.yml`.
+
+**Attenzione:** le 7 migrazioni attuali sono **già applicate** in produzione (le hai eseguite a mano dal SQL Editor). Supabase però non lo sa: senza il passo 4 il primo `db push` proverebbe a rieseguirle tutte. Il workflow se ne accorge e si ferma senza toccare il database, ma va sistemato una volta sola così:
+
+1. **Token di accesso Supabase.** https://supabase.com/dashboard/account/tokens → **Generate new token** → nome per esempio `github-dayflow` → copia il token (si vede una volta sola).
+2. **Password del database.** È quella scelta alla creazione del progetto. Se non la ricordi: Dashboard → **Project Settings** → **Database** → **Reset database password** (l'app non la usa, quindi cambiarla non rompe niente).
+3. **Secret su GitHub.** Repository `dayflow` → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, due volte:
+   - `SUPABASE_ACCESS_TOKEN` = il token del passo 1;
+   - `SUPABASE_DB_PASSWORD` = la password del passo 2.
+4. **Segna le migrazioni come già applicate**, una volta sola, dal computer (PowerShell o terminale nella cartella del progetto, serve Node). Ogni comando può chiedere conferma: rispondi `y`.
+   ```
+   npx supabase login
+   npx supabase link --project-ref iqlxjazrshqzqrltkjoz
+   npx supabase migration repair --status applied 20261203000001 20261203000002 20261203000003 20261203000004 20261203000005 20261203000006 20261203000007 --remote
+   npx supabase migration list --remote
+   ```
+   - `login` apre il browser (oppure `npx supabase login --token <token del passo 1>`).
+   - `link` chiede la password del database (passo 2); se `migration repair` o `migration list` la richiedono, è la stessa.
+   - Nell'elenco finale ogni riga deve avere **la stessa versione sia in "Local" sia in "Remote"**, da `20261203000001` a `20261203000007`. Se una colonna "Remote" è vuota, rifai `migration repair` per quella versione.
+   - Comandi scritti per la Supabase CLI 3.x (la stessa che usa il workflow, versione 3.5.0): `--remote` = il progetto collegato con `link`.
+5. **GitHub Pages dalle Actions.** Repository → **Settings** → **Pages** → **Build and deployment** → **Source** = **GitHub Actions**. Finché resta "Deploy from a branch" il sito continua a essere pubblicato come prima e il workflow `Pages` fallisce al passo di deploy. Dopo il cambio l'indirizzo della vecchia app resta identico; la nuova UI è in `…/dayflow/nuova/`.
+6. **Prova.** Repository → **Actions** → **Supabase** → **Run workflow** (lascia spuntate le due voci). Il job delle migrazioni mostra l'elenco, controlla che le 7 di base risultino applicate e fa `db push` (che non deve trovare niente da applicare); il job della funzione pubblica `generate-feed` con Verify JWT disattivato. Poi **Actions** → **Pages** → **Run workflow**.
+
+Da quel momento:
+- **Nuovo SQL** = nuovo file in `supabase/migrations/` con nome `AAAAMMGGhhmmss_descrizione.sql` (successivo all'ultimo). Al push su `main` viene applicato una volta sola. Non modificare le migrazioni già pubblicate: serve sempre un file nuovo.
+- **Modifica a `functions/generate-feed/index.ts`** = al push su `main` la funzione si ripubblica da sola. I segreti della funzione (Gemini, TTS, cron) restano quelli del dashboard.
+- Se i secret GitHub mancano, i job si fermano subito con un messaggio e non toccano niente.
+- Finché questo setup non è fatto, vale ancora il metodo a mano: SQL incollato nel SQL Editor, funzione incollata in **Edge Functions → generate-feed → Code → Deploy**.

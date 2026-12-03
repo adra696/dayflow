@@ -1,0 +1,112 @@
+/* Token della nuova UI (docs/ui-nuova.md). Tema chiaro "alba" di base.
+   - [data-mode=dark] su <html>: palette scura (focus, poi dark mode) — pronta, non ancora usata.
+   - [data-accent=…] su <html>: accento scelto dall'utente. Nessun attributo = terracotta (default).
+   Non scrivere colori di accento o superfici a mano nei componenti: usare questi token. */
+
+:root {
+  /* testo */
+  --ink: #2b211c;
+  --ink2: #6e5a4d;
+  --ink3: #a8968a;
+  /* superfici */
+  --paper: #fdfaf6;
+  --tile: #f5ece2;
+  --line: #efe4d8;
+  /* accenti disponibili (anche per i campioni in Aspetto) */
+  --acc-terracotta: #b4603c;
+  --acc-terracotta-soft: #f3dccd;
+  --acc-salvia: #5a7d57;
+  --acc-salvia-soft: #dde8d7;
+  --acc-blu: #3f6a99;
+  --acc-blu-soft: #d9e4f0;
+  /* accento attivo (terracotta di default) */
+  --acc: var(--acc-terracotta);
+  --acc-soft: var(--acc-terracotta-soft);
+  --on-acc: #fdfaf6;
+  /* stati */
+  --alert: #d1553a;
+  --on-alert: #ffffff;
+  --ok: #6f9a6a;
+  /* fascia alba */
+  --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+  --sky-band-rgb: 243, 199, 166;      /* colore pieno della sfumatura sotto la barra di stato */
+  --on-sky: #8a5f48;
+  --glass: rgba(255, 255, 255, .55);
+  /* barra in basso e capsule */
+  --bar-bg: rgba(253, 250, 246, .72);
+  --bar-edge: rgba(255, 255, 255, .7);
+  --bar-shadow: 0 10px 30px rgba(90, 45, 20, .16);
+  /* velo dietro fogli e dialog */
+  --scrim: rgba(43, 33, 28, .45);
+  --sheet-shadow: 0 -8px 30px rgba(60, 30, 10, .12);
+  --dlg-shadow: 0 20px 50px rgba(0, 0, 0, .3);
+  --switch-off: #d9cdc2;
+  /* raggi */
+  --r-sm: 14px;
+  --r-md: 16px;
+  --r-lg: 28px;
+  --r-full: 999px;
+  /* spaziature (griglia 4px) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  /* font */
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Fraunces Variable', 'Fraunces', Georgia, serif;
+  /* movimento */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur: .28s;
+  /* zone sicure iOS */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  /* spazio occupato dalla barra in basso (64px + margine) */
+  --tabbar-h: 64px;
+  --tabbar-gap: max(16px, var(--safe-bottom));
+
+  color-scheme: light;
+}
+
+/* ── Accenti (chiaro) ─────────────────────────────────────── */
+:root[data-accent="salvia"] {
+  --acc: var(--acc-salvia);
+  --acc-soft: var(--acc-salvia-soft);
+}
+:root[data-accent="blu"] {
+  --acc: var(--acc-blu);
+  --acc-soft: var(--acc-blu-soft);
+}
+
+/* ── Scuro (focus, poi dark mode): pronto, non ancora usato ── */
+:root[data-mode="dark"] {
+  --ink: #f3e9e0;
+  --ink2: #c9b3a3;
+  --ink3: #8c786a;
+  --paper: #161211;
+  --tile: #251d19;
+  --line: #2c231f;
+  --acc-terracotta: #e8936a;
+  --acc-terracotta-soft: #3a2a22;
+  --acc-salvia: #9cc193;
+  --acc-salvia-soft: #26302a;
+  --acc-blu: #8fb3de;
+  --acc-blu-soft: #222b37;
+  --on-acc: #161211;
+  --sky: radial-gradient(120% 60% at 80% 0%, #4a2a1c 0%, #1d1512 55%, #141010 100%);
+  --sky-band-rgb: 29, 21, 18;
+  --on-sky: #c99a7c;
+  --glass: rgba(255, 255, 255, .08);
+  --bar-bg: rgba(30, 24, 21, .72);
+  --bar-edge: rgba(255, 255, 255, .08);
+  --bar-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+  --scrim: rgba(0, 0, 0, .55);
+  --sheet-shadow: 0 -8px 30px rgba(0, 0, 0, .4);
+  --dlg-shadow: 0 20px 50px rgba(0, 0, 0, .6);
+  --switch-off: #3a2f29;
+  color-scheme: dark;
+}

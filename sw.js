@@ -16,6 +16,7 @@ const STATIC = [
   './js/auth.js',
   './js/plan.js',
   './js/oggi.js',
+  './js/eventi.js',
   './js/calendario.js',
   './js/feedrank.js',
   './js/discover-state.js',

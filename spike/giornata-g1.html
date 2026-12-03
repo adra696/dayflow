@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Giornata G1 · Locandina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; overflow: clip; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  #W {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink); user-select: none; -webkit-user-select: none;
+  }
+
+  #W .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 40; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #W .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #W .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+
+  #W .top { position: absolute; top: 58px; left: 0; right: 0; height: 44px; z-index: 30; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; pointer-events: none; }
+  #W .top > * { pointer-events: auto; }
+  #W .ibtn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--glass); color: var(--on-sky); display: grid; place-items: center; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #W .ibtn svg { width: 20px; height: 20px; }
+
+
+  /* scorrimento */
+  #W .scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; z-index: 5; scrollbar-width: none; }
+  #W .scroll::-webkit-scrollbar { display: none; }
+  #W .cover { position: relative; background: var(--sky); padding: 106px 24px 44px; }
+  #W .cover .day { font: 600 13px Inter; color: var(--on-sky); }
+  #W .cover h1 { font: 500 56px/.98 Fraunces, serif; letter-spacing: -1.8px; margin-top: 4px; color: var(--ink); }
+  #W .cover h1.sm { font-size: 48px; letter-spacing: -1.4px; line-height: 1.04; }
+  #W .cover .meta { margin-top: 8px; font: 500 15px Inter; color: var(--ink); }
+  #W .cover .prev { margin-top: 14px; }
+  #W .prev .pl { font: 600 11px Inter; letter-spacing: .3px; color: var(--on-sky); margin-bottom: 6px; }
+  #W .mini3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  #W .mini3 b { display: block; font: 500 20px/1.1 Fraunces, serif; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+  #W .mini3 b i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); display: inline-block; margin-right: 6px; vertical-align: middle; animation: pulse 1.6s infinite; }
+  #W .mini3 span { display: block; margin-top: 2px; font: 500 12px Inter; color: var(--on-sky); }
+  #W .cover .live { margin-top: 18px; display: flex; align-items: center; gap: 12px; }
+  #W .chrono { height: 36px; padding: 0 16px; border-radius: 999px; background: rgba(255,255,255,.5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.7); display: inline-flex; align-items: center; gap: 7px; font: 600 15px Inter; font-variant-numeric: tabular-nums; }
+  #W .chrono i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  #W .bar { flex: 1; height: 8px; border-radius: 99px; background: rgba(255,255,255,.55); overflow: hidden; }
+  #W .bar i { display: block; height: 100%; background: var(--acc); border-radius: 99px; }
+  #W .livetxt { font: 600 13px Inter; color: var(--ink); white-space: nowrap; }
+
+  #W .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 22px; }
+  #W .big3 b { display: block; font: 500 38px/1 Fraunces, serif; letter-spacing: -1px; }
+  #W .big3 b small { font: 400 17px Fraunces, serif; color: var(--on-sky); letter-spacing: 0; }
+  #W .big3 span { display: block; margin-top: 5px; font: 500 12px Inter; color: var(--on-sky); }
+  #W .delta { margin-top: 18px; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--acc); color: #fff; font: 600 13px Inter; }
+  #W .delta svg { width: 14px; height: 14px; }
+  #W .okmark { width: 44px; height: 44px; border-radius: 50%; background: var(--acc); color: #fff; display: grid; place-items: center; margin-bottom: 10px; }
+  #W .okmark svg { width: 24px; height: 24px; }
+
+  #W .sheet { position: relative; margin-top: -28px; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 16px 20px 150px; min-height: 560px; }
+  #W .sheet.tall { padding-bottom: 210px; }
+  #W .coach { display: flex; gap: 10px; align-items: flex-start; width: 100%; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--tile); border-radius: var(--r-md); padding: 10px 12px; min-height: 44px; }
+  #W .coach .ci { width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: var(--acc-soft); color: var(--acc); display: grid; place-items: center; flex: none; }
+  #W .coach .ci svg { width: 14px; height: 14px; }
+  #W .coach .cb { flex: 1; min-width: 0; }
+  #W .coach .chev { width: 18px; height: 18px; margin-top: 3px; color: var(--ink3); flex: none; transition: transform .25s; }
+  #W .coach.open .chev { transform: rotate(180deg); }
+  #W .coach p { font: 400 14px/1.4 Inter; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 22px; transition: max-height .3s ease; padding-top: 2px; }
+  #W .coach p b { font-weight: 600; color: var(--acc); }
+  #W .coach.open p { white-space: normal; max-height: 90px; }
+
+  #W .sec { margin: 18px 0 6px; font: 600 12px Inter; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink3); }
+  #W .ex { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+  #W .ex:last-child { border-bottom: 0; }
+  #W .ex .nmw { flex: 1; min-width: 0; }
+  #W .ex .nm { font: 500 18px Fraunces, serif; letter-spacing: -.2px; }
+  #W .ex .lt { margin-top: 1px; font: 400 12px Inter; color: var(--ink3); font-variant-numeric: tabular-nums; }
+  #W .ex .sp { font: 500 14px Inter; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+  #W .ex .sp small { display: block; font: 400 12px Inter; color: var(--ink3); text-align: right; }
+  #W .ex .ck { width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: #fff; display: grid; place-items: center; flex: none; }
+  #W .ex .ck svg { width: 13px; height: 13px; }
+  #W .ex .ck.off { background: var(--tile); }
+  #W .ss { margin: 0; padding: 0 0 0 14px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 2px; }
+  #W .ss .sl { font: 600 11px Inter; color: var(--acc); margin-top: 6px; }
+  #W .ss .ex:last-child { border-bottom: 0; }
+
+  #W .cardio { display: flex; align-items: center; gap: 12px; background: var(--tile); border-radius: var(--r-md); padding: 12px 12px 12px 16px; min-height: 68px; }
+  #W .cardio .cd { flex: 1; min-width: 0; }
+  #W .cardio b { display: block; font: 500 18px Fraunces, serif; }
+  #W .cardio span { display: block; margin-top: 2px; font: 500 12px Inter; color: var(--ink2); }
+  #W .cardio.ok b { color: var(--ink2); }
+  #W .cbtn { height: 44px; min-width: 76px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--acc); color: #fff; font: 600 15px Inter; cursor: pointer; }
+  #W .cdone { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 6px; font: 600 14px Inter; color: var(--acc); }
+  #W .cdone svg { width: 18px; height: 18px; }
+
+  #W .note { margin-top: 4px; font: 400 16px/1.5 Inter; color: var(--ink2); }
+  #W .btn2 { width: 100%; min-height: 56px; border: 0; border-radius: 18px; background: var(--tile); color: var(--ink); font: 600 16px Inter; cursor: pointer; margin-top: 10px; }
+  #W .btn2.p { background: var(--acc); color: #fff; }
+  #W .links { display: flex; justify-content: center; margin-top: 14px; }
+  #W .link { min-height: 44px; border: 0; background: none; color: var(--ink2); font: 500 14px Inter; text-decoration: underline; text-decoration-color: var(--ink3); text-underline-offset: 4px; cursor: pointer; padding: 0 12px; }
+
+  #W .dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 44px 20px 14px; background: linear-gradient(to bottom, rgba(253,250,246,0), var(--paper) 52%); pointer-events: none; }
+  #W .dock > * { pointer-events: auto; }
+  #W .dock:empty { display: none; }
+  #W .main { height: 64px; border: 0; border-radius: 20px; background: var(--acc); color: #fff; font: 600 20px Inter; width: 100%; cursor: pointer; box-shadow: 0 10px 24px rgba(180,96,60,.35); }
+  #W .main:active { transform: scale(.985); }
+  #W .dlinks { display: flex; justify-content: center; gap: 4px; margin-top: 2px; }
+  #W .dl { min-height: 44px; border: 0; background: none; color: var(--ink2); font: 500 13px Inter; padding: 0 12px; cursor: pointer; }
+  #W .dl:active { color: var(--ink); }
+  #W .main.soft { background: var(--tile); color: var(--ink); box-shadow: none; }
+
+  #W .toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 11px 18px; border-radius: 999px; font: 500 13px Inter; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 60; }
+  #W .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Stato</span>
+    <button data-s="todo" class="on">Da fare</button>
+    <button data-s="prog">In corso</button>
+    <button data-s="done">Fatto</button>
+    <button data-s="rest">Riposo</button>
+    <button data-s="none">Nessuna scheda</button>
+  </div>
+
+  <div class="phone" id="W">
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+
+    <div class="top">
+      <button class="ibtn" data-a="back" aria-label="Indietro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    </div>
+
+    <div class="scroll" id="scroll"></div>
+    <div class="dock" id="dock"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+  const SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
+  const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6M6 11l6-6 6 6"/></svg>';
+
+  const EX = [
+    { n: 'Panca piana', sp: '4 × 8 · 60 kg', last: 'Ultima volta 57,5 × 8', tot: 4, dn: 4 },
+    { ss: true, items: [
+      { n: 'Croci ai cavi', sp: '3 × 12 · 15 kg', last: 'Ultima volta 15 × 12', tot: 3, dn: 3 },
+      { n: 'Push-up', sp: '3 × max', last: 'Ultima volta corpo × 12', tot: 3, dn: 0 } ] },
+    { n: 'Lento avanti manubri', sp: '3 × 10 · 20 kg', last: 'Ultima volta 18 × 10', tot: 3, dn: 0 },
+    { n: 'Dip', sp: '3 × 10', last: 'Ultima volta corpo × 10', tot: 3, dn: 0 },
+  ];
+
+  let state = 'todo', coachOpen = false, cardioDone = false, secs = 23 * 60 + 41, tick = null;
+
+  const exRow = (e, prog) => {
+    const done = prog && e.dn === e.tot;
+    const right = prog ? (done ? '' : `<div class="sp">${e.dn}/${e.tot} serie<small>${e.sp}</small></div>`) : `<div class="sp">${e.sp}${e.last ? `<small>${e.last}</small>` : ''}</div>`;
+    const mark = prog ? `<span class="ck ${done ? '' : 'off'}">${done ? CHECK : ''}</span>` : '';
+    const lt = e.last && !done ? `<div class="lt">${e.last}</div>` : '';
+    return `<div class="ex"><div class="nmw"><div class="nm">${e.n}</div>${lt}</div>${right}${mark}</div>`;
+  };
+  const exList = prog => EX.map(e => e.ss
+    ? `<div class="ss"><div class="sl">Superserie</div>${e.items.map(i => exRow(i, prog)).join('')}</div>`
+    : exRow(e, prog)).join('');
+
+  const cardio = () => cardioDone
+    ? `<div class="cardio ok"><div class="cd"><b>Corsa 5 km · 30 min</b><span>Fatto</span></div><span class="cdone">${CHECK}Fatto</span></div>`
+    : `<div class="cardio"><div class="cd"><b>Corsa 5 km · 30 min</b><span>Previsto per oggi</span></div><button class="cbtn" data-a="cardio">Fatto</button></div>`;
+
+  const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const coach = () => `<button class="coach${coachOpen ? ' open' : ''}" data-a="coach" aria-expanded="${coachOpen}"><span class="ci">${SPARK}</span><div class="cb"><p><b>Coach:</b> Prova 62,5 sulla panca se le prime due serie vanno lisce.</p></div>${CHEV}</button>`;
+
+  function render() {
+    const sc = $('scroll'), dock = $('dock');
+    clearInterval(tick); tick = null;
+    let cover = '', body = '', d = '', tall = false;
+    const day = '<div class="day">Mercoledì 3 dic</div>';
+
+    if (state === 'todo' || state === 'prog') {
+      const prog = state === 'prog';
+      cover = `${day}<h1>Push A</h1><div class="meta">5 esercizi · ~55 min · 16 serie</div>` +
+        (prog
+          ? `<div class="prev"><div class="pl">In corso · oggi</div><div class="mini3"><div><b><i></i><span id="chr" style="display:inline;font:inherit;color:inherit;margin:0">${mmss(secs)}</span></b><span>tempo</span></div><div><b>7/16</b><span>serie fatte</span></div><div><b>2.040 kg</b><span>volume</span></div></div></div>`
+          : `<div class="prev"><div class="pl">Ultima volta · lun 1 dic</div><div class="mini3"><div><b>52′</b><span>durata</span></div><div><b>16/16</b><span>serie</span></div><div><b>4.320 kg</b><span>volume</span></div></div></div>`);
+      body = coach() + `<div class="sec">Esercizi</div>${exList(prog)}<div class="sec">Cardio</div>${cardio()}`;
+      d = `<button class="main" data-a="start">${prog ? 'Riprendi' : 'Inizia allenamento'}</button>` +
+        (prog ? '' : `<div class="dlinks"><button class="dl" data-a="sposta">Sposta a…</button><button class="dl" data-a="cambia">Cambia scheda</button><button class="dl" data-a="riposo">Oggi riposo</button></div>`);
+      tall = !prog;
+      if (prog) tick = setInterval(() => { secs++; const c = $('chr'); if (c) c.textContent = mmss(secs); }, 1000);
+    } else if (state === 'done') {
+      cover = `<div class="okmark">${CHECK}</div>${day}<h1 class="sm">Push A, fatto</h1>
+        <div class="big3"><div><b>54<small> min</small></b><span>Durata</span></div><div><b>16<small>/16</small></b><span>Serie</span></div><div><b>4.500<small> kg</small></b><span>Volume</span></div></div>
+        <div class="delta">${UP}+180 kg rispetto a lunedì</div>`;
+      body = `<div class="sec" style="margin-top:2px">Esercizi</div>${exList(true)}<div class="sec">Cardio</div>${cardio()}`;
+      d = `<button class="main soft" data-a="detail">Rivedi i dettagli</button>`;
+    } else if (state === 'rest') {
+      cover = `${day}<h1 class="sm">Giorno di recupero</h1><div class="meta">Oggi il corpo lavora da solo.</div>`;
+      body = `<p class="note">Il riposo fa parte dell'allenamento: è quando i muscoli si rinforzano. Non devi recuperare niente, riparti alla prossima.</p><div class="sec">Cardio</div>${cardio()}`;
+      d = `<button class="main soft" data-a="lostesso">Mi alleno lo stesso</button>`;
+    } else {
+      cover = `${day}<h1 class="sm">Nessuna scheda per oggi</h1><div class="meta">Il mercoledì non ha ancora un allenamento.</div>`;
+      body = `<p class="note">Crea una scheda tua oppure fatti proporre qualcosa dal Coach, in base a come ti alleni.</p>
+        <button class="btn2 p" data-a="crea">Crea una scheda</button><button class="btn2" data-a="coachchat">Chiedi al Coach</button><div class="sec">Cardio</div><div class="note" style="margin-top:0">Nessun cardio previsto.</div>`;
+    }
+    sc.innerHTML = `<div class="cover">${cover}</div><div class="sheet${tall ? " tall" : ""}">${body}</div>`;
+    dock.innerHTML = d;
+    sc.scrollTop = 0;
+    document.querySelectorAll('#sim button').forEach(b => b.classList.toggle('on', b.dataset.s === state));
+  }
+
+  document.addEventListener('click', e => {
+    const s = e.target.closest('#sim [data-s]');
+    if (s) { state = s.dataset.s; if (state === 'todo') cardioDone = false; if (state === 'prog') secs = 23 * 60 + 41; render(); return; }
+    const a = e.target.closest('#W [data-a]');
+    if (!a) return;
+    const act = a.dataset.a;
+    if (act === 'coach') { coachOpen = !coachOpen; a.classList.toggle('open', coachOpen); a.setAttribute('aria-expanded', coachOpen); return; }
+    const msg = {
+      back: 'Torni alla home', start: 'Qui si apre l\'allenamento in corso (W1b)',
+      sposta: 'Sposta a… (scelta del giorno)', cambia: 'Cambia scheda (elenco schede)', riposo: 'Oggi riposo: segnato, nessun problema',
+      detail: 'Qui si aprono i dettagli', lostesso: 'Si riapre la scheda di oggi', crea: 'Qui si apre l\'editor scheda', coachchat: 'Qui si apre la chat con il Coach'
+    }[act];
+    if (act === 'cardio') { cardioDone = true; render(); toast('Corsa segnata come fatta'); return; }
+    if (act === 'riposo') { state = 'rest'; render(); }
+    if (msg) toast(msg);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

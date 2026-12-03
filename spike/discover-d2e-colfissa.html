@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Discover D2e · Più testo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .hint { font-size: 12px; color: #888; text-align: center; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; zoom: .7; flex: none; }
+  .tap { cursor: pointer; user-select: none; }
+  button { font-family: inherit; }
+
+  #D2 {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --bar-bg: rgba(253,250,246,.72); --bar-edge: rgba(255,255,255,.7); --bar-shadow: 0 10px 30px rgba(90,45,20,.16);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink);
+  }
+
+  /* capsula argomento + ingranaggio (nessuna testata) */
+  #D2 .topcap { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); z-index: 8; height: 44px; padding: 0 16px; border: 0; background: none; font: 500 13px Inter; color: var(--ink); display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+  #D2 .topcap::before { content: ''; position: absolute; inset: 5px 0; border-radius: 999px; background: var(--bar-bg); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); z-index: -1; }
+  #D2 .topcap .car { font-size: 11px; color: var(--ink2); transition: transform .2s; }
+  #D2 .topcap[aria-expanded=true] .car { transform: rotate(180deg); }
+  #D2 .gear { position: absolute; top: 54px; right: 10px; z-index: 8; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink2); border: 0; background: none; }
+  #D2 .gear svg { width: 22px; height: 22px; }
+  #D2 .tscrim { position: absolute; inset: 0; z-index: 6; background: rgba(43,33,28,.28); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #D2 .tscrim.open { opacity: 1; pointer-events: auto; }
+  #D2 .tdrop { position: absolute; top: 0; left: 0; right: 0; z-index: 7; background: var(--paper); border-radius: 0 0 var(--r-lg) var(--r-lg); padding: 104px 16px 18px; box-shadow: 0 16px 40px rgba(90,45,20,.22);
+    transform: translateY(-104%); transition: transform .3s cubic-bezier(.2,.8,.2,1); visibility: hidden; }
+  #D2 .tdrop.open { transform: none; visibility: visible; }
+  #D2 .tdrop h4 { font: 500 12px Inter; color: var(--ink3); margin: 0 4px 6px; }
+  #D2 .chips { display: flex; flex-wrap: wrap; gap: 0 6px; }
+  #D2 .chip { position: relative; flex: none; height: 44px; padding: 0 14px; border: 0; background: none; font: 500 13px Inter; color: var(--ink); white-space: nowrap; cursor: pointer; }
+  #D2 .chip::before { content: ''; position: absolute; inset: 5px 0; border-radius: 999px; background: var(--tile); z-index: 0; transition: background .2s; }
+  #D2 .chip span { position: relative; z-index: 1; }
+  #D2 .chip.on::before { background: var(--ink); }
+  #D2 .chip.on { color: var(--paper); }
+
+  /* feed a schede a tutto schermo sotto la barra di stato */
+  #D2 .feed { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: var(--paper); overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: none; scroll-padding-top: 102px;
+    /* i primi ~120px (barra di stato + capsula) dissolvono il testo che sale */
+    --fade: linear-gradient(to bottom, transparent 54px, rgba(0,0,0,.1) 70px, rgba(0,0,0,.35) 85px, rgba(0,0,0,.7) 100px, #000 120px, #000 calc(100% - 100px), rgba(0,0,0,.7) calc(100% - 92px), rgba(0,0,0,.35) calc(100% - 82px), rgba(0,0,0,.1) calc(100% - 70px), transparent calc(100% - 58px));
+    -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  #D2 .feed::-webkit-scrollbar { display: none; }
+  /* a riposo la notizia sta sotto la zona sfumata (scroll-padding 102px) e finisce sopra la barra; la successiva comincia subito dopo */
+  #D2 .feedpad { height: 102px; }
+  #D2 .slide { height: calc(100% - 182px); scroll-snap-align: start; scroll-snap-stop: always; padding: 18px 0 48px; position: relative; }
+  #D2 .slide:last-child { height: calc(100% - 102px); }
+  /* filetto sottile alla giunzione tra due notizie */
+  #D2 .card { position: relative; height: 100%; background: var(--paper); padding: 0 22px 6px 22px; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; user-select: none; }
+  #D2 .toprow { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  #D2 .badge { font: 500 12px Inter; background: var(--acc-soft); color: var(--acc); border-radius: 999px; padding: 6px 11px; white-space: nowrap; }
+  #D2 .upd { font: 500 12px Inter; color: var(--ink2); background: var(--tile); border-radius: 999px; padding: 6px 10px; white-space: nowrap; }
+  #D2 .readzone { cursor: pointer; }
+  #D2 .card h2 { font: 400 26px/1.15 Fraunces, serif; letter-spacing: -.5px; margin-top: 10px; flex: none; }
+  #D2 .sumwrap { flex: 1 1 0; min-height: 0; margin-top: 12px; overflow: hidden; }
+  /* spaziatore che tiene il testo lontano dalla colonna azioni (posizione e altezza le imposta fitText) */
+  #D2 .shape { float: right; width: 50px; height: 0; }
+  #D2 .sum { font-size: 16px; line-height: 1.65; color: var(--ink2); margin: 0; }
+  #D2 .more-read { align-self: flex-start; flex: none; height: 44px; padding: 0; border: 0; background: none; font: 500 14px Inter; color: var(--acc); cursor: pointer; }
+  #D2 .meta { flex: none; margin-top: 0; padding-right: 62px; font-size: 13px; color: var(--ink3); display: flex; gap: 6px; flex-wrap: wrap; }
+  #D2 .meta .nsrc { color: var(--ink2); font-weight: 500; }
+
+  /* colonna azioni (reel) */
+  #D2 .col { position: absolute; right: 10px; bottom: 98px; z-index: 3; transition: opacity .15s; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #D2 .ac { border: 0; background: none; display: flex; flex-direction: column; align-items: center; width: 52px; cursor: pointer; color: var(--ink2); font: 500 11px Inter; gap: 2px; padding: 0; }
+  #D2 .ac .g { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(245,236,226,.78); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 4px 14px rgba(90,45,20,.12), inset 0 0 0 1px var(--bar-edge); transition: background .2s, color .2s, transform .15s; }
+  #D2 .ac svg { width: 24px; height: 24px; }
+  #D2 .ac svg .fill { fill: currentColor; stroke: none; opacity: .2; transition: opacity .2s; }
+  #D2 .ac.on { color: var(--acc); }
+  #D2 .ac.on .g { background: var(--acc-soft); transform: scale(1.06); }
+  #D2 .ac.on svg .fill { opacity: .55; }
+  #D2 .ac .lb { height: 14px; line-height: 14px; }
+
+  /* burst del doppio tocco */
+  #D2 .burst { position: absolute; left: 50%; top: 42%; font-size: 84px; margin: -42px 0 0 -42px; pointer-events: none; z-index: 2; animation: burst .8s ease-out forwards; }
+  @keyframes burst { 0% { transform: scale(.3); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 60% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-30px) scale(1); opacity: 0; } }
+
+  /* ultima slide */
+  #D2 .endcard { padding-bottom: 98px; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+  #D2 .endcard .big { font-size: 52px; }
+  #D2 .endcard h2 { font-size: 30px; margin: 6px 0 0; display: block; }
+  #D2 .endcard p { color: var(--ink2); font-size: 15px; line-height: 1.5; max-width: 260px; }
+  #D2 .endcard .more { margin-top: 16px; height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 15px Inter; cursor: pointer; }
+  #D2 .endcard .more:disabled { opacity: .5; }
+  #D2 .endcard .empty { font-size: 14px; }
+
+  /* articolo: foglio dal basso */
+  #D2 .scrim { position: absolute; inset: 0; z-index: 8; background: rgba(43,33,28,.45); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #D2 .scrim.open { opacity: 1; pointer-events: auto; }
+  #D2 .asheet { position: absolute; left: 0; right: 0; bottom: 0; height: 90%; z-index: 9; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0;
+    display: flex; flex-direction: column; transform: translateY(102%); transition: transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s .35s; visibility: hidden; }
+  #D2 .asheet.open { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+  #D2 .asheet.drag { transition: none; }
+  #D2 .grip { position: absolute; top: 0; left: 0; right: 0; height: 56px; z-index: 2; touch-action: none; cursor: grab; }
+  #D2 .grip::before { content: ''; position: absolute; top: 9px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--line); }
+  #D2 .aclose { position: absolute; right: 10px; top: 8px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--ink3); cursor: pointer; margin: 0; display: grid; place-items: center; }
+  #D2 .aclose:hover, #D2 .aclose:focus-visible { color: var(--ink); background: var(--tile); }
+  #D2 .abody { flex: 1; overflow-y: auto; scrollbar-width: none; padding: 56px 22px 40px; --afade: linear-gradient(to bottom, transparent 14px, rgba(0,0,0,.25) 30px, rgba(0,0,0,.7) 44px, #000 56px); -webkit-mask-image: var(--afade); mask-image: var(--afade); overscroll-behavior: contain; user-select: text; }
+  #D2 .ameta { font-size: 13px; color: var(--ink3); }
+  /* barra in fondo: campo Chiedi + Ascolta + Segui */
+  #D2 .abar { flex: none; position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 14px 26px; background: var(--paper); }
+  #D2 .abar::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 28px; background: linear-gradient(to bottom, rgba(253,250,246,0), var(--paper)); pointer-events: none; }
+  #D2 .aask { flex: 1; min-width: 0; height: 46px; border: 0; border-radius: 999px; background: var(--tile); color: var(--ink); font: 400 15px Inter; padding: 0 18px; outline: none; }
+  #D2 .aask::placeholder { color: var(--ink3); }
+  #D2 .aask:focus { box-shadow: 0 0 0 2px var(--acc-soft); }
+  #D2 .aic { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--tile); color: var(--ink2); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+  #D2 .aic svg { width: 21px; height: 21px; }
+  #D2 .aic.on { background: var(--acc-soft); color: var(--acc); }
+  #D2 .aic .i-on { display: none; } #D2 .aic.on .i-on { display: block; } #D2 .aic.on .i-off { display: none; }
+  #D2 .tldr { background: var(--tile); border-radius: var(--r-md); padding: 14px 16px; margin: 14px 0 6px; }
+  #D2 .tldr b { font: 500 17px Fraunces, serif; display: block; margin-bottom: 6px; }
+  #D2 .tldr ul { list-style: none; }
+  #D2 .tldr li { font-size: 15px; line-height: 1.5; padding-left: 18px; position: relative; margin-top: 6px; }
+  #D2 .tldr li::before { content: ''; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+  #D2 .abody h3 { font: 500 21px/1.25 Fraunces, serif; margin: 24px 0 8px; }
+  #D2 .abody p.t { font-size: 16px; line-height: 1.65; color: var(--ink); margin-top: 10px; }
+  #D2 .srcs { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 6px; }
+  #D2 .srcs h4 { font: 500 12px Inter; color: var(--ink3); margin: 10px 0 2px; }
+  #D2 .srcs a { display: flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--acc); text-decoration: none; border-bottom: 1px solid var(--line); gap: 6px; }
+  #D2 .srcs a small { color: var(--ink3); font-size: 12px; margin-left: auto; }
+
+  #D2 .toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 20; }
+  #D2 .toast.on { opacity: 1; }
+  #D2 .toast.act { pointer-events: auto; padding-right: 6px; }
+  #D2 .toast button { height: 44px; margin-left: 4px; padding: 0 12px; border: 0; background: none; color: var(--acc-soft); font: 600 13px Inter; cursor: pointer; }
+  #D2 .slide.out { transition: opacity .3s, transform .3s; opacity: 0; transform: scale(.9); pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { #D2 .slide.out { transition: none; } }
+
+  /* barra di stato iOS simulata */
+  #D2 .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 12; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #D2 .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #D2 .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+  #D2 .statusbar svg { display: block; }
+
+  /* barra in basso */
+  #D2 .tb { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 4; }
+  #D2 .tb-pill, #D2 .tb-more { background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+  #D2 .tb-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 32px; padding: 0 5px; }
+  #D2 .tb-i { border: 0; background: transparent; color: var(--ink3); font: 500 11px Inter; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex: 1; height: 54px; min-width: 0; border-radius: 27px; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  #D2 .tb-i svg { width: 24px; height: 24px; }
+  #D2 .tb-i.cur { color: var(--acc); background: var(--acc-soft); }
+  #D2 .tb-more { width: 64px; height: 64px; border-radius: 50%; border: 0; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #D2 .tb-more svg { width: 24px; height: 24px; }
+  #D2 .tb svg .fill { fill: currentColor; opacity: 0; transition: opacity .2s; }
+  #D2 .tb-i.cur svg .fill { opacity: .22; }
+  #D2 .tb-i.cur svg { stroke-width: 2; }
+</style>
+</head>
+<body>
+  <div class="hint">D2e · Più testo — scorri le schede · doppio tocco = 👍 · trascina col mouse, rotella o frecce su/giù per cambiare notizia · colonna a destra: 👍 👎 salva ascolta dopo · tocco singolo sul testo o "Continua a leggere →" per l'articolo · capsula in alto = argomenti</div>
+
+  <div class="phone" id="D2">
+    <div class="feed" id="feed"></div>
+    <div class="col" id="col">
+      <button class="ac" data-a="up" aria-label="Mi piace"><span class="g" data-svg="up"></span><span class="lb">Piace</span></button>
+      <button class="ac" data-a="down" aria-label="Non mi piace"><span class="g" data-svg="down"></span><span class="lb">Meno</span></button>
+      <button class="ac" data-a="save" aria-label="Salva"><span class="g" data-svg="save"></span><span class="lb">Salva</span></button>
+      <button class="ac" data-a="listen" aria-label="Ascolta"><span class="g" data-svg="listen"></span><span class="lb">Ascolta</span></button>
+      <button class="ac" data-a="later" aria-label="Rimanda a dopo"><span class="g" data-svg="later"></span><span class="lb">Dopo</span></button>
+    </div>
+    <div class="tscrim" id="tscrim"></div>
+    <div class="tdrop" id="tdrop" role="dialog" aria-label="Argomenti"><h4>Argomenti</h4><div class="chips" id="chips"></div></div>
+    <button class="topcap" id="topcap" aria-expanded="false" aria-haspopup="true"><span id="topcapT">Tutto</span><span class="car">▾</span></button>
+    <button class="gear" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="asheet" id="asheet" role="dialog" aria-modal="true" aria-label="Articolo">
+      <div class="grip" id="grip"><button class="aclose" id="aclose" aria-label="Chiudi"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="abody" id="abody"></div>
+      <form class="abar" id="abar" autocomplete="off">
+        <input class="aask" id="aask" type="text" placeholder="Chiedi su questa notizia…" aria-label="Chiedi qualcosa su questa notizia">
+        <button type="button" class="aic" id="alisten" data-x="listen" aria-label="Ascolta" aria-pressed="false">
+          <svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6" rx="1.6"/></svg>
+          <svg class="i-on" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+        </button>
+        <button type="button" class="aic" id="afollow" data-x="follow" aria-label="Segui la storia" aria-pressed="false">
+          <svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10.2 20a2 2 0 0 0 3.6 0"/></svg>
+          <svg class="i-on" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10.2 20a2 2 0 0 0 3.6 0" fill="none"/></svg>
+        </button>
+      </form>
+    </div>
+
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+    <div class="toast"></div>
+    <nav class="tb">
+      <div class="tb-pill">
+        <button class="tb-i" data-n="Oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v1.8M12 19.7v1.8M2.5 12h1.8M19.7 12h1.8M5.3 5.3l1.3 1.3M17.4 17.4l1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/></svg><span>Oggi</span></button>
+        <button class="tb-i" data-n="Pianifica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="5" y="3" width="14" height="18" rx="3.5"/><rect x="5" y="3" width="14" height="18" rx="3.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg><span>Pianifica</span></button>
+        <button class="tb-i cur" data-n="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+        <button class="tb-i" data-n="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+      </div>
+      <button class="tb-more" title="Altre schermate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+    </nav>
+  </div>
+
+<script>
+  const D2 = document.getElementById('D2');
+  const $ = s => D2.querySelector(s);
+  const SP = 102;   // scroll-padding-top del feed (= altezza dello spaziatore .feedpad)
+  const TOPICS = [
+    { id: 'all', label: 'Tutto' }, { id: 'ai', label: '🤖 AI' }, { id: 'pol', label: '🏛️ Politica' },
+    { id: 'sci', label: '🧪 Scienza' }, { id: 'cal', label: '⚽ Calcio' }, { id: 'eco', label: '💰 Economia' }, { id: 'saved', label: '📌 Salvati' }
+  ];
+  const TOPIC_BADGE = { ai: '🤖 AI', pol: '🏛️ Politica', sci: '🧪 Scienza', cal: '⚽ Calcio', eco: '💰 Economia' };
+
+  // n: [titolo, argomento, sottoargomento, fonte, n.fonti, tempo, riassunto, aggiornamento?, tldr[3], articolo [[sottotitolo, testo]...], fonti]
+  const N = (id, topic, sub, t, src, n, ago, sum, upd, tldr, art, srcs) => ({ id, topic, sub, t, src, n, ago, sum, upd, tldr, art, srcs });
+  const NEWS = [
+    N(1, 'ai', 'Modelli open', 'Un nuovo modello aperto batte i giganti sui test di ragionamento, girando su un solo portatile', 'Il Sole 24 Ore', 3, '2 h',
+      'Un laboratorio europeo ha rilasciato un modello con pesi aperti che, nei test di ragionamento e di programmazione, supera sistemi molto più grandi. Ha circa 14 miliardi di parametri e gira in locale su un portatile con 32 GB di memoria, senza collegarsi a nessun server. Gli autori attribuiscono il risultato a dati di addestramento molto curati e a una fase finale di rinforzo sul ragionamento passo passo. La licenza consente anche l’uso commerciale. Gli esperti però invitano alla cautela: i benchmark non sempre riflettono l’uso quotidiano e nelle prossime settimane serviranno verifiche indipendenti.',
+      false,
+      ['Modello a pesi aperti, scaricabile da oggi.', 'Batte sistemi più grandi in ragionamento e codice.', 'Funziona in locale su un portatile con 32 GB.'],
+      [['Cosa è stato annunciato', 'Il laboratorio ha pubblicato pesi, codice di addestramento e una scheda tecnica dettagliata. Il modello conta circa 14 miliardi di parametri, una frazione dei sistemi con cui viene confrontato.', 'Nei test indipendenti di ragionamento matematico e programmazione ottiene punteggi vicini ai modelli proprietari più recenti.'],
+       ['Perché è diverso', 'Gli autori attribuiscono i risultati a dati di addestramento molto curati e a una fase finale di rinforzo sul ragionamento passo passo. La licenza permette anche l\'uso commerciale.', 'Gli esperti invitano alla cautela: i benchmark non sempre riflettono l\'uso quotidiano e serviranno verifiche indipendenti nelle prossime settimane.']],
+      [['Il Sole 24 Ore', 'ilsole24ore.com'], ['Wired Italia', 'wired.it'], ['Ansa', 'ansa.it']]),
+    N(2, 'pol', 'Manovra', 'Manovra, il governo conferma il taglio del cuneo fiscale: cosa cambia in busta paga', 'Corriere della Sera', 4, '3 h',
+      'Il testo della legge di bilancio resta invariato sul taglio del cuneo fiscale per i redditi medio-bassi. La commissione Bilancio ha respinto gli emendamenti che avrebbero ridotto la platea, che comprende chi guadagna fino a 35.000 euro lordi l’anno. Gli aumenti netti in busta paga arriverebbero già da gennaio, tra i 20 e i 60 euro al mese a seconda del reddito. Restano in discussione alcune misure minori, come il bonus per le nuove assunzioni. Il voto finale in aula, con fiducia, è atteso entro Natale; se i tempi saranno rispettati, le nuove trattenute scatteranno subito.',
+      true,
+      ['Taglio del cuneo confermato per i redditi medio-bassi.', 'Aumenti netti stimati tra 20 e 60 euro al mese.', 'Il voto finale in aula è atteso entro Natale.'],
+      [['Le misure principali', 'La commissione Bilancio ha respinto gli emendamenti che avrebbero ridotto la platea. Il taglio si applica ai redditi fino a 35.000 euro lordi annui, con una decontribuzione decrescente oltre quella soglia.', 'Restano in discussione alcune misure minori, tra cui il bonus per le nuove assunzioni e il fondo per le periferie.'],
+       ['I tempi', 'Il testo passerà all\'esame dell\'aula nei prossimi giorni, con voto di fiducia previsto. Se i tempi saranno rispettati, le nuove trattenute verranno applicate già con la busta paga di gennaio.']],
+      [['Corriere della Sera', 'corriere.it'], ['Repubblica', 'repubblica.it'], ['Ansa', 'ansa.it'], ['Il Sole 24 Ore', 'ilsole24ore.com']]),
+    N(3, 'sci', 'Spazio', 'Un telescopio spaziale individua vapore acqueo nell\'atmosfera di un pianeta roccioso', 'Le Scienze', 2, '5 h',
+      'Gli astronomi hanno rilevato tracce di vapore acqueo attorno a un pianeta di dimensioni simili alla Terra, a circa 40 anni luce da noi. Hanno analizzato la luce della stella mentre il pianeta le passava davanti, cercando le impronte lasciate dalle molecole nell’atmosfera. Il segnale è comparso in due osservazioni distinte, ed è una delle prove più solide finora di un’atmosfera su un mondo roccioso. Il pianeta è però troppo vicino alla stella per avere acqua liquida in superficie. Alcuni ricercatori ricordano che le macchie stellari possono imitare segnali simili: nuove misure sono previste in primavera.',
+      false,
+      ['Vapore acqueo rilevato su un pianeta roccioso a 40 anni luce.', 'Il segnale è stato confermato da due osservazioni distinte.', 'Servono nuove misure per escludere effetti della stella.'],
+      [['La scoperta', 'Il team ha analizzato la luce della stella mentre il pianeta passava davanti, cercando le impronte lasciate dalle molecole nell\'atmosfera. Il segnale del vapore acqueo è comparso in entrambe le osservazioni.', 'Il pianeta orbita vicino alla sua stella, quindi è troppo caldo per ospitare acqua liquida in superficie.'],
+       ['Cosa manca', 'Alcuni ricercatori sottolineano che le macchie stellari possono imitare segnali simili. Altre osservazioni, già programmate per la primavera, dovrebbero chiarire se il vapore appartiene davvero al pianeta.']],
+      [['Le Scienze', 'lescienze.it'], ['Nature', 'nature.com']]),
+    N(4, 'cal', 'Serie A', 'Serie A, la capolista allunga: derby decisivo nel weekend e dubbi sugli infortunati', 'Gazzetta dello Sport', 3, '1 h',
+      'Dopo la vittoria di ieri la squadra in testa porta il vantaggio a quattro punti sulla più diretta inseguitrice. Con otto partite giocate dall’inizio di novembre, la capolista ha perso soltanto due punti e arriva al weekend con la fiducia di chi ha il controllo della classifica. Il derby in programma può però indirizzare la corsa al titolo e non sarà una partita come le altre. Il centrocampista titolare ha svolto lavoro differenziato, mentre difensore e attaccante si sono allenati a parte. L’allenatore scioglierà le riserve solo dopo la rifinitura di sabato.',
+      true,
+      ['Vantaggio in testa salito a quattro punti.', 'Derby nel weekend con tre titolari in dubbio.', 'L\'allenatore scioglie le riserve solo sabato.'],
+      [['La corsa al titolo', 'Con otto partite giocate dall\'inizio di novembre, la capolista ha perso soltanto due punti. L\'inseguitrice più vicina arriva al derby con una settimana in meno di riposo.'],
+       ['Le condizioni della squadra', 'Il centrocampista titolare ha svolto lavoro differenziato, mentre difensore e attaccante si sono allenati a parte. Lo staff medico farà le ultime valutazioni nella rifinitura di sabato.']],
+      [['Gazzetta dello Sport', 'gazzetta.it'], ['Corriere dello Sport', 'corrieredellosport.it'], ['Sky Sport', 'sport.sky.it']]),
+    N(5, 'eco', 'Mercati', 'La BCE lascia i tassi invariati e apre a un taglio in primavera', 'Il Sole 24 Ore', 5, '4 h',
+      'Il consiglio direttivo della BCE ha deciso all’unanimità di lasciare i tassi invariati, senza sorprese per i mercati. Nella conferenza stampa la presidente ha riconosciuto che i prezzi stanno rallentando più in fretta delle previsioni di settembre e ha aperto a un possibile allentamento già dalla prossima primavera. Resta alta l’attenzione su salari e servizi, le voci dove l’inflazione scende più lentamente. Le Borse europee hanno reagito con rialzi diffusi. Chi ha un mutuo a tasso variabile potrebbe vedere la rata calare nella seconda metà dell’anno, mentre per i tassi fissi l’effetto è in parte già scontato.',
+      false,
+      ['Tassi invariati, nessuna sorpresa dal consiglio.', 'Inflazione in calo: taglio possibile in primavera.', 'Borse europee in rialzo dopo l\'annuncio.'],
+      [['La decisione', 'Il consiglio ha deciso all\'unanimità di non toccare i tassi. Nella conferenza stampa la presidente ha riconosciuto che i prezzi stanno rallentando più in fretta delle previsioni di settembre.', 'Resta però alta l\'attenzione sui salari e sui servizi, le voci dove l\'inflazione scende più lentamente.'],
+       ['Cosa significa per i mutui', 'Chi ha un mutuo a tasso variabile potrebbe vedere la rata calare nella seconda metà dell\'anno. Per i tassi fissi l\'effetto dipende dalle aspettative sui prossimi mesi, già in parte scontate dal mercato.']],
+      [['Il Sole 24 Ore', 'ilsole24ore.com'], ['Reuters', 'reuters.com'], ['Ansa', 'ansa.it'], ['Repubblica', 'repubblica.it'], ['Corriere della Sera', 'corriere.it']]),
+    N(6, 'ai', 'Regole', 'Bruxelles pubblica le linee guida attuative sull\'AI Act: ecco chi dovrà adeguarsi per primo', 'Wired Italia', 2, '6 h',
+      'La Commissione europea ha diffuso i documenti operativi sull’AI Act, il regolamento sull’intelligenza artificiale. Le linee guida chiariscono quando un sistema è considerato ad alto rischio e quali prove di sicurezza servono, con esempi concreti che vanno dalla selezione del personale alla diagnostica medica. I fornitori dovranno documentare dati di addestramento e test. Le prime scadenze scattano tra dodici mesi per i grandi fornitori, mentre le piccole e medie imprese avranno sei mesi in più e potranno usare spazi di prova gestiti dalle autorità nazionali.',
+      false,
+      ['Pubblicate le linee guida attuative dell\'AI Act.', 'Obblighi di documentazione per i sistemi ad alto rischio.', 'Sei mesi in più per le piccole imprese.'],
+      [['Cosa prevedono i documenti', 'Le linee guida chiariscono quando un sistema è considerato ad alto rischio e quali prove di sicurezza servono. Sono inclusi esempi concreti, dalla selezione del personale alla diagnostica medica.'],
+       ['Le scadenze', 'Le prime scadenze scattano tra dodici mesi per i grandi fornitori. Le piccole e medie imprese avranno una proroga e accesso a spazi di prova gestiti dalle autorità nazionali.']],
+      [['Wired Italia', 'wired.it'], ['Euractiv', 'euractiv.com']]),
+    N(7, 'sci', 'Clima', 'Nuovo studio: i ghiacciai alpini hanno perso un decimo del volume in dieci anni', 'Ansa', 4, '8 h',
+      'Una ricerca basata su rilievi satellitari e misure sul campo, estesa a oltre mille ghiacciai, stima che le Alpi abbiano perso circa il dieci per cento del loro volume di ghiaccio dal 2015. Il ritmo è superiore alle proiezioni più prudenti. Le perdite maggiori si registrano nelle Alpi occidentali e sotto i tremila metri di quota, dove la neve estiva non basta più a compensare la fusione. Meno ghiaccio significa portate dei fiumi più variabili e più frane in alta quota. Gli autori chiedono di rafforzare il monitoraggio dei versanti e la gestione dell’acqua nelle valli.',
+      false,
+      ['Perso circa il 10% del volume in dieci anni.', 'Ritmo superiore alle stime più prudenti.', 'Più a rischio i ghiacciai sotto i 3.000 metri.'],
+      [['I dati', 'I ricercatori hanno confrontato rilievi satellitari e misure sul campo su oltre mille ghiacciai. Le perdite maggiori si registrano nelle Alpi occidentali e sotto i tremila metri di quota.'],
+       ['Le conseguenze', 'Meno ghiaccio significa portate dei fiumi più variabili e più frane in alta quota. Gli autori chiedono di rafforzare il monitoraggio dei versanti e la gestione dell\'acqua nelle valli.']],
+      [['Ansa', 'ansa.it'], ['Le Scienze', 'lescienze.it'], ['Nature', 'nature.com'], ['La Stampa', 'lastampa.it']]),
+    N(8, 'eco', 'Lavoro', 'Smart working, le aziende italiane tornano a offrire più giorni da casa per trattenere i talenti', 'Repubblica', 3, '10 h',
+      'Dopo un anno di richiami in ufficio, molte aziende italiane concedono di nuovo due o tre giorni a settimana da remoto. Secondo un osservatorio sul lavoro, la quota di imprese che offre almeno due giorni da casa è risalita al sessanta per cento. A spingere il cambiamento sono la concorrenza sui profili tecnici e le richieste dei dipendenti, visto che il ritorno obbligatorio in sede ha causato più dimissioni del previsto. Oltre ai giorni da casa, i lavoratori chiedono orari flessibili e uffici più silenziosi: le aziende più grandi sperimentano spazi condivisi su prenotazione.',
+      false,
+      ['Più aziende tornano a offrire 2-3 giorni da remoto.', 'Spinta dalla concorrenza sui profili tecnici.', 'Cresce la richiesta di orari più flessibili.'],
+      [['Il cambio di rotta', 'Secondo un osservatorio sul lavoro, la quota di aziende che offre almeno due giorni da remoto è risalita al sessanta per cento. Il ritorno obbligatorio in sede ha causato più dimissioni del previsto.'],
+       ['Cosa chiedono i lavoratori', 'Oltre ai giorni da casa, le richieste riguardano orari flessibili e spazi di lavoro più silenziosi in ufficio. Le aziende più grandi stanno sperimentando uffici condivisi su prenotazione.']],
+      [['Repubblica', 'repubblica.it'], ['Il Sole 24 Ore', 'ilsole24ore.com'], ['Ansa', 'ansa.it']])
+  ];
+  const EXTRA = [
+    N(9, 'ai', 'Strumenti', 'Gli assistenti vocali imparano a ricordare le conversazioni: ecco come gestire la privacy', 'Wired Italia', 2, '11 h',
+      'Le nuove versioni degli assistenti vocali conservano il contesto delle conversazioni precedenti: il sistema salva brevi note sulle preferenze dell’utente e le riusa nelle richieste successive, così non serve ripetere tutto ogni volta. Le aziende promettono controlli per cancellare la cronologia e le note sono visibili e modificabili nelle impostazioni dell’account. Le tutele però variano molto da un servizio all’altro, sia per la durata della conservazione sia per l’uso dei dati nell’addestramento. Conviene controllare cosa viene ricordato, dove viene salvato e come disattivare la funzione.',
+      false,
+      ['Gli assistenti ricordano il contesto tra una conversazione e l\'altra.', 'La cronologia si può cancellare dalle impostazioni.', 'Le tutele cambiano da servizio a servizio.'],
+      [['Come funziona la memoria', 'Il sistema salva brevi note sulle preferenze dell\'utente e le riusa nelle richieste successive. Le note sono visibili e modificabili nelle impostazioni dell\'account.']],
+      [['Wired Italia', 'wired.it'], ['Il Post', 'ilpost.it']]),
+    N(10, 'cal', 'Nazionale', 'Nazionale, il ct convoca 27 giocatori per le qualificazioni: tre i debutti', 'Sky Sport', 3, '12 h',
+      'Il commissario tecnico ha diramato la lista dei 27 convocati per le prossime gare di qualificazione. Spiccano tre esordienti emersi dal campionato e il ritorno di un veterano dopo l’infortunio estivo. Il gruppo mescola dieci tra difensori e centrocampisti di esperienza a giovani che si sono messi in luce nelle ultime settimane. Il ct ha parlato di una squadra «in costruzione ma già competitiva», senza nascondere che alcuni ruoli sono ancora aperti. Il raduno è fissato per lunedì e la prima gara si giocherà venerdì sera, con pochi giorni per trovare l’intesa.',
+      true,
+      ['Convocati 27 giocatori, tre i debuttanti.', 'Torna un veterano dopo l\'infortunio estivo.', 'Raduno lunedì, prima gara venerdì.'],
+      [['La lista', 'Il gruppo è composto da dieci difensori e centrocampisti di esperienza e da giovani emersi in campionato. Il ct ha parlato di una squadra "in costruzione ma già competitiva".']],
+      [['Sky Sport', 'sport.sky.it'], ['Gazzetta dello Sport', 'gazzetta.it'], ['Ansa', 'ansa.it']]),
+    N(11, 'pol', 'Europa', 'Consiglio europeo, intesa sul nuovo fondo per la difesa comune: i punti del compromesso', 'Euractiv', 3, '13 h',
+      'I leader dell’Unione hanno trovato un accordo sul nuovo fondo per gli investimenti comuni nella difesa, dopo una notte di trattative. Il compromesso prevede contributi graduali dei Paesi membri e una clausola di revisione tra tre anni. I Paesi più prudenti hanno ottenuto che il fondo parta con una dotazione ridotta, che potrà crescere se i risultati saranno positivi. Le scelte sul fondo influenzeranno la spesa pubblica e gli equilibri di bilancio dei singoli Paesi. I dettagli tecnici saranno definiti nei prossimi mesi, con un nuovo passaggio davanti ai ministri delle Finanze.',
+      false,
+      ['Accordo sul fondo europeo per la difesa comune.', 'Contributi graduali dei Paesi membri.', 'Clausola di revisione dopo tre anni.'],
+      [['Il compromesso', 'Dopo una notte di trattative, i Paesi più prudenti hanno ottenuto che il fondo parta con una dotazione ridotta, che potrà crescere se i risultati saranno positivi.']],
+      [['Euractiv', 'euractiv.com'], ['Ansa', 'ansa.it'], ['Corriere della Sera', 'corriere.it']])
+  ];
+
+  /* ---- stato ---- */
+  let topic = 'all', shown = NEWS.slice(), extraIdx = 0;
+  const saved = new Set(), votes = {}, followed = new Set(), later = new Set();
+  // icone a doppio tono: sagoma piena (.fill, opacità bassa) + contorno
+  const ICO = (fill, line) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="fill" d="${fill}"/><path d="${line}"/></svg>`;
+  const THUMB = 'M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7';
+  const SVG = {
+    up: ICO('M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z', THUMB),
+    down: `<svg viewBox="0 0 24 24" style="transform: scaleY(-1)" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z"/><path d="${THUMB}"/></svg>`,
+    save: ICO('M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z', 'M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z'),
+    listen: ICO('M4 9.5h3.5L12 5.5v13l-4.5-4H4z', 'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8'),
+    later: ICO('M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z', 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM12 7.8V12l3 1.8')
+  };
+  const toast = (msg, undo) => {
+    const t = $('.toast'); t.textContent = msg; t.classList.toggle('act', !!undo); t.classList.add('on');
+    if (undo) { const b = document.createElement('button'); b.textContent = 'Annulla'; b.onclick = () => { t.classList.remove('on', 'act'); clearTimeout(toast.h); undo(); }; t.appendChild(b); }
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on', 'act'), undo ? 5000 : 1500);
+  };
+
+  /* ---- chip ---- */
+  function paintChips() {
+    $('#chips').innerHTML = TOPICS.map(t => `<button class="chip${t.id === topic ? ' on' : ''}" data-t="${t.id}"><span>${t.label}</span></button>`).join('');
+    $('#topcapT').textContent = TOPICS.find(t => t.id === topic).label;
+  }
+  function setDrop(open) {
+    $('#tdrop').classList.toggle('open', open); $('#tscrim').classList.toggle('open', open);
+    $('#topcap').setAttribute('aria-expanded', open);
+  }
+  $('#topcap').addEventListener('click', () => setDrop(!$('#tdrop').classList.contains('open')));
+  $('#tscrim').addEventListener('click', () => setDrop(false));
+  $('#chips').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    topic = b.dataset.t; paintChips(); setDrop(false); renderFeed(true);
+  });
+
+  /* ---- feed ---- */
+  const cardHTML = n => `
+    <div class="slide" data-id="${n.id}"><article class="card">
+      <div class="toprow">
+        <span class="badge">${TOPIC_BADGE[n.topic]}</span>${n.upd ? '<span class="upd">↻ Aggiornamento</span>' : ''}
+      </div>
+      <h2 class="readzone" data-z="read">${n.t}</h2>
+      <div class="sumwrap"><i class="shape"></i><p class="sum readzone" data-z="read">${n.sum}</p></div>
+      <button class="more-read" data-a="read">Continua a leggere →</button>
+      <div class="meta"><span>${n.src}</span><span>·</span><span class="nsrc">${n.n} fonti</span><span>·</span><span>${n.ago} fa</span></div>
+
+    </article></div>`;
+  function endHTML(empty) {
+    return `<div class="slide"><div class="card endcard">
+      <div class="big">${empty ? '📌' : '☕'}</div>
+      <h2>${empty ? 'Niente di salvato' : 'Per ora è tutto ☕'}</h2>
+      <p>${empty ? 'Tocca il segnalibro su una notizia per ritrovarla qui.' : 'Hai visto le notizie di oggi. Ne cerco altre, se ti va.'}</p>
+      ${empty ? '' : '<button class="more" id="moreBtn">Altre notizie</button>'}
+    </div></div>`;
+  }
+  function list() { return topic === 'all' ? shown : topic === 'saved' ? [...shown, ...EXTRA].filter(n => saved.has(n.id)) : shown.filter(n => n.topic === topic); }
+  function renderFeed(reset, scrollToId) {
+    const feed = $('#feed'), items = list(), y = feed.scrollTop;
+    later.clear();
+    feed.innerHTML = '<div class="feedpad"></div>' + items.map(cardHTML).join('') + (topic === 'saved' ? (items.length ? '' : endHTML(true)) : endHTML(false));
+    if (reset) feed.scrollTop = 0; else feed.scrollTop = y;
+    if (scrollToId) { const s = feed.querySelector(`[data-id="${scrollToId}"]`); if (s) feed.scrollTo({ top: s.offsetTop - SP }); }
+    fitText(); paintCol();
+  }
+  // il riassunto occupa lo spazio libero sotto il titolo: pieno in alto, stretto solo accanto alla colonna azioni; troncato con puntini
+  function fitText() {
+    const colTop = $('#col').getBoundingClientRect().top - $('#feed').getBoundingClientRect().top;   // la colonna è fissa: stessa altezza su ogni scheda
+    D2.querySelectorAll('.slide[data-id]').forEach(sl => {
+      const n = byId(sl.dataset.id), wrap = sl.querySelector('.sumwrap'), p = sl.querySelector('.sum'), sh = sl.querySelector('.shape');
+      if (!n || !wrap) return;
+      const wr = wrap.getBoundingClientRect(), k = wr.height / wrap.offsetHeight || 1, H = wrap.clientHeight;
+      const top = Math.max(0, Math.min(H, (colTop - SP * k - (wr.top - sl.getBoundingClientRect().top)) / k - 6));
+      sh.style.marginTop = top + 'px'; sh.style.height = (H - top) + 'px';
+      const words = n.sum.split(' '), fits = c => { p.textContent = c; return p.offsetHeight <= H; };
+      if (fits(n.sum)) return;
+      let lo = 1, hi = words.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fits(words.slice(0, m).join(' ') + '…')) lo = m; else hi = m - 1; }
+      p.textContent = words.slice(0, lo).join(' ').replace(/[,;:.\s]+$/, '') + '…';
+    });
+  }
+  if (document.fonts) document.fonts.ready.then(fitText);
+
+  const byId = id => [...NEWS, ...EXTRA].find(n => n.id === +id);
+  let lastTap = 0, lastId = 0, readTimer = 0;
+  $('#feed').addEventListener('click', e => {
+    const slide = e.target.closest('.slide'); if (!slide) return;
+    if (e.target.id === 'moreBtn') return moreNews(e.target);
+    const btn = e.target.closest('[data-a]'), id = slide.dataset.id;
+    if (!btn) {
+      if (!id) return;
+      const now = Date.now(), zone = e.target.closest('.readzone');
+      if (now - lastTap < 320 && lastId === id) { lastTap = 0; clearTimeout(readTimer); vote(id, 'up', true, slide); return; }
+      lastTap = now; lastId = id;
+      // un tocco su titolo/riassunto apre l'articolo, ma dopo 320 ms: se arriva il secondo tocco è un 👍
+      clearTimeout(readTimer);
+      if (zone) readTimer = setTimeout(() => openArticle(id), 330);
+      return;
+    }
+    if (btn.dataset.a === 'read') openArticle(id);
+  });
+  function act(a, btn, slide, id) {
+    if (a === 'up') vote(id, 'up', false, slide);
+    else if (a === 'down') dismiss(slide, id);
+    else if (a === 'listen') { const on = !listening.has(id); on ? listening.add(id) : listening.delete(id); paintCol(); toast(on ? 'Lettura in corso…' : 'Lettura fermata'); }
+    else if (a === 'save') {
+      saved.has(+id) ? saved.delete(+id) : saved.add(+id);
+      paintCol();
+      toast(saved.has(+id) ? 'Salvata in 📌 Salvati' : 'Rimossa dai salvati');
+      if (topic === 'saved') renderFeed(false);
+    }
+    else if (a === 'later') {
+      if (slide.dataset.copy) return toast('Già in coda');
+      const feed = $('#feed');
+      if (later.has(id)) {
+        later.delete(id); paintCol();
+        const c = feed.querySelector(`.slide[data-copy="${id}"]`); if (c) c.remove();
+        return;
+      }
+      later.add(id); paintCol();
+      // copia 3 schede più avanti (o prima della slide finale), senza ridisegnare il feed
+      const slides = [...feed.querySelectorAll('.slide')], i = slides.indexOf(slide);
+      let ref = slides[i + 3]; if (!ref || !ref.dataset.id) ref = slides.find(x => !x.dataset.id) || null;
+      const cp = slide.cloneNode(true); cp.dataset.copy = id;
+      cp.querySelectorAll('.burst').forEach(x => x.remove());
+      const tag = document.createElement('span'); tag.className = 'upd'; tag.textContent = '⏰ Rimandata';
+      cp.querySelector('.badge').after(tag);
+      feed.insertBefore(cp, ref);
+      toast('Te la ripropongo più tardi');
+    }
+  }
+  // colonna azioni fissa: mostra lo stato della scheda corrente
+  const listening = new Set();
+  const curSlide = () => slidesEl()[nearestIdx(feedEl.scrollTop)] || null;
+  function paintCol() {
+    const sl = curSlide(), id = sl && sl.dataset.id, c = $('#col'), q = a => c.querySelector(`[data-a=${a}]`);
+    c.style.visibility = id ? '' : 'hidden';
+    if (!id) return;
+    const lat = !!sl.dataset.copy || later.has(id);
+    q('up').classList.toggle('on', votes[id] === 'up'); q('down').classList.toggle('on', votes[id] === 'down');
+    q('save').classList.toggle('on', saved.has(+id)); q('save').querySelector('.lb').textContent = saved.has(+id) ? 'Salvata' : 'Salva';
+    q('listen').classList.toggle('on', listening.has(id)); q('listen').querySelector('.lb').textContent = listening.has(id) ? 'Stop' : 'Ascolta';
+    q('later').classList.toggle('on', lat); q('later').querySelector('.lb').textContent = lat ? 'In coda' : 'Dopo';
+    const off = Math.abs(feedEl.scrollTop - (sl.offsetTop - SP));
+    c.style.opacity = off > 2 ? .6 : 1;
+  }
+  $('#col').querySelectorAll('[data-svg]').forEach(g => g.innerHTML = SVG[g.dataset.svg]);
+  $('#col').addEventListener('click', e => {
+    const btn = e.target.closest('[data-a]'), sl = curSlide(); if (!btn || !sl || !sl.dataset.id) return;
+    act(btn.dataset.a, btn, sl, sl.dataset.id);
+  });
+  let colRaf = 0;
+  function vote(id, v, fromDouble, slide) {
+    const was = votes[id] === v;
+    if (fromDouble) { burst(slide); if (was) return; }
+    if (was) delete votes[id]; else votes[id] = v;
+    paintCol();
+    if (votes[id] === 'up') toast('Ti mostrerò più notizie come questa');
+  }
+  function burst(slide) {
+    const card = slide.querySelector('.card'), b = document.createElement('div');
+    b.className = 'burst'; b.textContent = '👍'; card.appendChild(b);
+    setTimeout(() => b.remove(), 900);
+  }
+  // 👎: la scheda sfuma e si rimpicciolisce, poi esce dal DOM (con le sue copie "Rimandata"); "Annulla" la rimette dov'era
+  function dismiss(slide, id) {
+    const feed = $('#feed'), copies = slide.dataset.copy ? [] : [...feed.querySelectorAll(`.slide[data-copy="${id}"]`)];
+    const all = [slide, ...copies], reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    all.forEach(x => x.classList.add('out'));
+    setTimeout(() => {
+      const spots = all.map(x => [x, x.nextElementSibling]);
+      all.forEach(x => x.remove());
+      later.delete(id); votes[id] = 'down'; paintCol();
+      toast('Ne vedrai meno così', () => {
+        const [x, nxt] = spots[0]; feed.insertBefore(x, nxt && nxt.isConnected ? nxt : ([...feed.querySelectorAll('.slide')].find(y => !y.dataset.id) || null));
+        slide.classList.remove('out'); delete votes[id]; paintCol();
+      });
+    }, reduce ? 0 : 300);
+  }
+
+  /* ---- pager a trascinamento (mouse/penna), rotella e tastiera; il touch resta nativo ---- */
+  const feedEl = $('#feed'), reduceMo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const zk = () => feedEl.getBoundingClientRect().height / feedEl.offsetHeight || 1;   // zoom del telefono
+  const slidesEl = () => feedEl.querySelectorAll('.slide');
+  const lastIdx = () => Math.max(0, slidesEl().length - 1);
+  const slideTop = i => { const sl = slidesEl(); return sl.length ? sl[Math.max(0, Math.min(sl.length - 1, i))].offsetTop - SP : 0; };
+  const nearestIdx = y => { let b = 0, bd = 1e9; slidesEl().forEach((s, i) => { const d = Math.abs(s.offsetTop - SP - y); if (d < bd) { bd = d; b = i; } }); return b; };
+  feedEl.addEventListener('scroll', () => { if (!colRaf) colRaf = requestAnimationFrame(() => { colRaf = 0; paintCol(); }); }, { passive: true });
+  let anim = null, noClickT = 0, drag = null;
+  function stopAnim() { if (anim) { cancelAnimationFrame(anim.raf); anim = null; } }
+  function animateTo(idx) {
+    stopAnim();
+    const h = feedEl.clientHeight, to = slideTop(idx), from = feedEl.scrollTop;
+    if (reduceMo() || Math.abs(to - from) < 1) { feedEl.scrollTop = to; feedEl.style.scrollSnapType = ''; return; }
+    const dur = Math.max(180, Math.min(340, 180 + Math.abs(to - from) / h * 160)), t0 = performance.now();
+    feedEl.style.scrollSnapType = 'none';
+    const a = anim = { idx: Math.max(0, Math.min(lastIdx(), idx)), raf: 0 };
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
+      feedEl.scrollTop = from + (to - from) * e;
+      if (t < 1) a.raf = requestAnimationFrame(step); else { anim = null; feedEl.scrollTop = to; feedEl.style.scrollSnapType = ''; }
+    };
+    a.raf = requestAnimationFrame(step);
+  }
+  const curIdx = () => anim ? anim.idx : nearestIdx(feedEl.scrollTop);
+  feedEl.addEventListener('click', e => { if (Date.now() < noClickT) { e.stopPropagation(); e.preventDefault(); } }, true);
+  feedEl.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0 || e.target.closest('button, a, input, textarea')) return;
+    stopAnim(); feedEl.style.scrollSnapType = 'none';
+    drag = { id: e.pointerId, y: e.clientY, top: feedEl.scrollTop, locked: false, s: [], raf: 0, dy: 0 };
+    drag.base = nearestIdx(drag.top);
+  });
+  feedEl.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = (e.clientY - drag.y) / zk();
+    if (!drag.locked) {
+      if (Math.abs(dy) < 6) return;
+      drag.locked = true; feedEl.setPointerCapture(e.pointerId); feedEl.style.userSelect = 'none';
+    }
+    drag.dy = dy; drag.s.push([performance.now(), e.clientY / zk()]);
+    if (!drag.raf) drag.raf = requestAnimationFrame(() => { if (!drag) return; drag.raf = 0;
+      feedEl.scrollTop = Math.max(0, Math.min(slideTop(lastIdx()), drag.top - drag.dy)); });
+  });
+  function dragEnd(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null; cancelAnimationFrame(d.raf);
+    if (!d.locked) { if (!anim) feedEl.style.scrollSnapType = ''; return; }
+    feedEl.style.userSelect = ''; noClickT = Date.now() + 300;
+    const h = feedEl.clientHeight, now = performance.now(), rec = d.s.filter(x => now - x[0] <= 100);
+    const v = rec.length > 1 ? (rec[rec.length - 1][1] - rec[0][1]) / Math.max(1, rec[rec.length - 1][0] - rec[0][0]) : 0;
+    let dir = 0;
+    if (e.type === 'pointerup') { if (Math.abs(d.dy) > h * .2) dir = d.dy < 0 ? 1 : -1; else if (Math.abs(v) > .4) dir = v < 0 ? 1 : -1; }
+    animateTo(d.base + dir);
+  }
+  feedEl.addEventListener('pointerup', dragEnd); feedEl.addEventListener('pointercancel', dragEnd);
+  let wheelT = 0;
+  feedEl.addEventListener('wheel', e => {
+    e.preventDefault();
+    const fresh = Date.now() - wheelT > 250; wheelT = Date.now();
+    if (fresh && Math.abs(e.deltaY) >= 4) animateTo(curIdx() + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: false });
+  document.addEventListener('keydown', e => {
+    const k = e.key, dir = (k === 'ArrowDown' || k === 'PageDown') ? 1 : (k === 'ArrowUp' || k === 'PageUp') ? -1 : 0;
+    if (!dir || e.target.closest('input, textarea, select') || $('#asheet').classList.contains('open') || $('#tdrop').classList.contains('open')) return;
+    e.preventDefault(); animateTo(curIdx() + dir);
+  });
+
+  function moreNews(btn) {
+    btn.disabled = true; btn.textContent = 'Cerco…';
+    setTimeout(() => {
+      if (extraIdx >= EXTRA.length) { btn.disabled = false; btn.textContent = 'Altre notizie'; toast('Per ora non ce ne sono altre'); return; }
+      const add = EXTRA.slice(extraIdx, extraIdx + 3); extraIdx += add.length; shown = shown.concat(add);
+      renderFeed(false, topic === 'all' ? add[0].id : null);
+      toast(`Ho aggiunto ${add.length} notizie`);
+    }, 700);
+  }
+
+  /* ---- articolo ---- */
+  const aSheet = $('#asheet'), scrim = $('#scrim'), abody = $('#abody');
+  let curArt = null;
+  function openArticle(id) {
+    const n = byId(id); curArt = n;
+    abody.innerHTML = `
+      <div class="ameta">${n.src} · ${n.n} fonti · ${n.ago} fa</div>
+      <div class="tldr"><b>In 30 secondi</b><ul>${n.tldr.map(t => `<li>${t}</li>`).join('')}</ul></div>
+      ${n.art.map(([h, ...ps]) => `<h3>${h}</h3>${ps.map(p => `<p class="t">${p}</p>`).join('')}`).join('')}
+      <div class="srcs"><h4>Fonti</h4>${n.srcs.map(([nm, d]) => `<a href="#" onclick="return false"><span>${nm}</span><small>${d} ↗</small></a>`).join('')}</div>`;
+    abody.scrollTop = 0;
+    const lb = $('#alisten'), fb = $('#afollow'), fo = followed.has(n.id);
+    lb.classList.remove('on'); lb.setAttribute('aria-pressed', 'false'); lb.setAttribute('aria-label', 'Ascolta');
+    fb.classList.toggle('on', fo); fb.setAttribute('aria-pressed', String(fo)); fb.setAttribute('aria-label', fo ? 'Storia seguita' : 'Segui la storia');
+    $('#aask').value = '';
+    aSheet.style.transform = ''; scrim.classList.add('open'); aSheet.classList.add('open');
+  }
+  function closeArticle() { aSheet.style.transform = ''; aSheet.classList.remove('open', 'drag'); scrim.classList.remove('open'); curArt = null; }
+  $('#aclose').addEventListener('click', closeArticle);
+  scrim.addEventListener('click', closeArticle);
+  $('#abar').addEventListener('click', e => {
+    const b = e.target.closest('[data-x]'); if (!b || !curArt) return;
+    const x = b.dataset.x;
+    if (x === 'listen') {
+      const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Ferma la lettura' : 'Ascolta');
+      toast(on ? 'Lettura in corso…' : 'Lettura fermata');
+    } else if (x === 'follow') {
+      const f = followed.has(curArt.id) ? (followed.delete(curArt.id), false) : (followed.add(curArt.id), true);
+      b.classList.toggle('on', f); b.setAttribute('aria-pressed', String(f)); b.setAttribute('aria-label', f ? 'Storia seguita' : 'Segui la storia');
+      toast(f ? 'Ti avviso se ci sono aggiornamenti' : 'Non segui più la storia');
+    }
+  });
+  $('#abar').addEventListener('submit', e => {
+    e.preventDefault(); const q = $('#aask').value.trim(); if (!q) return;
+    toast('Qui si apre la chat sull\'articolo'); $('#aask').value = ''; $('#aask').blur();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeArticle(); setDrop(false); } });
+
+  // trascinamento in giù dalla maniglia (zoom del telefono: pixel di schermo → pixel CSS)
+  const grip = $('#grip');
+  const scaleK = () => aSheet.getBoundingClientRect().height / aSheet.offsetHeight || 1;
+  let gy = null, gd = 0;
+  grip.addEventListener('pointerdown', e => { if (e.target.closest('#aclose')) return; gy = e.clientY; gd = 0; aSheet.classList.add('drag'); grip.setPointerCapture(e.pointerId); });
+  grip.addEventListener('pointermove', e => {
+    if (gy === null) return;
+    gd = Math.max(0, (e.clientY - gy) / scaleK());
+    aSheet.style.transform = `translateY(${gd}px)`;
+  });
+  const gripEnd = () => {
+    if (gy === null) return; gy = null;
+    aSheet.classList.remove('drag');
+    if (gd > 110) closeArticle(); else aSheet.style.transform = '';
+  };
+  grip.addEventListener('pointerup', gripEnd);
+  grip.addEventListener('pointercancel', gripEnd);
+
+  // corpo dell'articolo: scorre col dito/mouse; tirando giù quando è già in cima la scheda segue e si chiude
+  const pull = { on: false, d: 0, t: 0, v: 0 };
+  const pullMove = d => { pull.d = Math.max(0, d); aSheet.classList.add('drag'); aSheet.style.transform = `translateY(${pull.d}px)`; };
+  const pullEnd = () => {
+    if (!pull.on) return; pull.on = false;
+    aSheet.classList.remove('drag');
+    if (pull.d > 110 || (pull.d > 20 && pull.v > 0.5)) closeArticle(); else aSheet.style.transform = '';
+    pull.d = 0;
+  };
+  const trackV = y => { const now = performance.now(), dt = now - pull.t; if (dt > 0) pull.v = 0.7 * ((y - pull.y) / dt) + 0.3 * pull.v; pull.t = now; pull.y = y; };
+  // touch: scroll nativo; si aggancia solo se in cima e il dito va in giù
+  let ty0 = null, tTop = false;
+  abody.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; ty0 = e.touches[0].clientY; tTop = abody.scrollTop <= 0; pull.t = performance.now(); pull.y = ty0; pull.v = 0; }, { passive: true });
+  abody.addEventListener('touchmove', e => {
+    if (ty0 === null) return;
+    const y = e.touches[0].clientY, dy = (y - ty0) / scaleK();
+    if (!pull.on) {
+      if (tTop && abody.scrollTop <= 0 && dy > 6) { pull.on = true; ty0 = y; }
+      else { if (dy < -6) ty0 = null; return; }
+    }
+    e.preventDefault(); trackV(y / scaleK()); pullMove((y - ty0) / scaleK());
+  }, { passive: false });
+  abody.addEventListener('touchend', () => { ty0 = null; pullEnd(); });
+  abody.addEventListener('touchcancel', () => { ty0 = null; pullEnd(); });
+  // mouse/penna: trascinamento che scorre il testo, con inerzia; oltre la cima diventa chiusura
+  let my = null, mTop0 = 0, mLock = false, mInertia = 0;
+  abody.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0 || e.target.closest('button, a')) return;
+    cancelAnimationFrame(mInertia); my = e.clientY; mTop0 = abody.scrollTop; mLock = false; pull.t = performance.now(); pull.y = e.clientY / scaleK(); pull.v = 0;
+  });
+  abody.addEventListener('pointermove', e => {
+    if (my === null) return;
+    const dy = (e.clientY - my) / scaleK();
+    if (!mLock) { if (Math.abs(dy) < 6) return; mLock = true; abody.setPointerCapture(e.pointerId); abody.style.userSelect = 'none'; }
+    trackV(e.clientY / scaleK());
+    const top = mTop0 - dy;
+    if (top < 0) { abody.scrollTop = 0; pull.on = true; pullMove(-top); }
+    else { if (pull.on) { pull.on = false; pull.d = 0; aSheet.style.transform = ''; aSheet.classList.remove('drag'); } abody.scrollTop = top; }
+  });
+  const mEnd = () => {
+    if (my === null) return; my = null; abody.style.userSelect = '';
+    if (!mLock) return;
+    abody.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+    if (pull.on) { pullEnd(); return; }
+    let v = -pull.v * 16; // px per frame
+    const step = () => { if (Math.abs(v) < 0.4) return; abody.scrollTop += v; v *= 0.95; mInertia = requestAnimationFrame(step); };
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) mInertia = requestAnimationFrame(step);
+  };
+  abody.addEventListener('pointerup', mEnd);
+  abody.addEventListener('pointercancel', mEnd);
+
+  /* ---- barra in basso, impostazioni ---- */
+  D2.querySelectorAll('.tb-i').forEach(b => b.addEventListener('click', () => { if (b.dataset.n !== 'Discover') toast('Qui si apre ' + b.dataset.n); }));
+  $('.tb-more').addEventListener('click', () => toast('Allenamenti · Coach'));
+  $('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+
+  paintChips(); renderFeed(true);
+</script>
+</body>
+</html>

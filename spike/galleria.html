@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DayFlow · design attuale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#141416;color:#ececf0;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.5}
+.bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:8px;padding:10px 16px;background:rgba(20,20,22,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
+.chips{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip,.btn{flex:none;font:inherit;font-size:13px;color:#c9c9d1;background:#1f1f24;border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:6px 12px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.chip:hover,.btn:hover{background:#2a2a31;color:#fff}
+.chip.on{background:#fff;color:#141416;border-color:#fff}
+.btn.mode{font-weight:600}
+header{padding:84px 24px 8px;text-align:center}
+h1{font-family:Fraunces,serif;font-weight:600;font-size:34px;margin:0}
+header p{margin:6px 0 0;color:#8e8e98;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:36px 24px;padding:24px;justify-items:center;max-width:1700px;margin:0 auto}
+.card{width:520px;max-width:100%;scroll-margin-top:72px}
+.num{font-size:12px;color:#8e8e98;font-weight:600;letter-spacing:.08em}
+.card h2{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:2px 0 0}
+.note{font-size:13px;color:#8e8e98;margin:2px 0 0;min-height:20px}
+.open{display:inline-block;margin:4px 0 10px;font-size:13px;color:#a99cff;text-decoration:none}
+.open:hover{text-decoration:underline}
+iframe{display:block;width:520px;max-width:100%;height:720px;border:0;border-radius:16px;background:#1b1b1f}
+/* modalità singola */
+body.single .grid{display:block;padding:84px 24px 24px;max-width:none}
+body.single header{display:none}
+body.single .card{display:none;width:560px;margin:0 auto}
+body.single .card.cur{display:block}
+body.single iframe{width:560px;height:86vh}
+.nav{display:none;position:fixed;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.12);background:#1f1f24;color:#fff;font-size:24px;cursor:pointer;z-index:9}
+.nav:hover{background:#2a2a31}
+#prev{left:16px}#next{right:16px}
+body.single .nav{display:block}
+@media(max-width:640px){.grid{grid-template-columns:1fr}body.single .card,body.single iframe{width:100%}.nav{display:none!important}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="chips" id="chips"></div>
+  <button class="btn mode" id="mode" type="button">Una alla volta</button>
+</div>
+<header>
+  <h1>DayFlow · design attuale</h1>
+  <p>Gli spike scelti, tutti insieme. Servito da http://localhost:8765/spike/</p>
+</header>
+<main class="grid" id="grid"></main>
+<button class="nav" id="prev" type="button" aria-label="Schermata precedente">‹</button>
+<button class="nav" id="next" type="button" aria-label="Schermata successiva">›</button>
+<script>
+const SCREENS = [
+  { t: 'Oggi (home)', f: 'home.html', n: 'fascia alba, focus, abitudini a cerchi' },
+  { t: 'Pianifica', f: 'pianifica.html', n: 'rituale a 3 passi' },
+  { t: 'Calendario', f: 'calendario.html', n: 'settimana a chip, mese a tendina' },
+  { t: 'Discover', f: 'discover-d2e.html', n: 'reel + articolo' },
+  { t: 'Impostazioni', f: 'impostazioni.html', n: '' },
+  { t: 'Giornata allenamento', f: 'giornata-g1.html', n: 'da ripensare' },
+  { t: 'Allenamento in corso', f: 'allenamento-w1b.html', n: 'recupero con swipe' },
+  { t: 'Agente Flow', f: 'agente-a1.html', n: 'chat scelta' },
+  { t: 'Agente Flow, card', f: 'agente-a2.html', n: 'card interattive da unire alla chat' }
+];
+const grid = document.getElementById('grid');
+const chips = document.getElementById('chips');
+const modeBtn = document.getElementById('mode');
+let single = false, cur = 0;
+
+SCREENS.forEach((s, i) => {
+  const card = document.createElement('section');
+  card.className = 'card';
+  card.id = 's' + i;
+  const num = document.createElement('div'); num.className = 'num'; num.textContent = String(i + 1).padStart(2, '0');
+  const h = document.createElement('h2'); h.textContent = s.t;
+  const n = document.createElement('p'); n.className = 'note'; n.textContent = s.n;
+  const a = document.createElement('a'); a.className = 'open'; a.href = s.f; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Apri ↗';
+  const fr = document.createElement('iframe');
+  fr.loading = 'lazy'; fr.src = s.f; fr.title = s.t;
+  card.append(num, h, n, a, fr);
+  grid.appendChild(card);
+
+  const c = document.createElement('button');
+  c.type = 'button'; c.className = 'chip'; c.textContent = (i + 1) + ' · ' + s.t;
+  c.addEventListener('click', () => go(i));
+  chips.appendChild(c);
+});
+
+function paint() {
+  [...grid.children].forEach((el, i) => el.classList.toggle('cur', i === cur));
+  [...chips.children].forEach((el, i) => el.classList.toggle('on', single && i === cur));
+  modeBtn.textContent = single ? 'Tutte' : 'Una alla volta';
+}
+function go(i) {
+  cur = (i + SCREENS.length) % SCREENS.length;
+  paint();
+  if (single) window.scrollTo({ top: 0 });
+  else document.getElementById('s' + cur).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+modeBtn.addEventListener('click', () => {
+  single = !single;
+  document.body.classList.toggle('single', single);
+  paint();
+  if (!single) document.getElementById('s' + cur).scrollIntoView({ block: 'start' });
+});
+document.getElementById('prev').addEventListener('click', () => go(cur - 1));
+document.getElementById('next').addEventListener('click', () => go(cur + 1));
+document.addEventListener('keydown', e => {
+  if (!single || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); }
+});
+paint();
+</script>
+</body>
+</html>

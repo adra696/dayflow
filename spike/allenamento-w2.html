@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Allenamento W2 · Lista che scorre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; overflow: clip; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; display: flex; flex-direction: column; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  #W {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a; --ok: #6f9a6a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink);
+  }
+
+  /* barra di stato */
+  #W .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 12; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #W .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #W .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+
+  /* fascia alba */
+  #W .sky { flex: none; background: var(--sky); padding: 58px 20px 16px; position: relative; z-index: 3; box-shadow: 0 6px 18px rgba(90,45,20,.12); }
+  #W .back { position: absolute; top: 54px; left: 6px; width: 44px; height: 44px; border: 0; background: none; color: var(--on-sky); font-size: 30px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding-bottom: 4px; }
+  #W .stitle { font: 400 26px/1.1 Fraunces, serif; letter-spacing: -.4px; margin-left: 34px; min-height: 44px; display: flex; align-items: center; }
+  #W .chrono { font: 500 40px/1 Fraunces, serif; letter-spacing: -1px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #W .chrono small { font: 500 12px Inter; letter-spacing: 0; color: var(--on-sky); margin-left: 8px; }
+  #W .prog { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  #W .prog .bar { flex: 1; height: 8px; border-radius: 999px; background: var(--glass); overflow: hidden; }
+  #W .prog .bar i { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 999px; transition: width .3s; }
+  #W .prog .t { font: 600 13px Inter; color: var(--ink2); white-space: nowrap; }
+
+  /* lista */
+  #W .list { flex: 1; min-height: 0; overflow-y: auto; position: relative; padding: 12px 14px 170px; scrollbar-width: none; overscroll-behavior: contain; }
+  #W .list::-webkit-scrollbar { display: none; }
+  #W .ex { background: var(--tile); border-radius: var(--r-md); margin-bottom: 10px; position: relative; overflow: hidden; }
+  #W .ex.ss::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--acc); }
+  #W .closed { width: 100%; min-height: 56px; border: 0; background: none; color: var(--ink); text-align: left; padding: 10px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; font-size: 15px; }
+  #W .closed .tick { width: 28px; height: 28px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 700; flex: none; }
+  #W .closed .circ { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+  #W .closed .tx { flex: 1; min-width: 0; line-height: 1.3; }
+  #W .closed .tx b { font-weight: 600; }
+  #W .closed .tx small { display: block; font-size: 13px; color: var(--ink2); }
+  #W .ex.future .closed { color: var(--ink3); }
+  #W .ex.future .closed b { font-weight: 500; }
+  #W .ex.future { background: #f3ede6; }
+  #W .ex.done .closed .tx small { color: var(--ink2); }
+  #W .ex.ss .closed { padding-left: 20px; }
+  #W .ex.open { background: var(--tile); box-shadow: 0 0 0 1.5px var(--acc-soft); }
+  #W .ohead { padding: 14px 16px 6px; }
+  #W .ohead h3 { font: 500 22px/1.15 Fraunces, serif; letter-spacing: -.3px; }
+  #W .ohead .meta { font-size: 13px; color: var(--ink2); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  #W .ohead .meta b { font-weight: 600; color: var(--ink); }
+  #W .ssl { font: 600 11px Inter; letter-spacing: .6px; text-transform: uppercase; color: var(--acc); margin-bottom: 4px; }
+  #W .ex.ss .ohead, #W .ex.ss .srows { padding-left: 20px; }
+  #W .srows { padding: 4px 12px 12px 16px; }
+  #W .rl { font: 500 12px Inter; color: var(--ink2); margin: 8px 4px 2px; }
+  #W .srow { display: flex; align-items: center; gap: 6px; min-height: 60px; padding: 6px 6px 6px 10px; border-radius: 14px; }
+  #W .srow + .srow { margin-top: 2px; }
+  #W .srow.cur { background: var(--acc-soft); }
+  #W .srow.ok .n { color: var(--ok); }
+  #W .srow .n { width: 22px; font: 500 20px Fraunces, serif; color: var(--ink3); flex: none; }
+  #W .srow.cur .n { color: var(--acc); }
+  #W .val { height: 48px; min-width: 76px; padding: 0 10px; border: 0; border-radius: 12px; background: rgba(255,255,255,.65); color: var(--ink); font: 500 26px Fraunces, serif; cursor: pointer; display: inline-flex; align-items: baseline; justify-content: center; gap: 3px; white-space: nowrap; align-self: center; line-height: 48px; }
+  #W .val small { font: 500 12px Inter; color: var(--ink2); }
+  #W .val.sm { font-size: 20px; }
+  #W .srow.ok .val { background: transparent; color: var(--ink2); }
+  #W .x { color: var(--ink3); font-size: 16px; flex: none; }
+  #W .sp { flex: 1; }
+  #W .chk { width: 48px; height: 48px; border-radius: 50%; border: 2px solid #d9c5b4; background: var(--paper); color: #fff; font-size: 24px; font-weight: 700; cursor: pointer; display: grid; place-items: center; flex: none; transition: background .15s, border-color .15s, transform .1s; }
+  #W .srow.cur .chk { border-color: var(--acc); }
+  #W .chk:active { transform: scale(.92); }
+  #W .chk.on { background: var(--ok); border-color: var(--ok); }
+
+  #W .end { width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: var(--r-md); background: var(--ink); color: var(--paper); font: 600 15px Inter; cursor: pointer; }
+
+  /* recupero: capsula fissa in basso */
+  #W .rest { position: absolute; left: 14px; right: 14px; bottom: 22px; z-index: 6; border-radius: var(--r-lg); padding: 10px 12px 12px 18px;
+    background: rgba(253,250,246,.74); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    box-shadow: 0 10px 30px rgba(90,45,20,.2), inset 0 0 0 1px rgba(255,255,255,.7);
+    transform: translateY(140%); transition: transform .3s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+  #W .rest.on { transform: none; pointer-events: auto; }
+  #W .rest .top { display: flex; align-items: center; gap: 8px; }
+  #W .rest .lab { font: 500 12px Inter; color: var(--ink2); }
+  #W .rest .time { font: 500 38px/1.05 Fraunces, serif; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+  #W .rest .tl { flex: 1; min-width: 0; }
+  #W .rest .rb { min-width: 60px; height: 48px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--tile); color: var(--ink); font: 600 14px Inter; cursor: pointer; }
+  #W .rest .rb.pri { background: var(--ink); color: var(--paper); }
+  #W .rest .track { height: 8px; border-radius: 999px; background: rgba(43,33,28,.1); margin-top: 8px; overflow: hidden; }
+  #W .rest .track i { display: block; height: 100%; width: 100%; background: var(--acc); border-radius: 999px; transition: width .25s linear; }
+  #W .rest.fin .time { color: var(--ok); font-size: 28px; line-height: 1.3; }
+  #W .rest.fin { animation: flash .5s 3; }
+  @keyframes flash { 0%,100% { background: rgba(253,250,246,.74); } 50% { background: rgba(243,220,205,.95); } }
+
+  /* sheet modifica valore */
+  #W .scrim { position: absolute; inset: 0; z-index: 20; background: rgba(43,33,28,.35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #W .scrim.on { opacity: 1; pointer-events: auto; }
+  #W .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 22px 22px 34px;
+    transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(90,45,20,.2); }
+  #W .sheet.on { transform: none; }
+  #W .sheet .st { font-size: 13px; color: var(--ink2); text-align: center; }
+  #W .sheet .stepper { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 18px; }
+  #W .sheet .stepper button { width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--tile); color: var(--ink); font: 400 38px/1 Fraunces, serif; cursor: pointer; }
+  #W .sheet .big { font: 500 64px/1 Fraunces, serif; letter-spacing: -2px; text-align: center; font-variant-numeric: tabular-nums; }
+  #W .sheet .big small { font: 500 14px Inter; letter-spacing: 0; color: var(--ink2); display: block; margin-top: 4px; }
+  #W .btn { width: 100%; min-height: 52px; border: 0; border-radius: var(--r-md); background: var(--acc); color: #fff; font: 600 16px Inter; cursor: pointer; }
+  #W .btn.ghost { background: var(--tile); color: var(--ink); }
+
+  /* dialog + riepilogo */
+  #W .dlg { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(43,33,28,.4); padding: 24px; }
+  #W .dlg.on { display: flex; }
+  #W .dbox { background: var(--paper); border-radius: var(--r-lg); padding: 24px 22px 18px; width: 100%; }
+  #W .dbox h4 { font: 500 24px/1.15 Fraunces, serif; }
+  #W .dbox p { font-size: 15px; color: var(--ink2); margin: 8px 0 18px; line-height: 1.45; }
+  #W .dbox .btn + .btn { margin-top: 8px; }
+  #W .summary { position: absolute; inset: 0; z-index: 25; background: var(--sky); display: none; flex-direction: column; padding: 100px 24px 40px; }
+  #W .summary.on { display: flex; }
+  #W .summary h2 { font: 400 34px/1.1 Fraunces, serif; letter-spacing: -.6px; }
+  #W .summary .sub { font-size: 15px; color: var(--ink2); margin-top: 6px; }
+  #W .stats { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #W .stat { background: var(--glass); border-radius: var(--r-md); padding: 16px; }
+  #W .stat.w { grid-column: 1 / -1; }
+  #W .stat b { display: block; font: 500 40px/1 Fraunces, serif; letter-spacing: -1px; }
+  #W .stat b small { font: 500 14px Inter; letter-spacing: 0; color: var(--ink2); }
+  #W .stat span { font-size: 13px; color: var(--ink2); display: block; margin-top: 6px; }
+  #W .summary .btn { margin-top: auto; }
+
+  #W .toast { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 40; }
+  #W .toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="sim">
+  <span>Simulazione</span>
+  <button id="sRest">Recupero 5s</button>
+  <button id="sReset">Reset</button>
+</div>
+
+<div class="phone" id="W">
+  <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+  </span></div>
+
+  <div class="sky">
+    <button class="back" id="back" aria-label="Esci dall'allenamento">‹</button>
+    <div class="stitle">Push A</div>
+    <div class="chrono"><span id="chrono">23:41</span><small>in corso</small></div>
+    <div class="prog"><div class="bar"><i id="pbar"></i></div><div class="t" id="ptxt"></div></div>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <div class="rest" id="rest" role="timer">
+    <div class="top">
+      <div class="tl"><div class="lab" id="rlab">Recupero</div><div class="time" id="rtime">2:00</div></div>
+      <button class="rb" id="rAdd">+15 s</button>
+      <button class="rb pri" id="rSkip">Salta</button>
+    </div>
+    <div class="track"><i id="rbar"></i></div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="st" id="shT"></div>
+    <div class="stepper">
+      <button id="shMinus" aria-label="Meno">−</button>
+      <div class="big" id="shV"></div>
+      <button id="shPlus" aria-label="Più">+</button>
+    </div>
+    <button class="btn" id="shOk">Ok</button>
+  </div>
+
+  <div class="dlg" id="dlg"><div class="dbox">
+    <h4>Terminare l'allenamento?</h4>
+    <p id="dlgP"></p>
+    <button class="btn" id="dlgOk">Termina</button>
+    <button class="btn ghost" id="dlgNo">Continua</button>
+  </div></div>
+
+  <div class="summary" id="summary">
+    <h2>Allenamento finito</h2>
+    <div class="sub">Push A · ben fatto, niente da recuperare.</div>
+    <div class="stats">
+      <div class="stat w"><b id="sDur">0</b><span>Durata</span></div>
+      <div class="stat"><b id="sSets">0</b><span>Serie fatte</span></div>
+      <div class="stat"><b id="sVol">0</b><span>Volume totale</span></div>
+    </div>
+    <button class="btn" id="sumOk">Fatto</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const list = $('list');
+
+  /* ---------- dati finti ---------- */
+  function makeData() {
+    const S = (n, kg, reps, done) => Array.from({ length: n }, (_, i) => ({ kg, reps, done: !!(done && i < done) }));
+    return [
+      { id: 'panca', ss: false, parts: [{ name: 'Panca piana', last: 'Ultima volta: 57,5 kg × 8', plan: '4 × 8 · 60 kg', sets: S(4, 60, 8, 2) }], rest: 120 },
+      { id: 'ss', ss: true, parts: [
+          { name: 'Croci ai cavi', last: 'Ultima volta: 15 kg × 12', plan: '3 × 12 · 15 kg', sets: S(3, 15, 12) },
+          { name: 'Push-up', last: 'Ultima volta: max 14', plan: '3 × max · corpo libero', sets: S(3, 0, null) } ], rest: 90 },
+      { id: 'lento', ss: false, parts: [{ name: 'Lento avanti manubri', last: 'Ultima volta: 20 kg × 10', plan: '3 × 10 · 20 kg', sets: S(3, 20, 10) }], rest: 90 },
+      { id: 'dip', ss: false, parts: [{ name: 'Dip', last: 'Ultima volta: 10 × 10', plan: '3 × 10 · corpo libero', sets: S(3, 0, 10) }], rest: 60 }
+    ];
+  }
+  let EX, openId, t0, rest, finished, finDur, edit;
+
+  function init() {
+    EX = makeData(); openId = null; finished = false; finDur = 0;
+    t0 = Date.now() - (23 * 60 + 41) * 1000;
+    rest = null; edit = null;
+    ['sheet'].forEach(i => $(i).classList.remove('on'));
+    $('scrim').classList.remove('on'); $('dlg').classList.remove('on'); $('summary').classList.remove('on');
+    $('rest').classList.remove('on', 'fin');
+    render(); tick();
+    scrollToOpen(false);
+  }
+
+  /* ---------- helpers ---------- */
+  const fmtNum = n => String(n).replace('.', ',');
+  const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+  const allSets = g => g.parts.flatMap(p => p.sets);
+  const groupDone = g => allSets(g).every(s => s.done);
+  const curGroup = () => EX.find(g => !groupDone(g));
+  const openGroup = () => EX.find(g => g.id === openId) || curGroup();
+  // ordine di esecuzione di un gruppo: giro per giro (A1,B1,A2,B2…)
+  function order(g) {
+    const out = [], n = Math.max(...g.parts.map(p => p.sets.length));
+    for (let i = 0; i < n; i++) g.parts.forEach((p, pi) => { if (p.sets[i]) out.push({ p, pi, i, s: p.sets[i] }); });
+    return out;
+  }
+  const totals = () => { let d = 0, t = 0, vol = 0; EX.forEach(g => g.parts.forEach(p => p.sets.forEach(s => { t++; if (s.done) { d++; vol += (s.kg || 0) * (s.reps || 0); } }))); return { d, t, vol }; };
+  const kgTxt = s => s.kg ? `${fmtNum(s.kg)}<small>kg</small>` : `<small style="font-size:14px">corpo</small>`;
+  const repsTxt = s => s.reps == null ? 'max' : `${s.reps}<small>rip</small>`;
+
+  /* ---------- render lista ---------- */
+  function summaryOf(g) {
+    if (g.ss) return `<b>Superserie</b><small>${g.parts.map(p => p.name).join(' + ')} · ${g.parts[0].sets.length} serie</small>`;
+    const p = g.parts[0], kgs = [...new Set(p.sets.map(s => s.kg))];
+    return `<b>${p.name}</b><small>${p.sets.length} serie · ${kgs.length === 1 ? (kgs[0] ? fmtNum(kgs[0]) + ' kg' : 'corpo libero') : 'carichi diversi'}</small>`;
+  }
+  function planOf(g) {
+    if (g.ss) return `<b>Superserie</b><small>${g.parts.map(p => p.name + ' ' + p.plan.split(' · ')[0]).join(' + ')}</small>`;
+    return `<b>${g.parts[0].name}</b><small>${g.parts[0].plan}</small>`;
+  }
+  function render() {
+    const keep = list.scrollTop, og = openGroup(), cur = curGroup();
+    let html = '';
+    EX.forEach((g, gi) => {
+      const done = groupDone(g), isOpen = !finished && og && og.id === g.id, cls = 'ex' + (g.ss ? ' ss' : '');
+      if (!isOpen) {
+        html += `<div class="${cls} ${done ? 'done' : 'future'}"><button class="closed" data-open="${g.id}">
+          ${done ? '<span class="tick">✓</span>' : '<span class="circ"></span>'}<span class="tx">${done ? summaryOf(g) : planOf(g)}</span></button></div>`;
+        return;
+      }
+      const curSet = order(g).find(o => !o.s.done);
+      html += `<div class="${cls} open" data-g="${g.id}"><div class="ohead">${g.ss ? '<div class="ssl">Superserie</div>' : ''}
+        <h3>${g.ss ? g.parts.map(p => p.name).join(' + ') : g.parts[0].name}</h3>
+        <div class="meta">${g.parts.map(p => `<span>${g.ss ? p.name + ': ' : ''}${p.last}</span>`).join('')}<span>Recupero <b>${g.rest}s</b>${g.ss ? ' dopo la coppia' : ''}</span></div></div>
+        <div class="srows">`;
+      let lastRound = -1;
+      order(g).forEach(o => {
+        if (g.ss && o.i !== lastRound) { html += `<div class="rl">Giro ${o.i + 1} di ${o.p.sets.length}</div>`; lastRound = o.i; }
+        const isCur = curSet && curSet.s === o.s;
+        html += `<div class="srow${isCur ? ' cur' : ''}${o.s.done ? ' ok' : ''}">
+          <span class="n">${o.i + 1}</span>
+          ${g.ss ? `<span class="x" style="font:500 13px Inter;color:var(--ink2);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o.p.name}</span>` : ''}
+          <button class="val" data-edit="kg" data-g="${g.id}" data-p="${o.pi}" data-i="${o.i}" aria-label="Peso">${kgTxt(o.s)}</button>
+          <span class="x">×</span>
+          <button class="val sm" data-edit="reps" data-g="${g.id}" data-p="${o.pi}" data-i="${o.i}" aria-label="Ripetizioni">${repsTxt(o.s)}</button>
+          ${g.ss ? '' : '<span class="sp"></span>'}
+          <button class="chk${o.s.done ? ' on' : ''}" data-chk data-g="${g.id}" data-p="${o.pi}" data-i="${o.i}" aria-label="Serie fatta">${o.s.done ? '✓' : ''}</button></div>`;
+      });
+      html += `</div></div>`;
+    });
+    html += `<button class="end" id="endBtn">Termina allenamento</button>`;
+    list.innerHTML = html;
+    list.scrollTop = keep;
+    const t = totals();
+    $('ptxt').textContent = `${t.d} di ${t.t} serie`;
+    $('pbar').style.width = (t.d / t.t * 100) + '%';
+  }
+  function scrollToOpen(smooth = true) {
+    const el = list.querySelector('.ex.open') || list.querySelector('.ex.future');
+    if (el) list.scrollTo({ top: Math.max(0, el.offsetTop - 12), behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  /* ---------- azioni ---------- */
+  const find = d => { const g = EX.find(x => x.id === d.g); const p = g.parts[+d.p]; return { g, p, s: p.sets[+d.i] }; };
+  list.addEventListener('click', e => {
+    const o = e.target.closest('[data-open]');
+    if (o) { openId = o.dataset.open; render(); scrollToOpen(); return; }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) { openEdit(ed.dataset); return; }
+    const c = e.target.closest('[data-chk]');
+    if (c) { toggleSet(c.dataset); return; }
+    if (e.target.closest('#endBtn')) askEnd();
+  });
+  function toggleSet(d) {
+    const { g, p, s } = find(d);
+    if (s.done) { s.done = false; render(); return; }
+    if (s.reps == null) s.reps = 12;          // push-up "max": registra un valore
+    s.done = true;
+    const wasOpen = openGroup(), complete = groupDone(g);
+    // recupero: dopo la serie, o dopo la coppia nella superserie
+    const ord = order(g), idx = ord.findIndex(x => x.s === s);
+    const startRest = !g.ss || ord[idx].pi === g.parts.length - 1 || idx === ord.length - 1;
+    if (complete) { const nx = curGroup(); openId = nx ? nx.id : null; }
+    else openId = g.id;
+    render();
+    if (complete) { if (curGroup()) scrollToOpen(); else { toast('Scheda completa: puoi terminare'); list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' }); } }
+    if (startRest && (curGroup() || !complete)) startRestTimer(g.rest, 'Recupero');
+    else if (startRest) startRestTimer(g.rest, 'Recupero');
+  }
+
+  /* ---------- sheet modifica ---------- */
+  function openEdit(d) {
+    const { g, p, s } = find(d), kind = d.edit;
+    edit = { d, kind, g, p, s, v: kind === 'kg' ? (s.kg || 0) : (s.reps == null ? 12 : s.reps), step: kind === 'kg' ? 2.5 : 1 };
+    $('shT').textContent = `${p.name} · serie ${+d.i + 1} · ${kind === 'kg' ? 'peso' : 'ripetizioni'}`;
+    paintEdit();
+    $('scrim').classList.add('on'); $('sheet').classList.add('on');
+  }
+  function paintEdit() {
+    const unit = edit.kind === 'kg' ? 'kg' : 'ripetizioni';
+    $('shV').innerHTML = `${fmtNum(edit.v)}<small>${edit.kind === 'kg' && edit.v === 0 ? 'corpo libero' : unit}</small>`;
+  }
+  function stepEdit(dir) { edit.v = Math.max(0, Math.round((edit.v + dir * edit.step) * 100) / 100); paintEdit(); }
+  function closeEdit(save) {
+    if (save && edit) {
+      const { p, s, kind, v } = edit, i = +edit.d.i;
+      // il nuovo valore vale anche per le serie successive non ancora fatte dello stesso esercizio
+      p.sets.forEach((x, k) => { if (k === i || (k > i && !x.done)) x[kind] = v; });
+      render();
+    }
+    edit = null; $('scrim').classList.remove('on'); $('sheet').classList.remove('on');
+  }
+  $('shMinus').onclick = () => stepEdit(-1);
+  $('shPlus').onclick = () => stepEdit(1);
+  $('shOk').onclick = () => closeEdit(true);
+  $('scrim').onclick = () => closeEdit(false);
+
+  /* ---------- recupero ---------- */
+  function startRestTimer(sec, label) {
+    rest = { end: Date.now() + sec * 1000, total: sec * 1000, fin: false };
+    $('rlab').textContent = label || 'Recupero';
+    $('rest').classList.remove('fin'); $('rest').classList.add('on');
+    clearTimeout(startRestTimer.h); tick();
+  }
+  function hideRest() { rest = null; $('rest').classList.remove('on', 'fin'); }
+  $('rAdd').onclick = () => { if (!rest || rest.fin) return; rest.end += 15000; rest.total += 15000; tick(); };
+  $('rSkip').onclick = () => hideRest();
+
+  function tick() {
+    if (!finished) $('chrono').textContent = clock((Date.now() - t0) / 1000);
+    if (rest && !rest.fin) {
+      const left = rest.end - Date.now();
+      if (left <= 0) {
+        rest.fin = true;
+        $('rest').classList.add('fin');
+        $('rtime').textContent = 'Recupero finito';
+        $('rlab').textContent = 'Tocca la prossima serie';
+        $('rbar').style.width = '0%';
+        if (navigator.vibrate) navigator.vibrate(200);
+        startRestTimer.h = setTimeout(hideRest, 3500);
+      } else {
+        $('rtime').textContent = clock(Math.ceil(left / 1000));
+        $('rbar').style.width = (left / rest.total * 100) + '%';
+      }
+    }
+  }
+  setInterval(tick, 250);
+
+  /* ---------- fine allenamento ---------- */
+  function askEnd() {
+    const t = totals(), miss = t.t - t.d;
+    if (!miss) return finish();
+    $('dlgP').textContent = miss === 1 ? 'Manca 1 serie. Puoi terminare lo stesso: quelle non fatte non contano.' : `Mancano ${miss} serie. Puoi terminare lo stesso: quelle non fatte non contano.`;
+    $('dlg').classList.add('on');
+  }
+  $('dlgNo').onclick = () => $('dlg').classList.remove('on');
+  $('dlgOk').onclick = () => { $('dlg').classList.remove('on'); finish(); };
+  function finish() {
+    finished = true; finDur = (Date.now() - t0) / 1000; hideRest();
+    const t = totals();
+    $('sDur').innerHTML = clock(finDur);
+    $('sSets').innerHTML = `${t.d}<small> / ${t.t}</small>`;
+    $('sVol').innerHTML = `${t.vol.toLocaleString('it-IT')}<small> kg</small>`;
+    $('summary').classList.add('on');
+  }
+  $('sumOk').onclick = () => { toast('Allenamento salvato (finto)'); init(); };
+  $('back').onclick = () => toast('Torni alla home, l\'allenamento continua');
+
+  /* ---------- simulazione ---------- */
+  $('sRest').onclick = () => startRestTimer(5, 'Recupero');
+  $('sReset').onclick = () => init();
+
+  init();
+})();
+</script>
+</body>
+</html>

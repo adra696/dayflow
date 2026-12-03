@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Impostazioni</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; }
+  button { font-family: inherit; }
+  .tap { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+  #P {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: color-mix(in srgb, var(--acc) 22%, #fdfaf6); --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px; --dot: #6f9a6a;
+    background: var(--sky); color: var(--ink);
+  }
+  svg { display: block; }
+  svg .fill { fill: currentColor; opacity: .22; stroke: none; }
+
+  /* pagina principale */
+  .main { position: absolute; inset: 0; overflow-y: auto; transition: transform .28s ease-out; will-change: transform; }
+  .sky { padding: 62px 20px 34px; position: relative; }
+  .close { position: absolute; top: 56px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--glass); color: var(--on-sky);
+           display: grid; place-items: center; font-size: 17px; cursor: pointer; backdrop-filter: blur(10px); }
+  .title { font: 400 32px/1.1 Fraunces, serif; letter-spacing: -.6px; }
+  .prof { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
+  .av { width: 56px; height: 56px; border-radius: 50%; background: var(--acc-soft); color: var(--acc); display: grid; place-items: center; font: 500 26px Fraunces, serif; flex: none; }
+  .mail { font-size: 15px; font-weight: 500; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; background: var(--glass); border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 500; color: var(--ink2); white-space: nowrap; }
+  .pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--dot); display: inline-block; }
+  .sheet { background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 20px 20px 60px; min-height: 560px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .t { background: var(--tile); border: 0; border-radius: var(--r-md); padding: 16px; min-height: 112px; text-align: left; color: var(--ink);
+       display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+  .t svg { width: 24px; height: 24px; color: var(--acc); }
+  .t .n { font: 500 30px/1 Fraunces, serif; margin-top: 10px; display: flex; align-items: center; min-height: 30px; }
+  .t .l { font-size: 13px; font-weight: 600; margin-top: 6px; line-height: 1.25; }
+  .t .l small { display: block; font-size: 12px; font-weight: 400; color: var(--ink3); margin-top: 1px; }
+  .sw { width: 28px; height: 28px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px var(--acc-soft); display: inline-block; }
+  .card { background: var(--tile); border-radius: var(--r-md); padding: 0 16px; margin-top: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 52px; width: 100%; background: none; border: 0; color: var(--ink); font-size: 15px; text-align: left; cursor: pointer; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .lb { flex: 1; min-width: 0; }
+  .row .lb small { display: block; font-size: 12px; color: var(--ink3); }
+  .row .v { color: var(--ink2); font-size: 14px; white-space: nowrap; }
+  .row .ch { color: var(--ink3); font-size: 20px; line-height: 1; }
+  .row.acc { color: var(--acc); font-weight: 600; }
+  .row.red { color: var(--alert); font-weight: 600; justify-content: center; }
+  .row.static { cursor: default; }
+  .exit { margin-top: 12px; }
+
+  /* sotto-pagine */
+  .dim { position: absolute; inset: 0; background: rgba(40,20,10,.35); opacity: 0; pointer-events: none; transition: opacity .28s ease-out; z-index: 2; }
+  .sub { position: absolute; inset: 0; background: var(--paper); z-index: 3; transform: translateX(100%); transition: transform .28s ease-out; display: flex; flex-direction: column; touch-action: pan-y; visibility: hidden; box-shadow: -8px 0 30px rgba(60,30,10,.12); }
+  .sub.show { visibility: visible; }
+  .sub.open { transform: translateX(0); }
+  .sub.drag, .main.drag, .dim.drag { transition: none; }
+  .shead { padding: 54px 12px 0; flex: none; }
+  .back { border: 0; background: none; color: var(--acc); font-size: 16px; font-weight: 500; min-height: 44px; padding: 0 10px 0 4px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
+  .back b { font-size: 26px; font-weight: 400; line-height: 1; margin-top: -3px; }
+  .sh1 { font: 400 28px/1.15 Fraunces, serif; letter-spacing: -.5px; padding: 2px 10px 6px; }
+  .sbody { flex: 1; overflow-y: auto; padding: 0 20px 80px; }
+  .gtitle { font-size: 12px; font-weight: 600; color: var(--ink3); margin: 20px 4px 0; }
+  .gfoot { font-size: 12px; color: var(--ink3); margin: 8px 4px 0; line-height: 1.4; }
+  .sbody .card { margin-top: 8px; }
+  .emo { font-size: 20px; width: 28px; text-align: center; flex: none; }
+  .tm { font: 500 17px Fraunces, serif; color: var(--acc); width: 52px; flex: none; }
+  .sws { display: flex; gap: 14px; padding: 14px 0; flex-wrap: wrap; }
+  .swb { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; cursor: pointer; }
+  .swb.sel { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px currentColor; }
+  .swb svg { width: 20px; height: 20px; opacity: 0; stroke: #fff; }
+  .swb.sel svg { opacity: 1; }
+  .swn { font: 500 17px Fraunces, serif; padding: 0 0 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .swn small { font: 400 13px Inter; color: var(--ink3); margin-left: 6px; }
+  .step { display: flex; align-items: center; gap: 4px; }
+  .step button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--paper); color: var(--acc); font-size: 20px; cursor: pointer; }
+  .step span { font: 500 17px Fraunces, serif; min-width: 46px; text-align: center; }
+  .swt { width: 51px; height: 31px; border-radius: 16px; background: #d9cdc2; position: relative; flex: none; border: 0; cursor: pointer; transition: background .2s; }
+  .swt::before { content: ''; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+  .swt.on { background: var(--acc); }
+  .swt.on::before { transform: translateX(20px); }
+  .swt::after { content: ''; position: absolute; inset: -7px -4px; }
+
+  /* dialog */
+  .dlg { position: absolute; inset: 0; background: rgba(30,15,8,.45); z-index: 10; display: none; place-items: center; padding: 28px; }
+  .dlg.on { display: grid; }
+  .dcard { background: var(--paper); border-radius: 22px; padding: 24px 20px 14px; width: 100%; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .dcard h4 { font: 500 24px Fraunces, serif; }
+  .dcard p { font-size: 14px; color: var(--ink2); margin: 8px 0 16px; line-height: 1.4; }
+  .dcard button { display: block; width: 100%; min-height: 48px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  .dcard .go { background: var(--alert); color: #fff; }
+  .dcard .no { background: transparent; color: var(--ink2); font-weight: 500; }
+
+  .toast { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 20; }
+  .toast.on { opacity: 1; }
+
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 6; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Sync</span>
+    <button data-sync="ok" class="on">ok</button><button data-sync="q">in coda (3)</button><button data-sync="off">offline</button>
+    <button id="reset" style="margin-left:10px">Reset</button>
+  </div>
+
+  <div class="phone" id="P">
+    <div class="main" id="main">
+      <div class="sky">
+        <button class="close" id="x" aria-label="Chiudi">✕</button>
+        <div class="title">Impostazioni</div>
+        <div class="prof">
+          <div class="av">A</div>
+          <div><div class="mail">andrea@esempio.it</div><div class="pill"><i id="sdot"></i><span id="stxt">Sincronizzato · 2 min fa</span></div></div>
+        </div>
+      </div>
+      <div class="sheet">
+        <div class="tiles">
+          <button class="t" data-open="abitudini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg><div><div class="n">7</div><div class="l">Abitudini e impegni<small>3 ricorrenti</small></div></div></button>
+          <button class="t" data-open="allenamenti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3" y="8" width="3.5" height="8" rx="1.2"/><rect x="3" y="8" width="3.5" height="8" rx="1.2"/><rect x="17.5" y="8" width="3.5" height="8" rx="1.2"/><path d="M6.5 12h11M1.5 10.5v3M22.5 10.5v3"/></svg><div><div class="n">2</div><div class="l">Allenamenti e Coach<small>schede attive</small></div></div></button>
+          <button class="t" data-open="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><div><div class="n">6</div><div class="l">Discover e Ascolta<small>argomenti</small></div></div></button>
+          <button class="t" data-open="aspetto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="fill" d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-1.3-1.1-1.5-1.1-2.6 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-1.3-1.1-1.5-1.1-2.6 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/></svg><div><div class="n"><span class="sw"></span></div><div class="l">Aspetto<small id="accName">Terracotta · accento</small></div></div></button>
+        </div>
+        <div class="card">
+          <button class="row" data-open="oggi"><span class="lb">Oggi</span><span class="v" id="focusV">Focus spento</span><span class="ch">›</span></button>
+          <button class="row" data-open="dati"><span class="lb">Dati</span><span class="v">Esporta backup</span><span class="ch">›</span></button>
+          <button class="row" data-open="info"><span class="lb">Info</span><span class="v">v41</span><span class="ch">›</span></button>
+        </div>
+        <div class="card exit"><button class="row red" id="exit">Esci</button></div>
+      </div>
+    </div>
+    <div class="dim" id="dim"></div>
+    <div id="subs"></div>
+
+    <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/></svg>
+    </span></div>
+    <div class="dlg" id="dlg"><div class="dcard" role="dialog" aria-modal="true"><h4>Uscire da DayFlow?</h4><p>Le modifiche non sincronizzate restano su questo dispositivo.</p><button class="go" id="dgo">Esci</button><button class="no" id="dno">Annulla</button></div></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+  const P = document.getElementById('P'), main = document.getElementById('main'), dim = document.getElementById('dim'), subs = document.getElementById('subs');
+  const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1500); };
+  const chk = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const ACC = [['Terracotta', '#b4603c', 'attuale'], ['Salvia', '#6f8f6a'], ['Blu', '#4f6f9a'], ['Prugna', '#8a5a7a']];
+  const st = { acc: 0, rec: 90, sound: true, wake: false, focus: false };
+
+  const row = (lb, v, ch = true, extra = '') => `<button class="row" ${extra}><span class="lb">${lb}</span>${v ? `<span class="v">${v}</span>` : ''}${ch ? '<span class="ch">›</span>' : ''}</button>`;
+  const sw = (id, on) => `<button class="swt${on ? ' on' : ''}" role="switch" aria-checked="${on}" data-sw="${id}" aria-label="${id}"></button>`;
+  const group = (title, inner, foot) => `${title ? `<div class="gtitle">${title}</div>` : ''}<div class="card">${inner}</div>${foot ? `<div class="gfoot">${foot}</div>` : ''}`;
+
+  const PAGES = {
+    aspetto: { t: 'Aspetto', body: () => group('Colore d’accento',
+      `<div class="sws">${ACC.map((a, i) => `<button class="swb${i === st.acc ? ' sel' : ''}" data-acc="${i}" style="background:${a[1]};color:${a[1]}" aria-label="${a[0]}">${chk}</button>`).join('')}</div>
+       <div class="swn">${ACC[st.acc][0]}<small>${st.acc === 0 ? 'predefinito' : 'selezionato'}</small></div>`,
+      'La modalità scura arriverà più avanti.') },
+    abitudini: { t: 'Abitudini e impegni', body: () => group('Abitudini',
+      [['🧘', 'Meditazione', 'ogni giorno'], ['📖', 'Leggere', 'ogni giorno'], ['💧', 'Acqua', 'ogni giorno'], ['🤸', 'Stretching', '3 a settimana'], ['💊', 'Integratori', 'ogni giorno'], ['🚶', '10k passi', 'ogni giorno'], ['📵', 'No social', '3 a settimana']]
+        .map(h => `<button class="row"><span class="emo">${h[0]}</span><span class="lb">${h[1]}</span><span class="v">${h[2]}</span><span class="ch">›</span></button>`).join('') +
+      `<button class="row acc">+ Nuova abitudine</button>`) +
+      group('Impegni ricorrenti',
+      [['07:30', 'Pillola', 'ogni giorno'], ['18:00', 'Palestra', 'lun mer ven'], ['21:00', 'Chiamare mamma', 'domenica']]
+        .map(h => `<button class="row"><span class="tm">${h[0]}</span><span class="lb">${h[1]}</span><span class="v">${h[2]}</span><span class="ch">›</span></button>`).join(''),
+      'Gli impegni ricorrenti compaiono ogni volta in Oggi.') },
+    allenamenti: { t: 'Allenamenti e Coach', body: () => group('Allenamento',
+      `<div class="row static"><span class="lb">Recupero predefinito</span><span class="step"><button data-rec="-15" aria-label="Meno">−</button><span id="recV">${st.rec} s</span><button data-rec="15" aria-label="Più">+</button></span></div>
+       <div class="row static"><span class="lb">Suono a fine recupero</span>${sw('sound', st.sound)}</div>
+       <div class="row static"><span class="lb">Schermo acceso<small>durante l’allenamento</small></span>${sw('wake', st.wake)}</div>`,
+      'Vale per i nuovi esercizi; ogni esercizio può avere il suo.') +
+      group('Coach', row('Modello del Coach', 'Come Discover') + row('Note del Coach', '4')) },
+    oggi: { t: 'Oggi', body: () => group('', `<div class="row static"><span class="lb">Modalità focus</span>${sw('focus', st.focus)}</div>`,
+      'In focus Oggi mostra solo ciò che resta da fare: le cose già fatte spariscono.') },
+    discover: { t: 'Discover e Ascolta', body: () => group('Discover', row('Argomenti', '6') + row('Area delle notizie', 'Misto') + row('Profilo dei gusti', '')) + group('Ascolta', row('Voce', 'Google Cloud') + row('Velocità', '1,3×')) },
+    dati: { t: 'Dati', body: () => group('', row('Esporta backup', 'JSON') , 'Scarica una copia di tutte le tue giornate.') },
+    info: { t: 'Info', body: () => group('', row('Versione', 'v41', false) + row('Ultimo aggiornamento', '2 dicembre', false)) }
+  };
+
+  // sotto-pagine
+  let cur = null;
+  function build(id) {
+    let el = document.getElementById('sub-' + id);
+    if (!el) { el = document.createElement('div'); el.className = 'sub'; el.id = 'sub-' + id; subs.appendChild(el); }
+    el.innerHTML = `<div class="shead"><button class="back" data-back><b>‹</b> Impostazioni</button></div><div class="sh1">${PAGES[id].t}</div><div class="sbody">${PAGES[id].body()}</div>`;
+    return el;
+  }
+  const scaleK = () => P.getBoundingClientRect().width / P.clientWidth || 1;
+  function openSub(id) {
+    const el = build(id); cur = id;
+    el.classList.add('show'); el.offsetWidth;
+    requestAnimationFrame(() => { el.classList.add('open'); main.style.transform = 'translateX(-28%)'; dim.style.opacity = 1; });
+  }
+  function closeSub() {
+    if (!cur) return; const el = document.getElementById('sub-' + cur); cur = null;
+    el.classList.remove('open'); main.style.transform = ''; dim.style.opacity = 0;
+    setTimeout(() => { if (!el.classList.contains('open')) el.classList.remove('show'); }, 320);
+  }
+  const rerender = () => { if (cur) { const b = document.querySelector('#sub-' + cur + ' .sbody'), y = b.scrollTop; build(cur).classList.add('show', 'open'); document.querySelector('#sub-' + cur + ' .sbody').scrollTop = y; } };
+
+  function paintAcc() {
+    P.style.setProperty('--acc', ACC[st.acc][1]);
+    document.getElementById('accName').textContent = ACC[st.acc][0] + ' · accento';
+    document.querySelector('.t .sw').parentNode.style.minHeight = '30px';
+  }
+  function paintSync(k) {
+    const d = document.getElementById('sdot'), t = document.getElementById('stxt');
+    if (k === 'q') { d.style.background = '#c99a3c'; t.textContent = 'In coda · 3 modifiche'; }
+    else if (k === 'off') { d.style.background = 'var(--ink3)'; t.textContent = 'Offline · solo su questo dispositivo'; }
+    else { d.style.background = '#6f9a6a'; t.textContent = 'Sincronizzato · 2 min fa'; }
+  }
+
+  P.addEventListener('click', e => {
+    const o = e.target.closest('[data-open]'); if (o) return openSub(o.dataset.open);
+    if (e.target.closest('[data-back]')) return closeSub();
+    const a = e.target.closest('[data-acc]'); if (a) { st.acc = +a.dataset.acc; paintAcc(); rerender(); return; }
+    const r = e.target.closest('[data-rec]'); if (r) { st.rec = Math.min(300, Math.max(15, st.rec + +r.dataset.rec)); document.getElementById('recV').textContent = st.rec + ' s'; return; }
+    const s = e.target.closest('[data-sw]'); if (s) {
+      const k = s.dataset.sw; st[k] = !st[k]; s.classList.toggle('on', st[k]); s.setAttribute('aria-checked', st[k]);
+      if (k === 'focus') document.getElementById('focusV').textContent = st.focus ? 'Focus attivo' : 'Focus spento';
+      return;
+    }
+    if (e.target.closest('#x')) return toast('Torna alla Home');
+    if (e.target.closest('#exit')) return document.getElementById('dlg').classList.add('on');
+    if (e.target.closest('#dno')) return document.getElementById('dlg').classList.remove('on');
+    if (e.target.closest('#dgo')) { document.getElementById('dlg').classList.remove('on'); toast('Uscito (finto)'); }
+  });
+
+  // swipe dal bordo sinistro
+  let sw0 = null;
+  P.addEventListener('pointerdown', e => {
+    const el = cur && e.target.closest('.sub'); if (!el) return;
+    const k = scaleK(), rx = (e.clientX - P.getBoundingClientRect().left) / k;
+    if (rx > 28) return;
+    sw0 = { el, x: e.clientX, y: e.clientY, k, w: P.clientWidth, dx: 0, lock: null, t: performance.now(), v: 0, lx: e.clientX, lt: performance.now() };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!sw0) return;
+    const dx = (e.clientX - sw0.x) / sw0.k, dy = (e.clientY - sw0.y) / sw0.k;
+    if (!sw0.lock && Math.hypot(dx, dy) > 6) {
+      sw0.lock = dx > 0 && dx > Math.abs(dy) ? 'x' : 'no';
+      if (sw0.lock === 'x') [sw0.el, main, dim].forEach(n => n.classList.add('drag'));
+    }
+    if (sw0.lock === 'no') { sw0 = null; return; }
+    if (sw0.lock !== 'x') return;
+    const now = performance.now();
+    sw0.v = (e.clientX - sw0.lx) / sw0.k / Math.max(1, now - sw0.lt); sw0.lx = e.clientX; sw0.lt = now;
+    sw0.dx = Math.max(0, dx);
+    const p = sw0.dx / sw0.w;
+    sw0.el.style.transform = `translateX(${sw0.dx}px)`;
+    main.style.transform = `translateX(${-28 + 28 * p}%)`;
+    dim.style.opacity = 1 - p;
+  });
+  const endSwipe = () => {
+    if (!sw0) return; const s = sw0; sw0 = null;
+    if (s.lock !== 'x') return;
+    [s.el, main, dim].forEach(n => n.classList.remove('drag'));
+    s.el.style.transform = ''; main.style.transform = ''; dim.style.opacity = '';
+    const commit = s.dx > s.w * .35 || s.v > .4;
+    if (commit) closeSub(); else { main.style.transform = 'translateX(-28%)'; dim.style.opacity = 1; }
+  };
+  window.addEventListener('pointerup', endSwipe);
+  window.addEventListener('pointercancel', endSwipe);
+
+  document.getElementById('sim').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'reset') {
+      Object.assign(st, { acc: 0, rec: 90, sound: true, wake: false, focus: false });
+      document.getElementById('focusV').textContent = 'Focus spento';
+      paintAcc(); paintSync('ok'); closeSub(); document.getElementById('dlg').classList.remove('on');
+      document.querySelectorAll('[data-sync]').forEach(x => x.classList.toggle('on', x.dataset.sync === 'ok'));
+      return;
+    }
+    document.querySelectorAll('[data-sync]').forEach(x => x.classList.toggle('on', x === b));
+    paintSync(b.dataset.sync);
+  });
+  paintAcc();
+</script>
+</body>
+</html>

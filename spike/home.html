@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  /* il telefono è disegnato a 390×800 e rimpicciolito con zoom, così sta tutto in una finestra di ~700px */
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; zoom: .7; flex: none; }
+  .scroll { flex: 1; overflow-y: auto; padding: 54px 20px 110px; }
+  .tap { cursor: pointer; user-select: none; }
+
+  /* ===== A4 · rifinita: valori fissi (token) ===== */
+  #A4 {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --bar-bg: rgba(253,250,246,.72); --bar-edge: rgba(255,255,255,.7); --bar-shadow: 0 10px 30px rgba(90,45,20,.16);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--sky); color: var(--ink);
+  }
+  #A4.focus {
+    --ink: #f3e9e0; --ink2: #c9b3a3; --ink3: #8c786a;
+    --paper: #161211; --tile: #251d19; --line: #2c231f;
+    --acc: #e8936a; --acc-soft: #3a2a22;
+    --sky: radial-gradient(120% 60% at 80% 0%, #4a2a1c 0%, #1d1512 55%, #141010 100%);
+    --on-sky: #c99a7c; --glass: rgba(255,255,255,.08);
+    --bar-bg: rgba(30,24,21,.72); --bar-edge: rgba(255,255,255,.08); --bar-shadow: 0 10px 30px rgba(0,0,0,.5);
+  }
+  #A4 .scroll { padding: 0; }
+
+  /* testata */
+  #A4 .sky { padding: 58px 20px 36px; position: relative; touch-action: pan-y; cursor: grab; user-select: none; }
+  #A4 .gear { position: absolute; top: 56px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sky); opacity: .8; }
+  #A4 .gear svg { width: 22px; height: 22px; }
+  #A4 .skyin { will-change: transform; }
+  #A4 .date { font-size: 14px; color: var(--on-sky); font-weight: 500; }
+  #A4 .hello { font: 400 38px/1.08 Fraunces, serif; letter-spacing: -1px; margin-top: 4px; white-space: nowrap; }
+  #A4 .hello.long { font-size: 34px; letter-spacing: -.8px; }
+  #A4 .pills { display: flex; gap: 8px; margin-top: 20px; flex-wrap: nowrap; overflow: hidden; }
+  #A4 .pill { white-space: nowrap; flex: none; background: var(--glass); border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
+  #A4 .pill[hidden], #A4 .pill:empty { display: none; }
+  #A4 .pill b { font: 600 14px Fraunces, serif; }
+  #A4 .pill .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--alert); margin-right: 6px; vertical-align: 1px; animation: blink 1.2s infinite; }
+  #A4 .wk-pill.st-live { background: var(--ink); color: var(--paper); }
+  #A4 .wk-pill.st-done, #A4 .wk-pill.st-rest { color: var(--ink2); }
+  #A4.focus .focus-pill { background: #0c0908; color: #f3c7a6; box-shadow: inset 0 0 0 1px rgba(243,199,166,.25); }
+  @keyframes blink { 50% { opacity: .3; } }
+
+  /* foglio */
+  #A4 .sheet { background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 4px 20px 130px; min-height: 600px; }
+  #A4 h3 { font: 500 22px Fraunces, serif; margin: 32px 0 12px; display: flex; align-items: baseline; gap: 10px; }
+  #A4 .sheet > h3:first-child { margin-top: 24px; }
+  #A4 h3 small { font: 500 12px Inter; color: var(--ink3); }
+
+  /* tre cose */
+  #A4 .task { display: flex; align-items: center; gap: 14px; padding: 10px 0; font-size: 16px; min-height: 52px; }
+  #A4 .num { width: 34px; height: 34px; border-radius: 50%; background: var(--tile); color: var(--acc); display: grid; place-items: center; font: 500 17px Fraunces, serif; flex: none; }
+  #A4 .done .num { background: var(--acc); color: var(--paper); }
+  /* cose in più: secondarie, numero piccolo e chiaro (centrato nello spazio del numero grande) */
+  #A4 .xlabel { font-size: 12px; font-weight: 500; color: var(--ink3); margin-top: 8px; }
+  #A4 .num.sm { width: 28px; height: 28px; margin: 0 3px; font-size: 14px; color: var(--ink3); }
+  #A4 .extra .t { color: var(--ink2); }
+  #A4.focus .tasks:not(:has(.extra:not(.done), .extra.exiting)) .xlabel { display: none; }
+  #A4 .done .t { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--acc); }
+  #A4 .empty { background: var(--tile); border-radius: var(--r-md); padding: 22px 16px; text-align: center; }
+  #A4 .empty p { font: 400 19px Fraunces, serif; color: var(--ink2); }
+  #A4 .empty .btn { margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 11px 20px; font-weight: 600; font-size: 15px; }
+
+  /* abitudini */
+  #A4 .habs { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 16px; }
+  #A4 .hab { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); text-align: center; }
+  #A4 .hab small { font-size: 11px; color: var(--ink3); margin-top: -5px; font-weight: 400; }
+  #A4 .hab .c { width: 58px; height: 58px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; font-size: 24px; border: 2px solid transparent; }
+  #A4 .hab.done .c { background: var(--paper); border-color: var(--acc); box-shadow: 0 0 0 4px var(--tile); }
+  #A4 .hab.done { color: var(--ink); font-weight: 600; }
+
+  /* agenda */
+  #A4 .agenda { background: var(--tile); border-radius: var(--r-md); padding: 2px 16px; }
+  #A4 .ag { display: flex; align-items: center; gap: 14px; padding: 13px 0; font-size: 15px; min-height: 48px; }
+  #A4 .ag + .ag { border-top: 1px solid var(--line); }
+  #A4 .ag .h { width: 44px; flex: none; font: 500 16px Fraunces, serif; color: var(--acc); }
+  #A4 .ag.past .h, #A4 .ag.past .t { color: var(--ink3); }
+  #A4 .ag .ring { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--ink3); display: grid; place-items: center; font-size: 12px; color: transparent; flex: none; }
+  #A4 .ag.done .ring { background: var(--acc); border-color: var(--acc); color: var(--paper); }
+  #A4 .ag.done .t { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--acc); }
+
+  /* focus: nascondi fatte, uscita laterale, tendina */
+  #A4.focus .sheet .done { display: none; }
+  #A4.focus .sheet .done.exiting { display: flex; }
+  #A4 { view-transition-name: a4; }
+  ::view-transition-old(a4) { animation: none; }
+  ::view-transition-new(a4) {
+    animation: a4wipe .4s cubic-bezier(.45,.05,.25,1) both;
+    -webkit-mask-image: linear-gradient(#000 0 40%, transparent 60% 100%); mask-image: linear-gradient(#000 0 40%, transparent 60% 100%);
+    -webkit-mask-size: 100% 250%; mask-size: 100% 250%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  }
+  @keyframes a4wipe { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+
+  /* tieni premuto */
+  [data-k] { -webkit-touch-callout: none; transition: transform .12s; }
+  [data-k].pressing { transform: scale(.96); transition: transform .28s ease-out; }
+  #A4 .num, #A4 .hab .c, #A4 .ag .ring { position: relative; overflow: hidden; }
+  #A4 .num::after, #A4 .hab .c::after, #A4 .ag .ring::after { content: ''; position: absolute; inset: 0; background: var(--acc); opacity: .35; transform: scaleY(0); transform-origin: bottom; }
+  #A4 .pressing .num::after, #A4 .pressing .c::after, #A4 .pressing .ring::after { transform: scaleY(1); transition: transform .28s linear; }
+
+  #A4 .toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 5; }
+  #A4 .toast.on { opacity: 1; }
+
+  /* barra di stato iOS simulata (orologio, isola, icone) */
+  #A4 .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 6; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #A4 .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #A4 .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+  #A4 .statusbar svg { display: block; }
+
+  /* banda compatta: quando la data arriva sotto la barra di stato si ferma lì */
+  /* capsula: sfumatura dietro la barra di stato + la data in una pillola centrata */
+  #A4 .mini { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; visibility: hidden; cursor: pointer;
+    height: 100px; padding-top: 54px; justify-content: center; align-items: flex-start; pointer-events: none; }
+  /* la sfumatura diventa piena in fretta (--band-p), la capsula compare dopo, più lenta (--mini-p): niente testo che trasparisce */
+  #A4 .mini::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: var(--band-p, 0);
+    background: linear-gradient(to bottom, rgba(243,199,166,1) 0, rgba(243,199,166,.97) 55%, rgba(243,199,166,0) 100%); }
+  #A4.focus .mini::before { background: linear-gradient(to bottom, rgba(29,21,18,1) 0, rgba(29,21,18,.97) 55%, rgba(29,21,18,0) 100%); }
+  #A4.scrolled .mini { visibility: visible; }
+  #A4.mini-on .mini { pointer-events: auto; }
+  #A4 .date { opacity: calc(1 - var(--date-p, 0)); }
+  #A4 .mini-t { opacity: var(--mini-p, 0); transform: translateY(calc((1 - var(--mini-p, 0)) * 6px)) scale(calc(.94 + var(--mini-p, 0) * .06)); font-size: 13px; font-weight: 500; color: var(--ink); padding: 6px 14px; border-radius: 999px; background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+
+  /* ===== barra in basso: capsula (icone + etichette) + tondo per le altre schermate (Allenamenti, Coach) ===== */
+  #A4 .tb { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 4; }
+  #A4 .tb-pill, #A4 .tb-more { background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+  #A4 .tb-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 32px; padding: 0 5px; }
+  #A4 .tb-i { border: 0; background: transparent; color: var(--ink3); font: 500 11px Inter; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex: 1; height: 54px; min-width: 0; border-radius: 27px; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  #A4 .tb-i svg { width: 24px; height: 24px; }
+  #A4 .tb-i.cur { color: var(--acc); background: var(--acc-soft); }
+  #A4 .tb-more { width: 64px; height: 64px; border-radius: 50%; border: 0; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #A4 .tb-more svg { width: 24px; height: 24px; }
+
+  /* icone doppio tono: la voce attiva si riempie */
+  #A4 .tb svg .fill { fill: currentColor; opacity: 0; transition: opacity .2s; }
+  #A4 .tb-i.cur svg .fill { opacity: .22; }
+  #A4 .tb-i.cur svg { stroke-width: 2; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Simula ora</span>
+    <button data-now="560" class="on">9:20</button><button data-now="840">14:00</button><button data-now="1290">21:30</button><button data-now="1410">23:30</button>
+    <span>Allenamento</span>
+    <button data-wk="todo" class="on">da fare</button><button data-wk="live">in corso</button><button data-wk="done">fatto</button><button data-wk="rest">recupero</button>
+    <span>Tre cose</span>
+    <button data-tasks="full" class="on">scritte</button><button data-tasks="empty">vuote</button>
+  </div>
+
+  <!-- A4 · MATTINA + CARTA (rifinita) -->
+  <div class="phone" id="A4"><div class="scroll">
+    <div class="sky">
+      <div class="gear tap" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <div class="skyin">
+        <div class="date">mercoledì 2 dicembre</div>
+        <div class="hello">Buongiorno ☀︎</div>
+      </div>
+      <div class="pills"><div class="pill tap focus-pill"><b class="pct-n"></b> fatto</div><div class="pill tap ev-pill"></div><div class="pill tap wk-pill"></div></div>
+    </div>
+    <div class="sheet">
+      <h3>Le tre cose <small class="cnt-t"></small></h3>
+      <div class="tasks">
+        <div class="task tap" data-k="t1"><div class="num">1</div><div class="t">Mandare preventivo a Luca</div></div>
+        <div class="task tap" data-k="t2"><div class="num">2</div><div class="t">Prenotare dentista</div></div>
+        <div class="task tap" data-k="t3"><div class="num">3</div><div class="t">Rispondere a Giulia</div></div>
+        <p class="xlabel">In più</p>
+        <div class="task tap extra" data-k="t4"><div class="num sm">4</div><div class="t">Ritirare pacco</div></div>
+      </div>
+      <div class="empty" hidden><p>Niente per oggi</p><div class="btn tap write-btn">✎ Scrivi</div></div>
+      <h3>Abitudini <small class="cnt-h"></small></h3>
+      <div class="habs">
+        <div class="hab tap" data-k="h1"><div class="c">🧘</div>Meditazione</div>
+        <div class="hab tap" data-k="h2"><div class="c">📖</div>Leggere</div>
+        <div class="hab tap" data-k="h3"><div class="c">💧</div>Acqua</div>
+        <div class="hab tap" data-k="h4"><div class="c">🤸</div>Stretching<small>2 di 3</small></div>
+        <div class="hab tap" data-k="h5"><div class="c">💊</div>Integratori</div>
+        <div class="hab tap" data-k="h6"><div class="c">🚶</div>10k passi</div>
+        <div class="hab tap" data-k="h7"><div class="c">📵</div>No social</div>
+      </div>
+      <h3 class="ag-title">Impegni</h3>
+      <div class="agenda"></div>
+    </div>
+  </div>
+  <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+  </span></div>
+  <div class="mini" aria-hidden="true"><span class="mini-t">mercoledì 2 dicembre</span></div>
+  <div class="toast"></div>
+  <nav class="tb">
+    <div class="tb-pill">
+      <button class="tb-i cur" data-n="Oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v1.8M12 19.7v1.8M2.5 12h1.8M19.7 12h1.8M5.3 5.3l1.3 1.3M17.4 17.4l1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/></svg><span>Oggi</span></button>
+      <button class="tb-i" data-n="Pianifica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="5" y="3" width="14" height="18" rx="3.5"/><rect x="5" y="3" width="14" height="18" rx="3.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg><span>Pianifica</span></button>
+      <button class="tb-i" data-n="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+      <button class="tb-i" data-n="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+    </div>
+    <button class="tb-more" title="Altre schermate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+  </nav>
+  </div>
+<script>
+  const A4 = document.getElementById('A4');
+  const done = new Set(['h1', 't2']);
+  // voci contate nella %: le cose (tre + in più, se non vuote), le abitudini, gli impegni ricorrenti (+1 allenamento, da fare)
+  const keysOf = sel => [...A4.querySelectorAll(sel)].map(el => el.dataset.k);
+  function paint() {
+    document.querySelectorAll('[data-k]').forEach(el => el.classList.toggle('done', done.has(el.dataset.k)));
+    const tk = A4.querySelector('.tasks').hidden ? [] : keysOf('.task[data-k]');
+    const hk = keysOf('.hab[data-k]'), keys = [...tk, ...hk, ...keysOf('.ag[data-k]')];
+    const nd = list => list.filter(k => done.has(k)).length;
+    const pct = Math.round(nd(keys) / (keys.length + 1) * 100);
+    document.querySelectorAll('.pct-n').forEach(e => e.textContent = pct + '%');
+    document.querySelectorAll('.cnt-t').forEach(e => e.textContent = nd(tk) + ' di ' + tk.length);
+    document.querySelectorAll('.cnt-h').forEach(e => e.textContent = nd(hk) + ' di ' + hk.length);
+  }
+
+  /* ---- A4: focus, impostazioni, swipe giorno ---- */
+  const toast = (msg) => { const t = A4.querySelector('.toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1400); };
+  A4.querySelector('.focus-pill').addEventListener('click', () => {
+    const flip = () => { A4.classList.toggle('focus'); setDay(off); };
+    document.startViewTransition ? document.startViewTransition(flip) : flip();
+  });
+
+  // segna fatto solo tenendo premuto ~450 ms (un tocco veloce non fa nulla)
+  const HOLD = 280;
+  let press = null;
+  document.addEventListener('pointerdown', e => {
+    const k = e.target.closest('[data-k]'); if (!k) return;
+    k.classList.add('pressing');
+    press = { k, x: e.clientX, y: e.clientY, t: setTimeout(async () => {
+      k.classList.remove('pressing');
+      press = null;
+      const key = k.dataset.k;
+      const marking = !done.has(key);
+      navigator.vibrate && navigator.vibrate(12);
+      // in focus, una voce appena fatta esce di lato invece di sparire
+      if (marking && A4.classList.contains('focus') && A4.contains(k)) {
+        k.classList.add('done', 'exiting');               // si vede spuntata mentre esce
+        await new Promise(r => setTimeout(r, 120));       // un attimo fermo, spuntata
+        await k.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(110%)', opacity: 0 }],
+          { duration: 420, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' }).finished;
+        if (!k.classList.contains('hab')) {                // le righe si richiudono, i cerchi lasciano scorrere la griglia
+          const h = k.offsetHeight;
+          k.style.overflow = 'hidden';
+          await k.animate([{ height: h + 'px', paddingTop: getComputedStyle(k).paddingTop, paddingBottom: getComputedStyle(k).paddingBottom },
+                           { height: '0px', paddingTop: '0px', paddingBottom: '0px' }],
+            { duration: 240, easing: 'ease-out', fill: 'forwards' }).finished;
+          k.style.overflow = '';
+        }
+        k.classList.remove('exiting');
+        k.getAnimations().forEach(a => a.cancel());
+      }
+      marking ? done.add(key) : done.delete(key);
+      daysDone[off] = new Set(done);
+      paint();
+    }, HOLD) };
+  });
+  const cancelPress = () => { if (!press) return; clearTimeout(press.t); press.k.classList.remove('pressing'); press = null; };
+  document.addEventListener('pointerup', cancelPress);
+  document.addEventListener('pointercancel', cancelPress);
+  document.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress(); });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('[data-k]')) e.preventDefault(); });
+  A4.querySelector('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+
+  const GIORNI = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+  const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  const TODAY = new Date(2026, 11, 2);
+  let off = 0;
+  const daysDone = { 0: new Set(done) };
+  function greeting(min) {
+    if (min >= 300 && min < 720) return 'Buongiorno ☀︎';
+    if (min >= 720 && min < 1080) return 'Buon pomeriggio';
+    if (min >= 1080 && min < 1380) return 'Buonasera ☾';
+    return 'Buonanotte ☾';
+  }
+  function setDay(o) {
+    off = o;
+    const d = new Date(TODAY); d.setDate(d.getDate() + o);
+    A4.querySelector('.date').textContent = `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
+    A4.querySelector('.mini-t').textContent = (A4.classList.contains('focus') ? 'Focus · ' : '') + `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
+    const hello = A4.querySelector('.hello');
+    hello.textContent = A4.classList.contains('focus') ? 'Focus' : o === 0 ? greeting(SIM.now) : o === -1 ? 'Ieri' : o === 1 ? 'Domani' : o < 0 ? `${-o} giorni fa` : `Tra ${o} giorni`;
+    hello.classList.toggle('long', hello.textContent.length > 14);
+    paintPills();
+    daysDone[o] = daysDone[o] || new Set();
+    done.clear(); daysDone[o].forEach(k => done.add(k));
+    paint();
+  }
+
+  /* ---- etichette vive ---- */
+  const EVENTI = [ { m: 510, t: 'Colazione con Sara' }, { m: 600, t: 'Riunione team', k: 'i1' }, { m: 780, t: 'Pranzo con Marta' }, { m: 1110, t: 'Chiamata Luca' } ];
+  const SIM = { now: 560, wk: 'todo', tasks: 'full', start: Date.now() - (23 * 60 + 10) * 1000 };
+  const hhmm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  function evLabel() {
+    if (off < 0) return '';
+    const list = off === 0 ? EVENTI.filter(e => e.m > SIM.now) : EVENTI;
+    if (!list.length) return '';
+    const e = list[0];
+    if (off === 0) {
+      const d = e.m - SIM.now;
+      const when = d <= 90 ? `tra ${d} min` : hhmm(e.m);
+      return `<b>${when}</b> · ${e.t}`;
+    }
+    return `<b>${hhmm(e.m)}</b> ${e.t}`;
+  }
+  function wkLabel() {
+    const st = off === 0 ? SIM.wk : off < 0 ? 'done' : 'todo';
+    const el = A4.querySelector('.wk-pill');
+    el.className = 'pill tap wk-pill st-' + st;
+    if (st === 'todo') return '🏋️ Push A';
+    if (st === 'live') { const s = Math.floor((Date.now() - SIM.start) / 1000); return `<span class="live"></span><b>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b> Push A`; }
+    if (st === 'done') return '✓ Push A · 52 min';
+    return '🌙 Recupero';
+  }
+  // una riga sola: priorità % > impegno > allenamento; si nascondono intere da destra finché non ci stanno.
+  // Allenamento in corso: solo quello.
+  function paintPills() {
+    // agenda: tutti gli impegni del giorno, i passati in grigio; quelli ricorrenti (k) si spuntano
+    A4.querySelector('.agenda').innerHTML = EVENTI.map(e => {
+      const past = off < 0 || (off === 0 && e.m + 60 <= SIM.now);
+      return `<div class="ag${past ? ' past' : ''}${e.k ? ' tap' : ''}"${e.k ? ` data-k="${e.k}"` : ''}><span class="h">${hhmm(e.m)}</span><span class="t">${e.t}</span>${e.k ? '<span class="ring">✓</span>' : ''}</div>`;
+    }).join('');
+    const empty = SIM.tasks === 'empty';
+    A4.querySelector('.tasks').hidden = empty;
+    A4.querySelector('.empty').hidden = !empty;
+    A4.querySelector('.cnt-t').hidden = empty;
+    paint();                                  // le voci (agenda, cose) sono cambiate: ricalcola % e contatori
+    const ev = A4.querySelector('.ev-pill'), wk = A4.querySelector('.wk-pill'), pct = A4.querySelector('.focus-pill');
+    ev.innerHTML = evLabel();
+    wk.innerHTML = wkLabel();
+    const live = wk.classList.contains('st-live');
+    [pct, ev, wk].forEach(p => p.hidden = false);
+    if (live) { pct.hidden = true; ev.hidden = true; return; }
+    const row = A4.querySelector('.pills');
+    for (const p of [wk, ev]) { if (row.scrollWidth <= row.clientWidth) break; p.hidden = true; }
+  }
+  paintPills();
+  setInterval(() => { if (SIM.wk === 'live' && off === 0) A4.querySelector('.wk-pill').innerHTML = wkLabel(); }, 1000);
+  A4.querySelector('.ev-pill').addEventListener('click', () => toast('Apre il Calendario su quell\'ora'));
+  A4.querySelector('.wk-pill').addEventListener('click', () => toast('Apre Allenamenti'));
+  document.getElementById('sim').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const grp = b.dataset.now ? '[data-now]' : b.dataset.wk ? '[data-wk]' : '[data-tasks]';
+    document.querySelectorAll('#sim ' + grp).forEach(x => x.classList.toggle('on', x === b));
+    if (b.dataset.now) SIM.now = +b.dataset.now; else if (b.dataset.wk) SIM.wk = b.dataset.wk; else SIM.tasks = b.dataset.tasks;
+    if (b.dataset.now) setDay(off); else paintPills();
+  });
+  A4.querySelectorAll('.tb-i').forEach(b => b.addEventListener('click', () => {
+    A4.querySelectorAll('.tb-i').forEach(x => x.classList.toggle('cur', x === b));
+    if (b.dataset.n !== 'Oggi') toast('Qui si apre ' + b.dataset.n);
+  }));
+  A4.querySelector('.tb-more').addEventListener('click', () => toast('Allenamenti · Coach'));
+  A4.querySelector('.write-btn').addEventListener('click', () => toast('Apre Pianifica'));
+
+  const A4scroll = A4.querySelector('.scroll');
+  A4.querySelector('.mini').addEventListener('click', () => A4scroll.scrollTo({ top: 0, behavior: 'smooth' }));
+  // la data parte a 58px dall'alto; la banda la tiene a 13px → si ferma quando ha fatto 45px di strada
+  // k = pixel di schermo per pixel CSS del telefono (zoom .7): i rect sono in pixel di schermo, scrollTop no
+  const scaleK = () => A4scroll.getBoundingClientRect().height / A4scroll.clientHeight || 1;
+  const STICK = () => {
+    const d = A4.querySelector('.date').getBoundingClientRect(), m = A4.querySelector('.mini-t').getBoundingClientRect();
+    return A4scroll.scrollTop + (d.top - m.top) / scaleK();   // scroll al quale la data arriva dove sta la scritta della banda
+  };
+  const onScroll = () => {
+    const y = A4scroll.scrollTop;
+    // prima la data grande sfuma (0→30px), poi, quando saluto ed etichette sono sotto la sfumatura, compare la capsula (95→135px)
+    const cl = v => Math.min(1, Math.max(0, v));
+    const p = cl((y - 95) / 40);
+    A4.style.setProperty('--mini-p', p.toFixed(3));
+    A4.style.setProperty('--date-p', cl(y / 30).toFixed(3));
+    A4.style.setProperty('--band-p', cl((y - 15) / 35).toFixed(3));
+    A4.classList.toggle('scrolled', y > 15);
+    A4.classList.toggle('mini-on', p > 0.5);
+    A4.classList.toggle('sheet-up', y >= A4.querySelector('.sheet').offsetTop - 44);
+  };
+  A4scroll.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  const sky = A4.querySelector('.sky'), inner = A4.querySelector('.skyin');
+  let sx = null, sy = 0, dx = 0, lock = null;
+  sky.addEventListener('pointerdown', e => { if (e.target.closest('.tap')) return; sx = e.clientX; sy = e.clientY; dx = 0; lock = null; inner.style.transition = 'none'; });
+  window.addEventListener('pointermove', e => {
+    if (sx === null) return;
+    dx = e.clientX - sx; const dy = e.clientY - sy;
+    if (!lock && Math.hypot(dx, dy) > 6) lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (lock === 'x') { inner.style.transform = `translateX(${dx / scaleK()}px)`; inner.style.opacity = 1 - Math.min(Math.abs(dx) / 260, .6); }
+  });
+  window.addEventListener('pointerup', () => {
+    if (sx === null) return; sx = null;
+    if (lock === 'x' && Math.abs(dx) > 60) {
+      const dir = dx < 0 ? 1 : -1;
+      inner.style.transition = 'transform .16s ease-in, opacity .16s';
+      inner.style.transform = `translateX(${dx < 0 ? -140 : 140}px)`; inner.style.opacity = 0;
+      setTimeout(() => {
+        setDay(off + dir);
+        inner.style.transition = 'none'; inner.style.transform = `translateX(${dx < 0 ? 140 : -140}px)`;
+        requestAnimationFrame(() => { inner.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1), opacity .22s'; inner.style.transform = ''; inner.style.opacity = 1; });
+      }, 160);
+    } else { inner.style.transition = 'transform .2s, opacity .2s'; inner.style.transform = ''; inner.style.opacity = 1; }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Calendario C1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim span { margin: 0 4px 0 10px; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; }
+  .sim button.on { background: #3a3a42; color: #fff; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; zoom: .7; flex: none; }
+  .tap { cursor: pointer; user-select: none; }
+
+  #P {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --bar-bg: rgba(253,250,246,.72); --bar-edge: rgba(255,255,255,.7); --bar-shadow: 0 10px 30px rgba(90,45,20,.16);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--sky); color: var(--ink);
+  }
+  #P [hidden] { display: none !important; }
+  #P button { font-family: inherit; }
+
+  /* testata */
+  #P .sky { padding: 58px 20px 14px; position: relative; flex: none; }
+  #P .gear { position: absolute; top: 56px; right: 12px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--on-sky); opacity: .8; }
+  #P .gear svg { width: 22px; height: 22px; }
+  #P .date { font-size: 14px; color: var(--on-sky); font-weight: 500; }
+  #P .hello { font: 400 32px/1.1 Fraunces, serif; letter-spacing: -.8px; margin-top: 2px; }
+
+  /* menu settimana */
+  #P .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 12px -6px 0; }
+  #P .wd { border: 0; background: transparent; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; cursor: pointer; opacity: 1; transition: opacity .25s; min-height: 44px; }
+  #P .wd.past { opacity: .55; }
+  #P .wd .pl { width: 100%; max-width: 44px; padding: 7px 0 6px; border-radius: 999px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: background .25s, color .25s; }
+  #P .wd .l { font-size: 12px; font-weight: 600; color: var(--on-sky); transition: color .25s; }
+  #P .wd .n { font: 500 18px/1.2 Fraunces, serif; }
+  #P .wd.today .n { color: var(--acc); }
+  #P .wd.sel { opacity: 1; }
+  #P .wd.sel .pl { background: var(--ink); color: var(--paper); }
+  #P .wd.sel .l, #P .wd.sel .n { color: var(--paper); }
+  #P .wd .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 3px; transition: background .25s; }
+  #P .wd .dot.on { background: var(--acc); }
+  #P .wkvp { overflow: hidden; margin: 12px -6px 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  #P .wkvp .week { margin: 0; }
+
+  /* foglio */
+  #P .sheet { background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #P .tl { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 0 190px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
+  #P .vp { overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  #P .track { display: flex; width: 300%; transform: translateX(-33.3333%); will-change: transform; }
+  #P .pg { flex: 0 0 33.3333%; min-width: 0; padding: 0 20px; position: relative; }
+
+  /* tutto il giorno */
+  #P .ad { display: flex; align-items: center; gap: 10px; padding: 8px 0 2px; }
+  #P .adl { font-size: 12px; font-weight: 500; color: var(--ink3); flex: none; width: 44px; line-height: 1.2; text-align: right; }
+  #P .adc { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; margin-left: 2px; }
+  #P .adchip { border: 0; background: var(--acc-soft); color: var(--ink); font: 500 14px Inter; min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .2s; }
+  #P .adchip:active { background: #ecc9b4; }
+
+  /* timeline */
+  #P .grid { position: relative; margin-top: 14px; }
+  #P .hl { position: absolute; left: 0; width: 44px; text-align: right; font: 400 12px/16px Fraunces, serif; color: var(--ink3); margin-top: -8px; pointer-events: none; }
+  #P .ln { position: absolute; left: 56px; right: 0; height: 1px; background: var(--line); pointer-events: none; }
+  #P .evs { position: absolute; left: 56px; right: 0; top: 0; bottom: 0; }
+  #P .ev { position: absolute; border: 0; text-align: left; cursor: pointer; border-radius: 12px; padding: 5px 10px; overflow: hidden; background: var(--acc-soft); box-shadow: inset 3px 0 0 var(--acc); color: var(--ink); display: block; transition: transform .15s, filter .2s; }
+  #P .ev:active { transform: scale(.985); filter: brightness(.97); }
+  #P .ev .r1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #P .ev .t { font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #P .ev .tm { font-size: 12px; color: var(--ink2); line-height: 1.3; white-space: nowrap; }
+  #P .ev .tg { margin-left: auto; font-size: 11px; color: var(--ink3); font-weight: 500; flex: none; }
+  #P .ev.c { display: flex; align-items: center; gap: 8px; padding-top: 0; padding-bottom: 0; }
+  #P .ev.c .r1 { flex: 1; }
+  #P .ev.mute { background: var(--tile); box-shadow: none; border: 1.5px dashed var(--ink3); padding: 3.5px 8.5px; }
+  #P .ev.mute.c { padding-top: 0; padding-bottom: 0; }
+  #P .ev.mute .t { font-weight: 500; color: var(--ink2); }
+  #P .now { position: absolute; left: 50px; right: 0; height: 2px; background: var(--acc); z-index: 3; pointer-events: none; transition: top .3s ease-out; margin-top: -1px; border-radius: 1px; }
+  #P .now i { position: absolute; left: -1px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px rgba(180,96,60,.18); }
+
+  #P .toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 8; }
+  #P .toast.on { opacity: 1; }
+
+  #P .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 6; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; }
+  #P .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  #P .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+  #P .statusbar svg { display: block; }
+
+  #P .tb { position: absolute; left: 14px; right: 14px; bottom: 22px; display: flex; gap: 10px; align-items: center; justify-content: center; z-index: 4; }
+  #P .tb-pill, #P .tb-more, #P .fab { background: var(--bar-bg); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); }
+  #P .tb-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 64px; border-radius: 32px; padding: 0 5px; }
+  #P .tb-i { border: 0; background: transparent; color: var(--ink3); font: 500 11px Inter; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    flex: 1; height: 54px; min-width: 0; border-radius: 27px; justify-content: center; cursor: pointer; transition: background .2s, color .2s; }
+  #P .tb-i svg { width: 24px; height: 24px; }
+  #P .tb-i.cur { color: var(--acc); background: var(--acc-soft); }
+  #P .tb-more { width: 64px; height: 64px; border-radius: 50%; border: 0; color: var(--ink2); display: grid; place-items: center; cursor: pointer; flex: none; }
+  #P .tb-more svg { width: 24px; height: 24px; }
+  #P .tb svg .fill { fill: currentColor; opacity: 0; transition: opacity .2s; }
+  #P .tb-i.cur svg .fill { opacity: .22; }
+  #P .tb-i.cur svg { stroke-width: 2; }
+
+  #P .fab { position: absolute; right: 18px; bottom: 100px; width: 56px; height: 56px; border-radius: 50%; border: 0; color: var(--acc); display: grid; place-items: center; cursor: pointer; z-index: 5; transition: transform .15s; }
+  #P .fab:active { transform: scale(.94); }
+  #P .fab svg { width: 26px; height: 26px; }
+</style>
+</head>
+<body>
+  <div class="sim" id="sim">
+    <span>Ora</span>
+    <button data-min="560" data-clk="9:20" class="on">9:20</button><button data-min="840" data-clk="14:00">14:00</button><button data-min="1290" data-clk="21:30">21:30</button>
+    <button data-today="1">Vai a oggi</button>
+  </div>
+
+  <div class="phone" id="P">
+    <div class="sky">
+      <div class="gear tap" title="Impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <div class="date" id="date">dicembre 2026</div>
+      <div class="hello" id="title">Mercoledì 2</div>
+      <div class="wkvp" id="wkvp"><div class="week" id="week" role="group" aria-label="Settimana (scorri per cambiare settimana)"></div></div>
+    </div>
+    <div class="sheet">
+      <div class="tl" id="tl">
+        <div class="vp" id="vp"><div class="track" id="track">
+          <div class="pg"></div><div class="pg"></div><div class="pg"></div>
+        </div></div>
+      </div>
+    </div>
+    <div class="statusbar" aria-hidden="true"><span id="clk">9:20</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.5l1.2-1.3C13.4 1.4 10.8.4 8 .4S2.6 1.4.5 3.4l1.2 1.3C3.4 3.1 5.6 2.2 8 2.2zm0 3.5c1.4 0 2.7.5 3.7 1.4l1.2-1.3C11.6 4.6 9.9 3.9 8 3.9s-3.6.7-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c.5 0 1 .2 1.3.5L8 11.2 6.7 9.7c.3-.3.8-.5 1.3-.5z"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="currentColor" opacity=".45"/></svg>
+    </span></div>
+    <div class="toast"></div>
+    <button class="fab" id="fab" aria-label="Nuovo evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <nav class="tb">
+      <div class="tb-pill">
+        <button class="tb-i" data-n="Oggi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v1.8M12 19.7v1.8M2.5 12h1.8M19.7 12h1.8M5.3 5.3l1.3 1.3M17.4 17.4l1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/></svg><span>Oggi</span></button>
+        <button class="tb-i" data-n="Pianifica"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="5" y="3" width="14" height="18" rx="3.5"/><rect x="5" y="3" width="14" height="18" rx="3.5"/><path d="M9 8.5h6M9 12.5h6M9 16.5h3"/></svg><span>Pianifica</span></button>
+        <button class="tb-i" data-n="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle class="fill" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Discover</span></button>
+        <button class="tb-i cur" data-n="Calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendario</span></button>
+      </div>
+      <button class="tb-more" title="Altre schermate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg></button>
+    </nav>
+  </div>
+<script>
+  const P = document.getElementById('P');
+  const $ = s => P.querySelector(s);
+  const GIORNI = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+  const MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  const LETT = ['L','M','M','G','V','S','D'];
+  const TODAY_I = 2;                       // indice 0 = lunedì 30 novembre 2026
+  const H0 = 7, H1 = 23, HH = 56;          // timeline 07:00–23:00, 56px per ora
+  const dateOf = i => new Date(2026, 10, 30 + i);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const m = h => { const [a, b] = h.split(':'); return +a * 60 + +b; };
+  const hm = x => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+
+  // dati finti
+  const EV = {   // eventi per indice di giorno: [inizio, fine, titolo]
+    0: [['15:00', '16:00', 'Revisione budget']],
+    2: [['13:00', '14:00', 'Pranzo con Marta'], ['13:30', '14:30', 'Call fornitore']],
+    3: [['16:00', '17:00', 'Dentista']],
+    4: [['20:00', '23:00', 'Cena da Luca']],
+    5: [['11:00', '12:30', 'Brunch dai nonni']],
+    6: [['16:00', '17:00', 'Passeggiata al parco']],
+    9: [['11:00', '12:00', 'Revisione auto']]
+  };
+  const ALLDAY = { 2: ['🎂 Compleanno Sara'] };
+  const REC = { 1: [['09:00', '09:30', 'Daily con il team']], 2: [['18:00', '19:00', 'Yoga']], 3: [['10:00', '11:00', 'Riunione team']], 4: [['09:00', '09:30', 'Standup']], 5: [['17:00', '17:30', 'Chiamata genitori']] };
+  const WK = { 1: 'Push A', 3: 'Pull B', 5: 'Legs' };   // per giorno della settimana (getDay)
+
+  let sel = TODAY_I, weekOff = 0, nowMin = 560, busy = false;
+
+  function itemsOf(i) {
+    const wd = dateOf(i).getDay(), out = [];
+    (EV[i] || []).forEach(e => out.push({ k: 'ev', s: m(e[0]), e: m(e[1]), t: e[2] }));
+    (REC[wd] || []).forEach(e => out.push({ k: 'rec', s: m(e[0]), e: m(e[1]), t: e[2] }));
+    if (WK[wd]) out.push({ k: 'wk', s: m('18:30'), e: m('19:30'), t: '🏋️ ' + WK[wd] });
+    return out;
+  }
+  // colonne per eventi sovrapposti
+  function layout(list) {
+    list.sort((a, b) => a.s - b.s || b.e - a.e);
+    let cl = [], end = -1;
+    const flush = () => { const n = Math.max(1, ...cl.map(x => x.col + 1)); cl.forEach(x => x.n = n); cl = []; };
+    list.forEach(x => {
+      if (cl.length && x.s >= end) flush();
+      if (!cl.length) end = -1;
+      const used = cl.filter(y => y.e > x.s).map(y => y.col);
+      let c = 0; while (used.includes(c)) c++;
+      x.col = c; cl.push(x); end = Math.max(end, x.e);
+    });
+    if (cl.length) flush();
+    return list;
+  }
+  const yOf = min => (min / 60 - H0) * HH;
+
+  function pageHTML(i) {
+    const ad = ALLDAY[i] || [];
+    const list = layout(itemsOf(i));
+    let h = '';
+    if (ad.length) h += `<div class="ad"><span class="adl">Tutto il giorno</span><div class="adc">${ad.map(t => `<button class="adchip" data-k="ev">${esc(t)}</button>`).join('')}</div></div>`;
+    h += `<div class="grid" data-i="${i}" style="height:${(H1 - H0) * HH}px">`;
+    for (let k = 0; k <= H1 - H0; k++) h += `<span class="hl" style="top:${k * HH}px">${String(H0 + k).padStart(2, '0')}:00</span><span class="ln" style="top:${k * HH}px"></span>`;
+    h += '<div class="evs">';
+    list.forEach(x => {
+      const top = Math.max(0, yOf(x.s)) + 1, hgt = Math.max(28, yOf(Math.min(x.e, H1 * 60)) - yOf(Math.max(x.s, H0 * 60)) - 2);
+      const mute = x.k !== 'ev', compact = hgt < 52;
+      const tag = x.k === 'rec' ? '<span class="tg">ricorrente</span>' : x.k === 'wk' ? '<span class="tg">allenamento</span>' : '';
+      h += `<button class="ev${mute ? ' mute' : ''}${compact ? ' c' : ''}" data-k="${x.k}" style="top:${top}px;height:${hgt}px;left:calc(${x.col / x.n * 100}% + 1px);width:calc(${100 / x.n}% - 2px)">` +
+           `<div class="r1"><span class="t">${esc(x.t)}</span>${tag}</div><div class="tm">${hm(x.s)}–${hm(x.e)}</div></button>`;
+    });
+    h += '</div>';
+    if (i === TODAY_I && nowMin >= H0 * 60 && nowMin <= H1 * 60) h += `<div class="now" style="top:${yOf(nowMin)}px"><i></i></div>`;
+    return h + '</div>';
+  }
+  const pages = () => P.querySelectorAll('.pg');
+  function renderPages() { pages().forEach((p, k) => p.innerHTML = pageHTML(sel - 1 + k)); }
+
+  function hasEvents(i) { return (ALLDAY[i] || []).length > 0 || itemsOf(i).length > 0; }
+  function renderWeek() {
+    const s = weekOff * 7;
+    $('#week').innerHTML = Array.from({ length: 7 }, (_, k) => {
+      const i = s + k, d = dateOf(i), past = i < TODAY_I, ev = hasEvents(i);
+      return `<button class="wd${past ? ' past' : ''}${i === TODAY_I ? ' today' : ''}${i === sel ? ' sel' : ''}" data-i="${i}" aria-pressed="${i === sel}" aria-label="${GIORNI[d.getDay()]} ${d.getDate()}${ev ? ', con eventi' : ''}">
+        <span class="pl"><span class="l">${LETT[k]}</span><span class="n">${d.getDate()}</span></span><span class="dot${ev ? ' on' : ''}"></span></button>`;
+    }).join('');
+  }
+  function paintHead() {
+    const d = dateOf(sel), g = GIORNI[d.getDay()];
+    $('#date').textContent = `${MESI[d.getMonth()]} ${d.getFullYear()}`;
+    $('#title').textContent = `${g[0].toUpperCase() + g.slice(1)} ${d.getDate()}`;
+  }
+  const toast = msg => { const t = $('.toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1400); };
+
+  function selectDay(i, dir = 0) {
+    sel = i; weekOff = Math.floor(i / 7);
+    renderWeek(); paintHead(); renderPages();
+    $('#track').style.transform = '';
+    if (dir && !reduceMotion()) $('#vp').animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+  }
+  const scaleK = () => P.getBoundingClientRect().width / P.offsetWidth || 1;
+  function scrollNow(smooth) {
+    const el = P.querySelector('.pg:nth-child(2) .now'); if (!el) return;
+    const sc = $('#tl'), k = scaleK();
+    const y = (el.getBoundingClientRect().top - sc.getBoundingClientRect().top) / k + sc.scrollTop - 150;
+    sc.scrollTo({ top: Math.max(0, y), behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
+  }
+
+  /* ---- tap su evento / slot vuoto ---- */
+  let swallowUntil = 0;
+  $('#vp').addEventListener('click', e => {
+    if (performance.now() < swallowUntil) { e.preventDefault(); return; }
+    const ev = e.target.closest('.ev, .adchip');
+    if (ev) return toast(ev.dataset.k === 'rec' ? 'Si modifica in Pianifica' : ev.dataset.k === 'wk' ? 'Si modifica in Allenamenti' : 'Apre modifica evento');
+    const grid = e.target.closest('.grid'); if (!grid) return;
+    const r = grid.getBoundingClientRect(), k = r.height / grid.offsetHeight || 1;
+    let min = (e.clientY - r.top) / k / HH * 60 + H0 * 60;
+    min = Math.min(H1 * 60 - 30, Math.max(H0 * 60, Math.round(min / 30) * 30));
+    toast(`Nuovo evento alle ${hm(min)}`);
+  });
+  $('#fab').addEventListener('click', () => toast('Nuovo evento'));
+  $('.gear').addEventListener('click', () => toast('Qui si aprono le Impostazioni'));
+  P.querySelectorAll('.tb-i').forEach(b => b.addEventListener('click', () => { if (b.dataset.n !== 'Calendario') toast('Qui si apre ' + b.dataset.n); }));
+  $('.tb-more').addEventListener('click', () => toast('Allenamenti · Coach'));
+
+  /* ---- swipe orizzontale sulla timeline: giorno prima / dopo ---- */
+  const vp = $('#vp'), track = $('#track');
+  let sw = null;
+  vp.addEventListener('pointerdown', e => { if (!busy) sw = { x: e.clientX, y: e.clientY, dx: 0, lock: null }; });
+  window.addEventListener('pointermove', e => {
+    if (!sw) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    if (!sw.lock && Math.hypot(dx, dy) > 8 * scaleK()) sw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (sw.lock !== 'x') return;
+    sw.dx = dx / scaleK();
+    track.style.transform = `translateX(calc(-33.3333% + ${sw.dx}px))`;
+  });
+  async function endSw() {
+    if (!sw) return; const s = sw; sw = null;
+    if (s.lock !== 'x') return;
+    swallowUntil = performance.now() + 300;
+    const cur = `calc(-33.3333% + ${s.dx}px)`;
+    if (Math.abs(s.dx) > 60) {
+      const dir = s.dx < 0 ? 1 : -1; busy = true;
+      try {
+        if (!reduceMotion()) await track.animate([{ transform: `translateX(${cur})` }, { transform: `translateX(${dir > 0 ? '-66.6667%' : '0%'})` }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).finished;
+      } catch (e) {}
+      track.getAnimations().forEach(a => a.cancel());
+      selectDay(sel + dir); busy = false;
+    } else {
+      track.style.transform = '';
+      if (!reduceMotion()) track.animate([{ transform: `translateX(${cur})` }, { transform: 'translateX(-33.3333%)' }], { duration: 200, easing: 'ease-out' });
+    }
+  }
+  window.addEventListener('pointerup', endSw);
+  window.addEventListener('pointercancel', endSw);
+
+  /* ---- menu settimana ---- */
+  let wkSwallowUntil = 0, wkBusy = false, ws = null;
+  const wkvp = $('#wkvp'), wkEl = $('#week');
+  $('#week').addEventListener('click', e => {
+    if (wkBusy || performance.now() < wkSwallowUntil) { e.preventDefault(); e.stopPropagation(); return; }
+    const b = e.target.closest('.wd'); if (b) { const i = +b.dataset.i; selectDay(i, Math.sign(i - sel)); }
+  });
+  wkvp.addEventListener('pointerdown', e => { if (!wkBusy) ws = { x: e.clientX, y: e.clientY, dx: 0, lock: null }; });
+  window.addEventListener('pointermove', e => {
+    if (!ws) return;
+    const dx = e.clientX - ws.x, dy = e.clientY - ws.y;
+    if (!ws.lock && Math.hypot(dx, dy) > 6 * scaleK()) ws.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (ws.lock !== 'x') return;
+    ws.dx = dx / scaleK();
+    wkEl.style.transform = `translateX(${ws.dx}px)`;
+  });
+  const endWs = () => {
+    if (!ws) return; const s = ws; ws = null;
+    if (s.lock !== 'x') return;
+    wkSwallowUntil = performance.now() + 300;
+    if (Math.abs(s.dx) > 50) return changeWeek(s.dx < 0 ? 1 : -1, s.dx);
+    const back = wkEl.animate([{ transform: `translateX(${s.dx}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    wkEl.style.transform = '';
+    back.finished.catch(() => {});
+  };
+  window.addEventListener('pointerup', endWs);
+  window.addEventListener('pointercancel', endWs);
+  async function changeWeek(dir, from = 0) {
+    wkBusy = true;
+    const w = wkvp.offsetWidth, still = reduceMotion();
+    try {
+      if (!still) await wkEl.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${-dir * w}px)` }], { duration: 160, easing: 'ease-in' }).finished;
+      selectDay(sel + 7 * dir);
+      wkEl.style.transform = '';
+      if (!still) await wkEl.animate([{ transform: `translateX(${dir * w}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+    } finally { wkEl.style.transform = ''; wkBusy = false; }
+  }
+
+  /* ---- controlli sim ---- */
+  document.getElementById('sim').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.min) {
+      nowMin = +b.dataset.min; $('#clk').textContent = b.dataset.clk;
+      document.querySelectorAll('#sim [data-min]').forEach(x => x.classList.toggle('on', x === b));
+    }
+    selectDay(TODAY_I); scrollNow(true);
+  });
+
+  selectDay(TODAY_I);
+  requestAnimationFrame(() => scrollNow(false));
+  document.fonts && document.fonts.ready.then(() => scrollNow(false));
+</script>
+</body>
+</html>

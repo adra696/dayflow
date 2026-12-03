@@ -7,6 +7,8 @@ Claude outputs/
 
 # Node / editor / OS
 node_modules/
+# build della nuova UI (Svelte + Vite)
+app/dist/
 .vscode/
 .idea/
 .DS_Store
@@ -15,3 +17,6 @@ desktop.ini
 *.log
 .env
 .env.*
+
+# Supabase CLI (creata da supabase link)
+supabase/.temp/

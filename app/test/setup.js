@@ -1,0 +1,76 @@
+// Ambiente per importare src/lib/data.js in Node: stessi stub di test/setup.js di root (localStorage in memoria,
+// window/document inerti) + un client Supabase finto con tabelle in memoria e un utente, al posto di quello inerte.
+// Va importato per primo (prima di data.js): state.js crea il client `sb` al primo import.
+import '../../test/setup.js';
+
+const USER = { id: 'u-test-1', email: 'prova@test.local' };
+const FAKE = {
+  USER,
+  password: 'segreta1',
+  signedIn: false,
+  offline: false,
+  tables: { profiles: [], days: [] },
+  log: [],            // { table, op, payload }
+  listeners: [],
+  reset() {
+    this.signedIn = false; this.offline = false; this.log.length = 0;
+    this.tables = { profiles: [], days: [] };
+  },
+};
+
+function query(table) {
+  const st = { op: 'select', filters: [], single: false, payload: null };
+  const q = {
+    select() { return q; },
+    eq(k, v) { st.filters.push(r => r[k] === v); return q; },
+    gte(k, v) { st.filters.push(r => r[k] >= v); return q; },
+    lte(k, v) { st.filters.push(r => r[k] <= v); return q; },
+    order() { return q; },
+    limit() { return q; },
+    upsert(p, opts) { st.op = 'upsert'; st.payload = p; st.opts = opts; return q; },
+    delete() { st.op = 'delete'; return q; },
+    maybeSingle() { st.single = true; return run(); },
+    single() { st.single = true; return run(); },
+    then(res, rej) { return run().then(res, rej); },
+  };
+  async function run() {
+    await new Promise(r => setTimeout(r, 1));
+    if (FAKE.offline) return { data: null, error: { message: 'Failed to fetch' } };
+    const rows = FAKE.tables[table] || (FAKE.tables[table] = []);
+    if (st.op === 'upsert') {
+      const p = JSON.parse(JSON.stringify(st.payload));
+      FAKE.log.push({ table, op: 'upsert', payload: p });
+      const key = table === 'days' ? r => r.user_id === p.user_id && r.data === p.data : r => r.id === p.id;
+      const i = rows.findIndex(key);
+      if (i >= 0) rows[i] = { ...rows[i], ...p }; else rows.push(p);
+      return { data: null, error: null };
+    }
+    const out = rows.filter(r => st.filters.every(f => f(r)));
+    FAKE.log.push({ table, op: st.op });
+    return { data: st.single ? out[0] || null : out, error: null };
+  }
+  return q;
+}
+
+const session = () => ({ user: USER, access_token: 'fake' });
+globalThis.supabase = {
+  createClient: () => ({
+    from: query,
+    rpc: async () => ({ data: null, error: null }),
+    auth: {
+      onAuthStateChange(cb) { FAKE.listeners.push(cb); return { data: { subscription: { unsubscribe() { } } } }; },
+      async getSession() { return { data: { session: FAKE.signedIn ? session() : null }, error: null }; },
+      async signInWithPassword({ email, password }) {
+        if (email !== USER.email || password !== FAKE.password) return { data: { session: null }, error: { message: 'Invalid login credentials' } };
+        FAKE.signedIn = true;
+        return { data: { session: session() }, error: null };
+      },
+      async signUp() { return { data: {}, error: null }; },
+      async resetPasswordForEmail() { return { error: null }; },
+      async signOut() { FAKE.signedIn = false; FAKE.listeners.forEach(cb => cb('SIGNED_OUT', null)); return { error: null }; },
+    },
+  }),
+};
+globalThis.navigator.onLine = true;
+
+export { FAKE };

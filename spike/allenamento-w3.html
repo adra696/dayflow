@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · Allenamento W3 · Fascia viva</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #1b1b1f; font-family: Inter, system-ui, sans-serif; min-height: 100vh;
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; }
+  .sim { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 12px; color: #888; }
+  .sim button { border: 1px solid #3a3a42; background: transparent; color: #aaa; font: 500 12px Inter; padding: 5px 9px; border-radius: 8px; cursor: pointer; min-height: 30px; }
+  .phone { width: 390px; max-width: 100%; height: 800px; border-radius: 38px; overflow: hidden; overflow: clip; position: relative;
+           box-shadow: 0 20px 60px rgba(0,0,0,.5); zoom: .7; flex: none; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  #P {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --alert: #d1553a;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --on-sky: #8a5f48; --glass: rgba(255,255,255,.55);
+    --r-md: 16px; --r-lg: 28px;
+    background: var(--paper); color: var(--ink);
+    display: flex; flex-direction: column;
+  }
+
+  /* ---------- fascia viva ---------- */
+  .band { position: relative; flex: none; height: 330px; padding: 54px 20px 0; color: var(--ink); overflow: hidden; background: var(--sky); }
+  .band::before { content: ''; position: absolute; inset: 0; background: linear-gradient(170deg, #c9764c 0%, #b4603c 45%, #8f4a2c 100%); opacity: 0; transition: opacity .7s ease; }
+  .band > * { position: relative; }
+  .band.rest::before { opacity: 1; }
+  .band.rest { color: #fdfaf6; }
+  .band.pulse { animation: pulse .9s ease-out; }
+  @keyframes pulse { 0% { box-shadow: inset 0 0 0 0 rgba(255,255,255,0); filter: brightness(1.08); } 30% { box-shadow: inset 0 0 0 6px rgba(255,255,255,.75); filter: brightness(1.12); } 100% { box-shadow: inset 0 0 0 0 rgba(255,255,255,0); filter: none; } }
+  .top { display: flex; align-items: center; height: 44px; gap: 4px; margin-left: -10px; }
+  .back { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--glass); color: inherit; font-size: 24px; line-height: 1; display: grid; place-items: center; cursor: pointer; padding-bottom: 3px; transition: background .5s; }
+  .band.rest .back { background: rgba(255,255,255,.16); }
+  .tname { font: 500 13px Inter; opacity: .85; margin-left: 6px; }
+  .big { font: 400 78px/1 Fraunces, serif; letter-spacing: -2px; margin-top: 12px; font-variant-numeric: tabular-nums; height: 80px; }
+  .biglbl { font: 600 11px Inter; letter-spacing: .08em; text-transform: uppercase; opacity: .7; height: 14px; margin-top: 4px; }
+  .now { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .nowtxt { flex: 1; min-width: 0; }
+  .nowlbl { font: 600 11px Inter; letter-spacing: .08em; opacity: .7; height: 14px; }
+  .nowname { font: 500 24px/1.15 Fraunces, serif; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nowset { display: block; border: 0; background: none; color: inherit; font: 400 18px/1.2 Fraunces, serif; text-align: left; min-height: 44px; padding: 0; cursor: pointer; max-width: 100%; }
+  .nowset u { text-decoration-color: rgba(138,95,72,.45); text-underline-offset: 4px; }
+  .band.rest .nowset u { text-decoration-color: rgba(255,255,255,.5); }
+  .actions { position: relative; width: 84px; height: 84px; flex: none; }
+  .done { position: absolute; right: 0; top: 6px; width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--acc); color: #fff; font: 600 13px Inter; cursor: pointer; display: grid; place-items: center; box-shadow: 0 8px 20px rgba(138,74,44,.35); transition: opacity .35s, transform .35s; }
+  .done svg { width: 26px; height: 26px; margin: 0 auto 1px; }
+  .done span { display: block; text-align: center; }
+  .done:active { transform: scale(.94); }
+  .band.rest .done { opacity: 0; transform: scale(.7); pointer-events: none; }
+  .rbtns { position: absolute; right: 0; top: 0; width: 96px; display: flex; flex-direction: column; gap: 6px; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .35s, transform .35s; }
+  .band.rest .rbtns { opacity: 1; transform: none; pointer-events: auto; }
+  .rbtns button { height: 44px; border-radius: 999px; border: 0; background: rgba(255,255,255,.2); color: #fff; font: 600 14px Inter; cursor: pointer; }
+  .rbtns button.skip { background: #fdfaf6; color: var(--acc); }
+  .rline { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: rgba(255,255,255,.85); transform-origin: left; opacity: 0; transition: opacity .4s; }
+  .band.rest .rline { opacity: 1; }
+
+  /* ---------- foglio ---------- */
+  .sheet { flex: 1; min-height: 0; margin-top: -26px; position: relative; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; overflow-y: auto; padding: 20px 16px 36px; scrollbar-width: none; }
+  .sheet::-webkit-scrollbar { display: none; }
+  .next { background: var(--tile); border-radius: var(--r-md); padding: 12px 16px; min-height: 64px; }
+  .next small { display: block; font: 600 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); }
+  .next b { display: block; font: 500 18px/1.25 Fraunces, serif; margin-top: 3px; font-weight: 500; }
+  .next em { font-style: normal; font-size: 13px; color: var(--ink2); }
+  .stitle { font: 600 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); margin: 20px 4px 8px; }
+  .ex { display: flex; align-items: center; gap: 4px; border-radius: var(--r-md); background: var(--tile); min-height: 64px; padding: 4px 6px 4px 0; margin-bottom: 8px; border: 2px solid transparent; transition: border-color .3s; }
+  .ex.cur { border-color: var(--acc); background: #fbefe4; }
+  .ex.full { opacity: .72; }
+  .exmain { flex: 1; min-width: 0; min-height: 56px; border: 0; background: none; text-align: left; color: var(--ink); padding: 6px 4px 6px 14px; cursor: pointer; }
+  .exmain b { display: block; font: 600 15px/1.25 Inter; }
+  .exmain small { display: block; font-size: 12px; color: var(--ink2); margin-top: 1px; }
+  .dots { display: flex; flex: none; }
+  .dot { width: 40px; height: 56px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+  .dot i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink3); display: block; transition: background .2s, border-color .2s; }
+  .dot.on i { background: var(--acc); border-color: var(--acc); box-shadow: inset 0 0 0 5px var(--acc); background: radial-gradient(circle at 50% 50%, #fff 0 0, var(--acc) 0); }
+  .dot.at i { box-shadow: 0 0 0 3px var(--acc-soft); border-color: var(--acc); }
+  .ss { position: relative; border-left: 3px solid var(--acc); padding-left: 8px; margin: 0 0 8px 4px; }
+  .ss .ex { margin-bottom: 6px; }
+  .ss .sslbl { font: 600 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--acc); margin: 0 0 6px 4px; }
+  .end { width: 100%; min-height: 56px; margin-top: 18px; border-radius: 999px; border: 1.5px solid var(--line); background: none; color: var(--alert); font: 600 15px Inter; cursor: pointer; }
+
+  /* ---------- foglio modifica serie ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(43,33,28,.35); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .edit { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 22px 20px 30px; transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -12px 40px rgba(90,45,20,.2); }
+  .edit.on { transform: none; }
+  .edit h4 { font: 500 22px/1.2 Fraunces, serif; }
+  .edit .last { font-size: 13px; color: var(--ink2); margin-top: 2px; }
+  .fld { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .fld label { width: 50px; font: 600 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); }
+  .fld button { width: 56px; height: 56px; border-radius: 16px; border: 0; background: var(--tile); color: var(--ink); font: 400 28px Inter; cursor: pointer; }
+  .fld input { flex: 1; min-width: 0; height: 56px; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; text-align: center; font: 500 30px Fraunces, serif; color: var(--ink); }
+  .fld input:focus { outline: 0; border-color: var(--acc); }
+  .tog { display: flex; gap: 8px; margin-top: 18px; }
+  .tog button { flex: 1; height: 52px; border-radius: 999px; border: 1.5px solid var(--line); background: none; font: 600 15px Inter; color: var(--ink2); cursor: pointer; }
+  .tog button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .close { width: 100%; height: 48px; margin-top: 10px; border: 0; background: none; color: var(--ink2); font: 500 14px Inter; cursor: pointer; }
+
+  /* ---------- dialoghi e riepilogo ---------- */
+  .dlg { position: absolute; inset: 0; z-index: 30; background: rgba(43,33,28,.45); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .dlg.on { display: flex; }
+  .dcard { background: var(--paper); border-radius: var(--r-lg); padding: 24px 20px 14px; width: 100%; }
+  .dcard h4 { font: 500 22px Fraunces, serif; }
+  .dcard p { font-size: 14px; color: var(--ink2); margin: 8px 0 16px; line-height: 1.45; }
+  .dcard button { width: 100%; height: 52px; border-radius: 999px; border: 0; font: 600 15px Inter; cursor: pointer; margin-bottom: 8px; }
+  .dcard .go { background: var(--acc); color: #fff; }
+  .dcard .no { background: var(--tile); color: var(--ink); }
+  .sum { position: absolute; inset: 0; z-index: 25; background: var(--sky); display: none; flex-direction: column; }
+  .sum.on { display: flex; }
+  .sum .st { padding: 80px 24px 28px; }
+  .sum .st small { font: 600 11px Inter; letter-spacing: .08em; text-transform: uppercase; color: var(--on-sky); }
+  .sum .st h2 { font: 400 34px/1.1 Fraunces, serif; letter-spacing: -.6px; margin-top: 6px; }
+  .sum .body { flex: 1; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 24px 20px; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .kpi { background: var(--tile); border-radius: var(--r-md); padding: 16px; }
+  .kpi.w { grid-column: 1 / -1; }
+  .kpi b { display: block; font: 500 40px/1 Fraunces, serif; }
+  .kpi span { display: block; font-size: 13px; color: var(--ink2); margin-top: 6px; }
+  .sum .fatto { width: 100%; height: 60px; border-radius: 999px; border: 0; background: var(--acc); color: #fff; font: 600 17px Inter; margin-top: 22px; cursor: pointer; }
+
+  .toast { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; z-index: 40; }
+  .toast.on { opacity: 1; }
+
+  .statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; z-index: 50; pointer-events: none; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; padding: 4px 28px 0 44px; font: 600 16px -apple-system, "SF Pro Text", Inter, sans-serif; transition: color .5s; }
+  .statusbar.light { color: #fdfaf6; }
+  .statusbar .island { position: absolute; left: 50%; top: 11px; width: 122px; height: 35px; margin-left: -61px; background: #000; border-radius: 20px; }
+  .statusbar .ic { display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+  <div class="sim">
+    <button id="s-rest">Recupero 5s</button>
+    <button id="s-reset">Reset</button>
+  </div>
+
+  <div class="phone" id="P">
+    <div class="band" id="band">
+      <div class="top"><button class="back" id="back" aria-label="Esci dall'allenamento">‹</button><span class="tname" id="tname">Push A</span></div>
+      <div class="big" id="big">23:41</div>
+      <div class="biglbl" id="biglbl">Durata</div>
+      <div class="now">
+        <div class="nowtxt">
+          <div class="nowlbl" id="nowlbl">ORA</div>
+          <div class="nowname" id="nowname"></div>
+          <button class="nowset" id="nowset"></button>
+        </div>
+        <div class="actions">
+          <button class="done" id="done" aria-label="Segna la serie come fatta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="donelbl">Fatta</span></button>
+          <div class="rbtns"><button id="plus">+15 s</button><button class="skip" id="skip">Salta</button></div>
+        </div>
+      </div>
+      <div class="rline" id="rline"></div>
+    </div>
+
+    <div class="sheet" id="sheet">
+      <div class="next" id="next"></div>
+      <div class="stitle">Esercizi</div>
+      <div id="list"></div>
+      <button class="end" id="end">Termina allenamento</button>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="edit" id="edit" role="dialog" aria-modal="true"></div>
+
+    <div class="sum" id="sum">
+      <div class="st"><small>Push A</small><h2>Allenamento finito</h2></div>
+      <div class="body">
+        <div class="kpis">
+          <div class="kpi w"><b id="k-dur">-</b><span>Durata</span></div>
+          <div class="kpi"><b id="k-sets">-</b><span>Serie fatte</span></div>
+          <div class="kpi"><b id="k-vol">-</b><span>Volume (kg)</span></div>
+        </div>
+        <button class="fatto" id="fatto">Fatto</button>
+      </div>
+    </div>
+
+    <div class="dlg" id="dlg"><div class="dcard" role="dialog" aria-modal="true"><h4>Terminare l'allenamento?</h4><p id="dmsg"></p><button class="go" id="dgo">Termina</button><button class="no" id="dno">Continua</button></div></div>
+
+    <div class="statusbar" id="sbar" aria-hidden="true"><span>9:41</span><span class="island"></span><span class="ic">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+      <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/></svg>
+    </span></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); };
+  const fmtKg = n => String(n).replace('.', ',');
+  const mmss = s => { s = Math.max(0, Math.round(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+
+  let EX, Q, cur, secs, rest, edit, ended, tick, flashT;
+
+  function init() {
+    EX = [
+      { n: 'Panca piana', rest: 120, last: '57,5 × 8', sets: [ {kg:60,reps:8,done:true}, {kg:60,reps:8,done:true}, {kg:60,reps:8,done:false}, {kg:60,reps:8,done:false} ] },
+      { n: 'Croci ai cavi', ss: 'a', rest: 90, sets: [0,1,2].map(() => ({kg:15,reps:12,done:false})) },
+      { n: 'Push-up', ss: 'b', rest: 90, sets: [0,1,2].map(() => ({kg:0,reps:null,done:false})) },
+      { n: 'Lento avanti manubri', rest: 90, sets: [0,1,2].map(() => ({kg:20,reps:10,done:false})) },
+      { n: 'Dip', rest: 60, sets: [0,1,2].map(() => ({kg:0,reps:10,done:false})) }
+    ];
+    Q = [];
+    EX[0].sets.forEach((_, i) => Q.push([0, i]));
+    for (let i = 0; i < 3; i++) { Q.push([1, i]); Q.push([2, i]); }
+    EX[3].sets.forEach((_, i) => Q.push([3, i]));
+    EX[4].sets.forEach((_, i) => Q.push([4, i]));
+    secs = 23 * 60 + 41; rest = null; edit = null; ended = false; flashT = null;
+    cur = firstUndone(0);
+    $('sum').classList.remove('on'); $('dlg').classList.remove('on');
+    closeEdit(); render();
+  }
+
+  const S = q => EX[q[0]].sets[q[1]];
+  function firstUndone(from) {
+    for (let i = from; i < Q.length; i++) if (!S(Q[i]).done) return i;
+    for (let i = 0; i < from; i++) if (!S(Q[i]).done) return i;
+    return -1;
+  }
+  const missing = () => Q.filter(q => !S(q).done).length;
+  const kgTxt = (e, s) => e.sets[s].kg ? fmtKg(e.sets[s].kg) + ' kg' : 'peso corpo';
+  const repsTxt = r => r == null ? 'max' : r;
+  const setTxt = (ei, si) => { const s = EX[ei].sets[si]; return (s.kg ? fmtKg(s.kg) + ' kg × ' : 'Corpo × ') + repsTxt(s.reps); };
+
+  function startRest(sec, label) {
+    rest = { total: sec, end: Date.now() + sec * 1000, label };
+    clearTimeout(flashT);
+    $('band').classList.remove('pulse');
+    render();
+  }
+  function endRest(natural) {
+    rest = null;
+    const b = $('band');
+    if (natural) {
+      b.classList.remove('pulse'); void b.offsetWidth; b.classList.add('pulse');
+      $('nowlbl').textContent = 'RECUPERO FINITO';
+      toast('Recupero finito');
+      flashT = setTimeout(() => { $('nowlbl').textContent = labelNow(); b.classList.remove('pulse'); }, 2800);
+    }
+    render();
+  }
+  function labelNow() { return cur < 0 ? 'FATTO' : 'ORA'; }
+
+  function markDone() {
+    if (ended || cur < 0) return;
+    const q = Q[cur], s = S(q), e = EX[q[0]];
+    s.done = true;
+    const nxt = firstUndone(cur + 1);
+    // recupero: dopo ogni serie, ma nella superserie solo dopo la seconda del giro
+    const doRest = nxt >= 0 && (!e.ss || e.ss === 'b');
+    cur = nxt;
+    if (doRest) startRest(e.rest);
+    else render();
+  }
+
+  function nextText() {
+    if (cur < 0) return ['Dopo', 'Niente: hai finito', 'Premi Termina allenamento per il riepilogo.'];
+    const nxt = firstUndone(cur + 1);
+    const q = Q[cur];
+    if (nxt < 0 || nxt === cur) return ['Dopo', 'Ultima serie', 'Poi chiudi l\'allenamento.'];
+    const n = Q[nxt], same = n[0] === q[0];
+    const e = EX[n[0]];
+    return ['Dopo', same ? 'Serie ' + (n[1] + 1) + ' di ' + e.sets.length + ' · ' + e.n : e.n, setTxt(n[0], n[1]) + (e.ss ? ' · superserie' : '')];
+  }
+
+  function dotsHTML(ei) {
+    const e = EX[ei];
+    return e.sets.map((s, si) => {
+      const at = cur >= 0 && Q[cur][0] === ei && Q[cur][1] === si;
+      return '<button class="dot' + (s.done ? ' on' : '') + (at ? ' at' : '') + '" data-dot="' + ei + ',' + si + '" aria-label="' + e.n + ' serie ' + (si + 1) + (s.done ? ' fatta' : ' non fatta') + '"><i></i></button>';
+    }).join('');
+  }
+  function exHTML(ei) {
+    const e = EX[ei], n = e.sets.length, doneN = e.sets.filter(s => s.done).length;
+    const isCur = cur >= 0 && Q[cur][0] === ei;
+    const scheme = n + '×' + repsTxt(e.sets[0].reps) + (e.sets[0].kg ? ' · ' + fmtKg(e.sets[0].kg) + ' kg' : ' · peso corpo') + ' · rec. ' + e.rest + ' s';
+    return '<div class="ex' + (isCur ? ' cur' : '') + (doneN === n ? ' full' : '') + '"><button class="exmain" data-ex="' + ei + '"><b>' + e.n + '</b><small>' + scheme + (e.last ? ' · Ultima volta ' + e.last : '') + '</small></button><div class="dots">' + dotsHTML(ei) + '</div></div>';
+  }
+
+  function render() {
+    const b = $('band');
+    b.classList.toggle('rest', !!rest);
+    $('sbar').classList.toggle('light', !!rest);
+    // fascia
+    if (cur >= 0) {
+      const q = Q[cur], e = EX[q[0]];
+      $('nowname').textContent = e.n;
+      $('nowset').innerHTML = 'serie ' + (q[1] + 1) + ' di ' + e.sets.length + ' · <u>' + setTxt(q[0], q[1]) + '</u>';
+      $('nowset').disabled = false;
+      $('donelbl').textContent = 'Fatta';
+    } else {
+      $('nowname').textContent = 'Tutto fatto';
+      $('nowset').textContent = 'Puoi terminare l\'allenamento';
+      $('nowset').disabled = true;
+      $('donelbl').textContent = 'Fine';
+    }
+    if (!flashT || rest) $('nowlbl').textContent = rest ? 'PROSSIMA SERIE' : labelNow();
+    $('tname').textContent = rest ? 'Push A · ' + mmss(secs) : 'Push A';
+    $('biglbl').textContent = rest ? 'Recupero' : 'Durata';
+    paintBig();
+    // foglio
+    const nx = nextText();
+    $('next').innerHTML = '<small>' + nx[0] + '</small><b>' + nx[1] + '</b><em>' + nx[2] + '</em>';
+    $('list').innerHTML = exHTML(0) + '<div class="ss"><div class="sslbl">Superserie</div>' + exHTML(1) + exHTML(2) + '</div>' + exHTML(3) + exHTML(4);
+    if (edit) paintEdit();
+  }
+
+  function paintBig() {
+    if (rest) {
+      const left = Math.max(0, (rest.end - Date.now()) / 1000);
+      $('big').textContent = mmss(Math.ceil(left));
+      $('rline').style.transform = 'scaleX(' + (left / rest.total) + ')';
+    } else $('big').textContent = mmss(secs);
+  }
+
+  // ---------- foglio modifica ----------
+  function openEdit(ei, si) { edit = { ei, si }; paintEdit(); $('edit').classList.add('on'); $('scrim').classList.add('on'); }
+  function closeEdit() { edit = null; $('edit').classList.remove('on'); $('scrim').classList.remove('on'); if (document.activeElement && $('edit').contains(document.activeElement)) document.activeElement.blur(); }
+  function paintEdit() {
+    const e = EX[edit.ei], s = e.sets[edit.si];
+    if (document.activeElement && $('edit').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // non rompere la digitazione
+    $('edit').innerHTML =
+      '<h4>' + e.n + ' · serie ' + (edit.si + 1) + '</h4>' +
+      '<div class="last">' + (e.last ? 'Ultima volta ' + e.last : 'Peso corpo = 0 kg') + '</div>' +
+      '<div class="fld"><label>kg</label><button data-st="kg,-">−</button><input id="in-kg" inputmode="decimal" value="' + fmtKg(s.kg) + '" aria-label="Chilogrammi"><button data-st="kg,+">+</button></div>' +
+      '<div class="fld"><label>reps</label><button data-st="reps,-">−</button><input id="in-reps" inputmode="numeric" value="' + (s.reps == null ? 'max' : s.reps) + '" aria-label="Ripetizioni"><button data-st="reps,+">+</button></div>' +
+      '<div class="tog"><button data-tg="1" class="' + (s.done ? 'on' : '') + '">Fatta</button><button data-tg="0" class="' + (!s.done ? 'on' : '') + '">Non fatta</button></div>' +
+      '<button class="close" data-cl="1">Chiudi</button>';
+  }
+  function stepVal(field, dir) {
+    const s = EX[edit.ei].sets[edit.si];
+    if (field === 'kg') s.kg = Math.max(0, Math.round((s.kg + dir * 2.5) * 10) / 10);
+    else s.reps = Math.max(1, (s.reps == null ? 10 : s.reps) + dir);
+  }
+  function setDoneFromEdit(v) {
+    const s = EX[edit.ei].sets[edit.si];
+    s.done = v;
+    const k = Q.findIndex(q => q[0] === edit.ei && q[1] === edit.si);
+    if (cur < 0 || (cur === k && v)) cur = firstUndone(0);
+    if (!v && cur < 0) cur = k;
+    if (cur >= 0 && S(Q[cur]).done) cur = firstUndone(0);
+  }
+
+  // ---------- chiusura ----------
+  function finish() {
+    ended = true; rest = null;
+    const done = Q.filter(q => S(q).done), vol = done.reduce((a, q) => a + S(q).kg * (S(q).reps || 0), 0);
+    $('k-dur').textContent = mmss(secs);
+    $('k-sets').textContent = done.length + '/' + Q.length;
+    $('k-vol').textContent = Math.round(vol).toLocaleString('it-IT');
+    $('sum').classList.add('on'); $('sbar').classList.remove('light');
+    render();
+  }
+
+  // ---------- eventi ----------
+  $('done').onclick = () => { if (cur < 0) return askEnd(); markDone(); };
+  $('plus').onclick = () => { if (rest) { rest.end += 15000; rest.total += 15; paintBig(); } };
+  $('skip').onclick = () => { if (rest) endRest(false); };
+  $('nowset').onclick = () => { if (cur >= 0) openEdit(Q[cur][0], Q[cur][1]); };
+  $('back').onclick = () => toast('Torni alla home, l\'allenamento continua');
+  $('end').onclick = askEnd;
+  function askEnd() {
+    const m = missing();
+    if (!m) return finish();
+    $('dmsg').textContent = 'Mancano ' + m + (m === 1 ? ' serie' : ' serie') + '. Se termini ora restano non fatte.';
+    $('dlg').classList.add('on');
+  }
+  $('dno').onclick = () => $('dlg').classList.remove('on');
+  $('dgo').onclick = () => { $('dlg').classList.remove('on'); finish(); };
+  $('fatto').onclick = () => { toast('Allenamento salvato'); setTimeout(init, 600); };
+
+  $('list').addEventListener('click', e => {
+    const d = e.target.closest('[data-dot]'), x = e.target.closest('[data-ex]');
+    if (d) { const [a, b] = d.dataset.dot.split(',').map(Number); openEdit(a, b); }
+    else if (x) {
+      const ei = +x.dataset.ex, k = Q.findIndex(q => q[0] === ei && !S(q).done);
+      if (k < 0) return toast('Esercizio finito: tocca un pallino per correggere');
+      cur = k; render();
+    }
+  });
+  $('scrim').onclick = closeEdit;
+  $('edit').addEventListener('click', e => {
+    if (!edit) return;
+    const st = e.target.closest('[data-st]'), tg = e.target.closest('[data-tg]');
+    if (st) { const [f, d] = st.dataset.st.split(','); stepVal(f, d === '+' ? 1 : -1); render(); }
+    else if (tg) { setDoneFromEdit(tg.dataset.tg === '1'); render(); }
+    else if (e.target.closest('[data-cl]')) closeEdit();
+  });
+  $('edit').addEventListener('change', e => {
+    if (!edit) return;
+    const s = EX[edit.ei].sets[edit.si], v = e.target.value.replace(',', '.').trim();
+    if (e.target.id === 'in-kg') { const n = parseFloat(v); if (!isNaN(n) && n >= 0) s.kg = n; }
+    if (e.target.id === 'in-reps') { const n = parseInt(v, 10); if (!isNaN(n) && n > 0) s.reps = n; else if (/^m/i.test(v)) s.reps = null; }
+    e.target.blur(); render();
+  });
+
+  $('s-rest').onclick = () => { if (!ended) startRest(5); };
+  $('s-reset').onclick = init;
+
+  setInterval(() => {
+    if (ended) return;
+    secs++;
+    if (!rest) paintBig(); else $('tname').textContent = 'Push A · ' + mmss(secs);
+  }, 1000);
+  setInterval(() => {
+    if (!rest || ended) return;
+    paintBig();
+    if (rest.end - Date.now() <= 0) endRest(true);
+  }, 100);
+
+  init();
+})();
+</script>
+</body>
+</html>
