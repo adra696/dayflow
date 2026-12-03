@@ -11,6 +11,7 @@
   import Placeholder from './screens/Placeholder.svelte';
   import Impostazioni from './screens/Impostazioni.svelte';
   import Prova from './screens/Prova.svelte';
+  import Oggi from './screens/Oggi.svelte';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento)
   $effect(() => {
@@ -29,6 +30,8 @@
     {#key $route}
       {#if $route === 'impostazioni'}
         <Impostazioni />
+      {:else if $route === 'oggi'}
+        <Oggi />
       {:else if $route === 'prova'}
         <Prova />
       {:else}

@@ -1,5 +1,7 @@
 // Catalogo italiano. Oggetti annidati; '{nome}' = parametro; { one, other } = plurale (params.count).
+import itOggi from './it-oggi.js';
 export default {
+  ...itOggi,
   app: {
     name: 'DayFlow',
   },
