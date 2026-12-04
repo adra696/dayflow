@@ -36,11 +36,23 @@
 
   onMount(() => {
     onScroll();
+    // all'avvio della PWA iOS il primo valore letto può essere lo scroll della pagina precedente: lo scrollTo(0, 0)
+    // di App.svelte arriva dopo e non sempre genera un evento 'scroll' → sfumatura e capsula restavano accese in cima.
+    // Ricalcolo dopo il primo disegno, poco dopo, e quando l'app torna in primo piano.
+    let raf = requestAnimationFrame(() => { raf = requestAnimationFrame(onScroll); });
+    const tm = setTimeout(onScroll, 400);
+    const onVis = () => { if (document.visibilityState === 'visible') onScroll(); };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('pageshow', onScroll);
+    document.addEventListener('visibilitychange', onVis);
     return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(tm);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      window.removeEventListener('pageshow', onScroll);
+      document.removeEventListener('visibilitychange', onVis);
     };
   });
 </script>
