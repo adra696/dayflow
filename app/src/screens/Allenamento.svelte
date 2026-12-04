@@ -64,7 +64,7 @@
 
   function onScroll() {
     const y = window.scrollY || 0;
-    bandP = Math.min(1, Math.max(0, (y - 15) / 35));
+    bandP = Math.min(1, Math.max(0, (y - 40) / 100));  // come DawnBand: niente in cima, entra piano
   }
   onMount(() => {
     onScroll();

@@ -1,7 +1,7 @@
 <script>
   // Fascia alba in cima alle schermate (spike/home.html, A4).
-  // Scorrendo la pagina: la data piccola sfuma (0–30px), la sfumatura sotto la barra di stato diventa piena (15–50px),
-  // la capsula in vetro con la data compare (95–135px). Tocco sulla capsula = torna in cima.
+  // Scorrendo la pagina: la data piccola sfuma (20–80px), la sfumatura sotto la barra di stato entra piano (40–140px),
+  // la capsula in vetro con la data compare (130–180px). In cima (e nei primi 40px) niente sfumatura. Tocco sulla capsula = torna in cima.
   // La pagina scorre sul documento (window), quindi la capsula è position: fixed.
   import { onMount } from 'svelte';
   import { t } from '../../i18n/index.js';
@@ -21,12 +21,12 @@
 
   function onScroll() {
     if (!root) return;
-    const y = window.scrollY || document.documentElement.scrollTop || 0;
-    const p = cl((y - 95) / 40);
+    const y = Math.max(0, window.scrollY || document.documentElement.scrollTop || 0);
+    const p = cl((y - 130) / 50);
     root.style.setProperty('--mini-p', p.toFixed(3));
-    root.style.setProperty('--date-p', cl(y / 30).toFixed(3));
-    root.style.setProperty('--band-p', cl((y - 15) / 35).toFixed(3));
-    scrolled = y > 15;
+    root.style.setProperty('--date-p', cl((y - 20) / 60).toFixed(3));
+    root.style.setProperty('--band-p', cl((y - 40) / 100).toFixed(3));
+    scrolled = y > 40;
     miniOn = p > 0.5;
   }
 

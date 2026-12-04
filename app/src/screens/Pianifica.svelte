@@ -54,7 +54,7 @@
   let removing = $state(false);
   let editorOpen = $state(false);
   let draft = $state(blankDraft(t0));
-  let scrolled = $state(false);
+  let sbarP = $state(0);
 
   // banner: prog 0 = settimana, 1 = mese
   let viewM = $state(firstOfMonth(get(selectedDate)));
@@ -369,7 +369,8 @@
     if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); }
   }
 
-  function onScroll() { scrolled = (window.scrollY || 0) > 15; }
+  // come DawnBand: la striscia sotto la barra di stato entra piano tra 40 e 140px, in cima è spenta
+  function onScroll() { const y = window.scrollY || 0; sbarP = Math.min(1, Math.max(0, (y - 40) / 100)); }
 
   onMount(() => {
     measure();
@@ -388,7 +389,7 @@
 <svelte:window onpointermove={winMove} onpointerup={winUp} onpointercancel={winUp} />
 
 <div class="pf">
-  <div class="sbar" class:on={scrolled} aria-hidden="true"></div>
+  <div class="sbar" style:opacity={sbarP} aria-hidden="true"></div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header class="sky" onpointerdown={skyDown} onclickcapture={guardSky}>
     <a class="gear" href={href('impostazioni')} aria-label={t('nav.settings')}><Icon name="gear" size={22} /></a>
@@ -597,8 +598,7 @@
   /* pagina che scorre sul documento: fascia alba in cima, foglio chiaro sotto (spike/pianifica.html) */
   .pf { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--sky); color: var(--ink); line-height: normal; }
   /* sotto la barra di stato, scorrendo, resta il colore dell'alba */
-  .sbar { position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); z-index: 30; background: rgb(var(--sky-band-rgb)); opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .sbar.on { opacity: 1; }
+  .sbar { position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); z-index: 30; background: rgb(var(--sky-band-rgb)); opacity: 0; pointer-events: none; }
 
   /* testata (stessa del Calendario): trascina giù il banner per aprire il mese */
   .sky { flex: none; position: relative; touch-action: none; padding: calc(max(var(--safe-top), 12px) + 4px) calc(20px + var(--safe-right)) 0 calc(20px + var(--safe-left)); }
