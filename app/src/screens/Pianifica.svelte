@@ -673,7 +673,8 @@
   .dots i.past { background: var(--acc-soft); }
   .plabel { font-size: 13px; color: var(--ink2); font-weight: 500; }
 
-  .vp { overflow: hidden; touch-action: pan-y; transition: height .28s ease-out; }
+  /* clip, non hidden: con hidden il focus di un campo fa scorrere il contenitore di lato (scrollLeft) */
+  .vp { overflow: hidden; overflow: clip; touch-action: pan-y; transition: height .28s ease-out; }
   .vp.still, .vp.removing { transition: none; }
   .track { display: flex; align-items: flex-start; transition: transform .3s var(--ease-out); will-change: transform; }
   .track.drag, .track.still { transition: none; }
