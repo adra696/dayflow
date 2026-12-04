@@ -110,3 +110,12 @@
   --switch-off: #3a2f29;
   color-scheme: dark;
 }
+
+/* App installata su iPhone (iOS 26): il sistema sfoca e sfuma ~40px di contenuto sotto la barra di stato
+   ("scroll edge effect", non disattivabile da una pagina web). Nella PWA la zona sicura in cima cresce di 32px,
+   così data, titolo e ingranaggio partono sotto la sfocatura. In Safari (barra del browser) e su altri sistemi niente cambia. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :root { --safe-top: calc(env(safe-area-inset-top, 0px) + 32px); }
+  }
+}
