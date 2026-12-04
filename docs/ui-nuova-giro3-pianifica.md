@@ -53,3 +53,8 @@ Rotta `#/pianifica` (prima Placeholder). Spike: `spike/pianifica.html` (P2, "rit
 2. Giorni passati: sola lettura o modificabili (correzioni)?
 3. "Modifica" abitudini/impegni: portarle in Impostazioni → Abitudini della nuova UI (giro Impostazioni)?
 4. Dopo le 18 va bene che Pianifica apra su domani anche se oggi non è stato pianificato?
+
+## Decisioni aperte (4 dic 2026)
+
+- Giorni passati in Pianifica in sola lettura o modificabili: **rimandato alla fase di test** (utente).
+- "Prepara domani": ora di default 18, modificabile in Impostazioni → Oggi → "Prepara domani dalle" (12–23, `localStorage` `dayflow_plan_evening`, solo su questo dispositivo).
