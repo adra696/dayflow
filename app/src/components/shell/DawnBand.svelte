@@ -79,6 +79,8 @@
     position: absolute; top: calc(max(var(--safe-top), 12px) + 2px); right: calc(12px + var(--safe-right));
     width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
     color: var(--on-sky); opacity: .8;
+    /* sopra .skyin: in Oggi ha will-change: transform (swipe giorno), che lo porta davanti e copriva l'ingranaggio */
+    z-index: 2;
   }
   .gear:hover { opacity: 1; }
   .date { font-size: 14px; color: var(--on-sky); font-weight: 500; opacity: calc(1 - var(--date-p, 0)); }

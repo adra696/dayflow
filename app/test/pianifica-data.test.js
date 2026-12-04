@@ -4,6 +4,7 @@ import { FAKE } from './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  EVENING_LS, getEveningHour, setEveningHour,
   MAX_TASKS, BASE_TASKS, compactTasks, dotKind, focusDay, isEvening, carryWhich, isPlanned, taskSlots, carryList,
   planView, summaryOf, setTask, addTask, removeTask, carryIn, markPlanned,
 } from '../src/lib/pianifica-data.js';
@@ -26,6 +27,8 @@ test('costanti e funzioni pure', () => {
   assert.equal(isEvening(18), true);
   assert.equal(focusDay('2026-12-02', 9), '2026-12-02');
   assert.equal(focusDay('2026-12-02', 19), '2026-12-03');
+  assert.equal(focusDay('2026-12-02', 19, 20), '2026-12-02');
+  assert.equal(isEvening(21, 21), true);
   assert.deepEqual(carryWhich('2026-12-02', '2026-12-02'), { key: 'yesterday', ds: '2026-12-01' });
   assert.deepEqual(carryWhich('2026-12-03', '2026-12-02'), { key: 'today', ds: '2026-12-02' });
   assert.equal(carryWhich('2026-12-05', '2026-12-02').key, 'day');
@@ -178,4 +181,14 @@ test('con l\'utente collegato: 7 compiti e pianificato arrivano al cloud nella c
   assert.equal(row.attivita_del_giorno.pianificato, true);
   assert.equal(row.abitudini.h2.saltato, true);
   assert.equal(S.days[ds].attivitaDelGiorno.pianificato, true);
+});
+
+test('ora di "Prepara domani": default 18, scelta salvata e normalizzata', () => {
+  localStorage.removeItem(EVENING_LS);
+  assert.equal(getEveningHour(), 18);
+  assert.equal(setEveningHour('20'), 20);
+  assert.equal(getEveningHour(), 20);
+  assert.equal(isEvening(19), false);
+  assert.equal(setEveningHour(5), 18); // fuori 12..23 → default
+  localStorage.removeItem(EVENING_LS);
 });

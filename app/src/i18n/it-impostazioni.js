@@ -50,6 +50,9 @@ export default {
       focusOn: 'Focus attivo',
       focusOff: 'Focus spento',
       foot: 'In focus Oggi mostra solo ciò che resta da fare: le cose già fatte spariscono.',
+      planGroup: 'Pianifica',
+      planFrom: 'Prepara domani dalle',
+      planFoot: "Da quest'ora Pianifica si apre sul giorno dopo.",
     },
     abitudini: {
       habits: 'Abitudini attive',

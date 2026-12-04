@@ -32,7 +32,7 @@
   let now = $state(new Date());
   const t0 = todayStr();
   let autoDs = null;   // domani scelto in automatico: uscendo senza aver cambiato giorno si torna a oggi
-  if (get(selectedDate) === t0 && isEvening(new Date().getHours())) { autoDs = focusDay(t0, 18); setSelectedDate(autoDs); }
+  if (get(selectedDate) === t0 && isEvening(new Date().getHours())) { autoDs = focusDay(t0, new Date().getHours()); setSelectedDate(autoDs); }
 
   const today = $derived((now, todayStr()));
   const evening = $derived(isEvening(now.getHours()));

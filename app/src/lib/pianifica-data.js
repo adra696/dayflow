@@ -13,7 +13,7 @@
 // Ogni azione = mutazione di S + scheduleSync(ds) (timestamp + persist() + coda) + bump() + refreshSync(), come data.js.
 //
 // ── API ─────────────────────────────────────────────────────────────────────────────────────────────────
-// Costanti:  MAX_TASKS 7, BASE_TASKS 3, CARRY_MAX 3, EVENING_HOUR 18
+// Costanti:  MAX_TASKS 7, BASE_TASKS 3, CARRY_MAX 3, EVENING_HOUR 18 (default; getEveningHour()/setEveningHour(h) = localStorage 'dayflow_plan_evening', 12..23)
 // Pure:      compactTasks(atd), dotKind(ds, today, planned), focusDay(today, hour), isEvening(hour), carryWhich(ds, today)
 // Lettura:   isPlanned(ds), taskSlots(ds), carryList(ds, today), planView(ds, today, now?), summaryOf(view),
 //            workoutView(ds, today)
@@ -29,7 +29,12 @@ import { dayInfo, moveTargets, moveTo, undoMoveDay } from './allenamento-data.js
 const MAX_TASKS = 7;      // le tre cose + quattro "in più"
 const BASE_TASKS = 3;     // righe sempre mostrate
 const CARRY_MAX = 3;      // chip "Rimaste da ieri"
-const EVENING_HOUR = 18;  // da quest'ora Pianifica propone domani
+const EVENING_HOUR = 18;  // default: da quest'ora Pianifica propone domani
+const EVENING_LS = 'dayflow_plan_evening';  // ora scelta in Impostazioni → Oggi (12..23), solo su questo dispositivo
+const EVENING_MIN = 12, EVENING_MAX = 23;
+function normEveningHour(v) { const n = parseInt(v, 10); return n >= EVENING_MIN && n <= EVENING_MAX ? n : EVENING_HOUR; }
+function getEveningHour() { try { return normEveningHour(globalThis.localStorage?.getItem(EVENING_LS)); } catch { return EVENING_HOUR; } }
+function setEveningHour(h) { const n = normEveningHour(h); try { globalThis.localStorage?.setItem(EVENING_LS, String(n)); } catch { /* niente localStorage */ } return n; }
 
 const norm = s => String(s ?? '').trim().toLowerCase();
 const filled = s => !!String(s ?? '').trim();
@@ -50,9 +55,9 @@ function compactTasks(atd) {
 }
 // pallino sotto il giorno: pieno = pianificato, anello = da pianificare (oggi/futuro), niente sui giorni passati
 function dotKind(ds, today, planned) { return ds < today ? '' : planned ? 'on' : 'ring'; }
-function isEvening(hour) { return hour >= EVENING_HOUR; }
+function isEvening(hour, from = getEveningHour()) { return hour >= from; }
 // giorno proposto all'apertura: oggi, o domani dopo le 18 ("Prepara domani")
-function focusDay(today, hour) { return isEvening(hour) ? offsetDate(today, 1) : today; }
+function focusDay(today, hour, from = getEveningHour()) { return isEvening(hour, from) ? offsetDate(today, 1) : today; }
 // da quale giorno vengono le "rimaste": { key: 'today'|'yesterday'|'day', ds }
 function carryWhich(ds, today) {
   const prev = offsetDate(ds, -1);
@@ -183,7 +188,7 @@ function moveWorkout(ds, toDs) { return moveTo(ds, toDs); }
 function undoMoveWorkout(ds) { return undoMoveDay(ds).ok; }
 
 export {
-  MAX_TASKS, BASE_TASKS, CARRY_MAX, EVENING_HOUR,
+  MAX_TASKS, BASE_TASKS, CARRY_MAX, EVENING_HOUR, EVENING_LS, EVENING_MIN, EVENING_MAX, normEveningHour, getEveningHour, setEveningHour,
   compactTasks, dotKind, isEvening, focusDay, carryWhich,
   isPlanned, taskSlots, carryList, workoutView, planView, summaryOf,
   setTask, addTask, removeTask, carryIn, markPlanned, moveWorkout, undoMoveWorkout,
