@@ -1,0 +1,77 @@
+# Beta della nuova UI: pubblica SOLO app/ (Svelte + Vite) alla radice del sito (adra696.github.io/dayflow/),
+# al posto della vecchia app, dal branch ui-nuova. main resta com'è finché la beta non è finita.
+# Richiede: Settings → Pages → Source = "GitHub Actions" e ui-nuova tra i branch ammessi dall'environment github-pages.
+# A fine beta: archiviare la vecchia app in un altro branch, unire ui-nuova in main e decidere quale workflow tenere
+# (questo o pages.yml, che pubblica vecchia app alla radice + nuova in /nuova/).
+name: Pages (beta)
+
+on:
+  push:
+    branches: [ui-nuova]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # base_path = '/dayflow' su <utente>.github.io/dayflow
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      # la nuova UI importa i moduli della vecchia (../js/): i loro test restano
+      - name: Test dei moduli condivisi
+        run: npm test
+
+      - name: Dipendenze della nuova UI
+        working-directory: app
+        run: npm ci
+
+      - name: Test della nuova UI
+        working-directory: app
+        run: npm test
+
+      - name: Build della nuova UI
+        working-directory: app
+        env:
+          DAYFLOW_BASE: ${{ steps.pages.outputs.base_path }}/
+        run: npm run build
+
+      - name: Componi il sito
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -R app/dist/. "$RUNNER_TEMP/site/"
+          # la PWA già installata sull'iPhone può aprire dayflow1_0.html: redirect a index.html (ora la beta)
+          cp dayflow1_0.html "$RUNNER_TEMP/site/"
+          touch "$RUNNER_TEMP/site/.nojekyll"
+          ls -la "$RUNNER_TEMP/site"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
