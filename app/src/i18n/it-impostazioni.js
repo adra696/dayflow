@@ -59,6 +59,12 @@ export default {
       impegni: 'Impegni ricorrenti',
       group: 'In questo momento',
       note: 'La gestione arriva con Pianifica.',
+      icons: 'Icone',
+      iconsFoot: "Se non scegli un'icona, DayFlow ne propone una dal nome.",
+      auto: 'Automatica',
+      autoBtn: 'Automatica',
+      pickTitle: "Scegli l'icona",
+      pickFor: "Cambia l'icona di {nome}",
     },
     dati: {
       group: 'Backup',

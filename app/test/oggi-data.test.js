@@ -3,7 +3,7 @@ import { FAKE } from './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  greetingKey, relDay, dayDiff, minOf, buildAgenda, nextEvent, habitGlyph, oggiView, loadFocus, saveFocus, FOCUS_LS, HOLD_MS,
+  greetingKey, relDay, dayDiff, minOf, buildAgenda, nextEvent, habitGlyph, GLYPH_MAP, oggiView, loadFocus, saveFocus, FOCUS_LS, HOLD_MS,
 } from '../src/lib/oggi-data.js';
 import { S, todayStr, getDay, toggleHabit, toggleTask, setTaskText } from '../src/lib/data.js';
 import { t, has } from '../src/i18n/index.js';
@@ -83,10 +83,26 @@ test('prossimo impegno: oggi dopo adesso, altri giorni il primo con orario, pass
   assert.equal(nextEvent(buildAgenda(view, '2026-12-01', '2026-12-02', 0), '2026-12-01', '2026-12-02', 0), null);
 });
 
-test('abitudine: la sigla è il primo carattere, un\'emoji resta intera', () => {
-  assert.equal(habitGlyph('acqua'), 'A');
+test('abitudine: emoji scelta > emoji nel nome > indovinata > prima lettera', () => {
   assert.equal(habitGlyph('🧘 Meditazione'), '🧘');
   assert.equal(habitGlyph('  '), '·');
+  assert.equal(habitGlyph('Zzz qualcosa'), 'Z');
+  assert.equal(habitGlyph({ nome: 'Correre', emoji: '🔥' }), '🔥');
+  assert.equal(habitGlyph('Correre', '🔥'), '🔥');
+  assert.equal(habitGlyph({ nome: 'Correre', emoji: 'ab' }), '🏃'); // non è un'emoji: ignorata
+  assert.equal(habitGlyph({ nome: 'Correre', emoji: '' }), '🏃');
+  assert.equal(habitGlyph({ nome: '🧘 Correre', emoji: '🔥' }), '🔥');
+});
+
+test('abitudine: emoji indovinata dal nome (accenti e maiuscole ininfluenti)', () => {
+  const cases = {
+    'Bere 2 litri di acqua': '💧', 'Correre': '🏃', 'Palestra': '🏋️', 'integratori': '💊', 'lava faccia': '🧴',
+    'journal': '📓', 'Lavarsi i denti': '🪥', 'Fare la doccia': '🚿', 'Leggere un libro': '📖', 'Meditazione': '🧘',
+    'Dormire presto': '😴', 'Camminata': '🚶', 'Studiare': '📚', 'Portare fuori il cane': '🐕', 'CAFFÈ': '☕',
+    'No alcol': '🚫', 'Fare la spesa': '🛒', 'Lavoro': 'L', 'Lavora': 'L',
+  };
+  for (const [nome, e] of Object.entries(cases)) assert.equal(habitGlyph(nome), e, nome);
+  assert.ok(GLYPH_MAP.length >= 30);
 });
 
 test('focus: salvato in localStorage dayflow_focus_nuova', () => {
@@ -124,7 +140,7 @@ test('oggiView: compiti non vuoti, conteggi, percentuale 0 per un giorno mai ape
   assert.equal(v.habitsDone, 1);
   assert.equal(v.habits.find(h => h.id === 'h2').week, 0);
   assert.equal(v.habits.find(h => h.id === 'h2').target, 3);
-  assert.equal(v.habits[0].glyph, 'A');
+  assert.equal(v.habits[0].glyph, '💧');
   assert.equal(v.workout, null);
   assert.ok(v.pct > 0);
 });

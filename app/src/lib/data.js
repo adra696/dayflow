@@ -49,7 +49,7 @@ import {
 import {
   SYNC_INFO, PENDING_LS, RETRY, pendingSync, dirtyGen, restoredPending, dayInflight, habitsDirty, syncDebounce, syncEpoch,
   eventiColumnOk, setSyncHooks, setSyncDebounce, setHabitsDirty, setHabitsInflight, bumpSyncEpoch,
-  adoptRemoteDay, sbLoadHabits, sbLoadDaysRange, loadWindowForDate, sbLoadAllDaysInBackground, scheduleSync,
+  adoptRemoteDay, sbSaveHabits, sbLoadHabits, sbLoadDaysRange, loadWindowForDate, sbLoadAllDaysInBackground, scheduleSync,
   restorePendingQueue, retryPendingSync, hasUnsyncedChanges, flushAllSync, noteSync,
 } from '@legacy/sync.js';
 import { normalizeEvento, ensureEventi } from '@legacy/eventi.js';
@@ -295,7 +295,7 @@ function dayView(ds) {
   if (day) getDay(ds); // normalizza (ensureSlotArrays) senza toccare il timestamp
   const rec = id => (day && day.abitudini[id]) || {};
   const habits = activeHabits().map(h => ({
-    id: h.id, nome: h.nome, frequenza: h.frequenza, settimanale: h.frequenza === 'settimanale',
+    id: h.id, nome: h.nome, emoji: h.emoji, frequenza: h.frequenza, settimanale: h.frequenza === 'settimanale',
     fatto: !!rec(h.id).completato && !rec(h.id).saltato, saltato: !!rec(h.id).saltato,
   }));
   const atd = day ? day.attivitaDelGiorno : null;
@@ -378,6 +378,18 @@ function deleteEvento(ds, id) {
   mutateDay(ds, d => { d.eventi = ensureEventi(d).filter(e => e.id !== id); });
   return true;
 }
+// Icona dell'abitudine scelta dall'utente (emoji = una sola emoji; null/'' = automatica: si toglie la chiave).
+// Il vecchio app modifica le abitudini sul posto e carica S.habits intero, quindi il campo extra sopravvive.
+function setHabitEmoji(id, emoji) {
+  const h = S.habits.find(x => x.id === id);
+  if (!h) return false;
+  const e = emoji == null ? '' : String(emoji).trim();
+  if (e) h.emoji = e; else delete h.emoji;
+  persist();
+  sbSaveHabits();
+  bump();
+  return true;
+}
 function setSelectedDate(ds) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ds))) return;
   legacySetSelectedDate(ds); // = assegnazione + loadWindowForDate(ds) in background (re-render via hook)
@@ -407,6 +419,6 @@ export {
   // lettura
   S, getDay, dayView, calcPct, activeHabits, getImpegniDelGiorno, todayStr, offsetDate, APP_VERSION,
   // azioni
-  toggleHabit, toggleHabitSkip, setTaskText, toggleTask, toggleImpegno, saveEvento, deleteEvento,
+  toggleHabit, toggleHabitSkip, setHabitEmoji, setTaskText, toggleTask, toggleImpegno, saveEvento, deleteEvento,
   setSelectedDate, goToday, syncNow, hasUnsyncedChanges,
 };

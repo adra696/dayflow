@@ -82,13 +82,76 @@ function nextEvent(agenda, ds, today, nowMin) {
 }
 
 // ── Abitudini ──
-// primo carattere "visibile" del nome (un'emoji iniziale resta intera)
-function habitGlyph(nome) {
-  const s = String(nome || '').trim();
+// Glifo dell'abitudine. Ordine: h.emoji (scelta dell'utente) → emoji a inizio nome → emoji indovinata dalle parole del nome
+// → prima lettera. Mappa: [prefissi di parola (minuscoli, senza accenti), emoji]; vince la prima voce che combacia con una
+// parola del nome, quindi le voci specifiche ("denti", "faccia") stanno prima di quelle generiche ("lava", "casa").
+const GLYPH_MAP = [
+  [['denti', 'dentif', 'spazzolin'], '🪥'],
+  [['faccia', 'viso', 'skincare', 'crema'], '🧴'],
+  [['integrator', 'vitamin', 'pillol', 'farmac', 'medicin', 'supplement'], '💊'],
+  [['acqua', 'bere', 'bevi', 'idrata', 'water', 'drink'], '💧'],
+  [['palestra', 'allenament', 'gym', 'workout', 'pesi'], '🏋️'],
+  [['corr', 'corsa', 'jogging', 'run'], '🏃'],
+  [['camminat', 'passi', 'passegg', 'walk'], '🚶'],
+  [['stretch', 'yoga', 'mobilit'], '🤸'],
+  [['medit', 'respir', 'mindful'], '🧘'],
+  [['journal', 'diario', 'scriv', 'gratitud'], '📓'],
+  [['legg', 'libro', 'libri', 'lettur', 'read'], '📖'],
+  [['studi', 'esame', 'ripass'], '📚'],
+  [['inglese', 'lingu', 'spagnol', 'frances', 'tedesc', 'english'], '🗣️'],
+  [['telefon', 'social', 'schermo', 'phone'], '📵'],
+  [['frutta', 'verdur', 'insalat', 'veggie', 'fruit'], '🥗'],
+  [['colazion', 'pranz', 'cena', 'cucin', 'mangiar', 'piatt', 'stoviglie'], '🍽️'],
+  [['caffe', 'coffee'], '☕'],
+  [['alcol', 'fumo', 'sigarett', 'zucchero', 'dolci'], '🚫'],
+  [['dorm', 'sonno', 'letto', 'riposo', 'sleep', 'nanna'], '😴'],
+  [['sole', 'luce', 'sun'], '☀️'],
+  [['doccia', 'bagno', 'lava', 'lavar', 'shower'], '🚿'],
+  [['cane', 'cani', 'dog'], '🐕'],
+  [['gatto', 'gatti'], '🐈'],
+  [['pulizi', 'casa', 'ordin', 'bucato', 'lavatric', 'clean'], '🧹'],
+  [['spes', 'supermerc'], '🛒'],
+  [['chitarr', 'music', 'canta', 'suona'], '🎵'],
+  [['disegn', 'dipin', 'draw'], '🎨'],
+  [['bici', 'cicl', 'bike'], '🚴'],
+  [['nuot', 'piscina', 'swim'], '🏊'],
+  [['piant', 'giardin', 'fiori'], '🪴'],
+  [['soldi', 'budget', 'risparm'], '💰'],
+  [['mail', 'inbox'], '📧'],
+  [['chiama', 'genitori', 'amici'], '📞'],
+];
+
+function graphemes(s) {
+  return globalThis.Intl && Intl.Segmenter
+    ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map(x => x.segment)
+    : Array.from(s);
+}
+const EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+// emoji scelta valida = un solo grafema ed è davvero un'emoji ('' altrimenti)
+function validEmoji(e) {
+  const s = String(e == null ? '' : e).trim();
+  if (!s) return '';
+  const g = graphemes(s);
+  return g.length === 1 && EMOJI_RE.test(g[0]) ? g[0] : '';
+}
+// emoji indovinata dalle parole del nome ('' se nessuna)
+function guessEmoji(nome) {
+  const words = String(nome || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  for (const [prefixes, emoji] of GLYPH_MAP) {
+    for (const w of words) if (prefixes.some(p => w.startsWith(p))) return emoji;
+  }
+  return '';
+}
+// habitGlyph(h) con l'oggetto abitudine, oppure habitGlyph(nome, emoji)
+function habitGlyph(habit, emoji) {
+  const obj = habit && typeof habit === 'object';
+  const own = validEmoji(obj ? habit.emoji : emoji);
+  if (own) return own;
+  const s = String(obj ? habit.nome : habit || '').trim();
   if (!s) return '·';
-  const seg = globalThis.Intl && Intl.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)] : null;
-  const first = seg ? seg[0].segment : Array.from(s)[0];
-  return first.toLocaleUpperCase();
+  const first = graphemes(s)[0];
+  if (EMOJI_RE.test(first)) return first;
+  return guessEmoji(s) || first.toLocaleUpperCase();
 }
 // quante volte la settimana (lun–dom) di ds l'abitudine è stata fatta
 function weeklyDone(habitId, ds) {
@@ -128,7 +191,7 @@ function oggiView(ds, today, now = new Date()) {
   const tasks = v.tasks.filter(x => String(x.testo).trim()).map(x => ({ ...x, extra: x.i >= 3 }));
   const habitsActive = v.habits.filter(h => !h.saltato);
   const habits = v.habits.map(h => ({
-    ...h, glyph: habitGlyph(h.nome),
+    ...h, glyph: habitGlyph(h),
     week: h.settimanale ? weeklyDone(h.id, ds) : null,
     target: h.settimanale ? (S.habits.find(x => x.id === h.id)?.targetSettimanale || 0) : null,
   }));
@@ -144,5 +207,5 @@ function oggiView(ds, today, now = new Date()) {
 
 export {
   FOCUS_LS, HOLD_MS, loadFocus, saveFocus, greetingKey, dayDiff, relDay, minOf, timeLabel, buildAgenda, nextEvent,
-  habitGlyph, weeklyDone, workoutInfo, oggiView,
+  habitGlyph, guessEmoji, validEmoji, GLYPH_MAP, weeklyDone, workoutInfo, oggiView,
 };

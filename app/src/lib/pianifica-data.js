@@ -113,7 +113,7 @@ function planView(ds, today, now = new Date()) {
   const v = dayView(ds);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const habits = v.habits.map(h => ({
-    ...h, glyph: habitGlyph(h.nome),
+    ...h, glyph: habitGlyph(h),
     week: h.settimanale ? weeklyDone(h.id, ds) : null,
     target: h.settimanale ? (S.habits.find(x => x.id === h.id)?.targetSettimanale || 0) : null,
   }));
