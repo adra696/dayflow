@@ -8,6 +8,7 @@ Gli spike sono la specifica visiva: misure, colori, gesti e animazioni si copian
 - **Svelte + Vite**, nuova app in una cartella a parte; la vecchia resta online su main finché la nuova non è completa, poi si passa in un colpo solo.
 - La logica esistente (`state`, `sync`, `allenamenti-data`, `coach-data`, `feedrank` e i loro test) si riusa come moduli importati.
 - PWA tramite plugin Vite; pubblicazione con build automatica su GitHub. Capacitor per gli store più avanti.
+- **Store (deciso 4 dic 2026)**: niente riscrittura nativa. Si finisce la PWA, poi la si impacchetta con Capacitor (iOS, poi Android). Le parti che il web non copre si aggiungono accanto: notifiche locali/push (promemoria, fine recupero a telefono bloccato), widget Home e Live Activity del recupero in Swift, HealthKit / Health Connect, acquisti in-app (RevenueCat o StoreKit). Prima di investire sugli store: prova su TestFlight della build impacchettata per giudicare gesti, scroll e tastiera.
 - Un componente per schermata, CSS degli spike dentro il componente: gli agenti in parallelo lavorano su file separati.
 - Backend Supabase invariato (vedi sotto le eventuali modifiche).
 
@@ -106,3 +107,16 @@ Da fare in passi propri, con test:
 9. Desktop e dark mode.
 
 Ogni passo lascia l'app funzionante. Verifica: `_mock.html` + spike affiancati a 390px di larghezza, screenshot a confronto; `npm test` verde; bump `CACHE`/`APP_VERSION` solo al momento del rilascio su main.
+
+## Cosa manca per finire la PWA (4 dic 2026)
+
+La vecchia app non è più pubblicata, quindi tutto ciò che rimanda a lei è un buco vero. In ordine:
+
+1. **Gestione abitudini e impegni ricorrenti** (crea, modifica, ordina, elimina; frequenza e obiettivo settimanale; giorni e ora degli impegni). Oggi non si possono creare dalla nuova app.
+2. **Prova sul telefono vero** di tutte le schermate (swipe, recupero a telefono bloccato, Wake Lock, tastiera iOS in Flow, animazioni di Pianifica) e correzioni.
+3. **Rifiniture Allenamento**: pallino di sync e "Riprova ora" nella schermata, avvisi SQL 07/08, errori di `validatePlan`/`moveCheck` nell'i18n.
+4. **Discover completo**: area, profilo dei gusti, storie seguite, liste preferenze, modello, argomenti avanzati e "Crea da una frase", voce cloud di Ascolta, condividi, pull-to-refresh, blocca fonte.
+5. **Backend Flow**: funzione separata, scritture sulle giornate (regola timestamp server o coda), Annulla per 5 s, nuovi tipi di azione per le card già pronte.
+6. **Desktop e modalità scura**.
+
+Poi: impacchettamento Capacitor e parti native (vedi Stack → Store).
