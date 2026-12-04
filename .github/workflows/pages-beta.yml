@@ -1,13 +1,11 @@
-# Beta della nuova UI: pubblica SOLO app/ (Svelte + Vite) alla radice del sito (adra696.github.io/dayflow/),
-# al posto della vecchia app, dal branch ui-nuova. main resta com'è finché la beta non è finita.
-# Richiede: Settings → Pages → Source = "GitHub Actions" e ui-nuova tra i branch ammessi dall'environment github-pages.
-# A fine beta: archiviare la vecchia app in un altro branch, unire ui-nuova in main e decidere quale workflow tenere
-# (questo o pages.yml, che pubblica vecchia app alla radice + nuova in /nuova/).
+# Pubblica la nuova UI (app/, Svelte + Vite) alla radice del sito (adra696.github.io/dayflow/) a ogni push su main o ui-nuova.
+# La vecchia app (index.html, js/, css/, sw.js) non è più pubblicata: è archiviata nel branch vecchia-app (4 dic 2026).
+# Richiede: Settings → Pages → Source = "GitHub Actions"; main e ui-nuova ammessi dall'environment github-pages.
 name: Pages (beta)
 
 on:
   push:
-    branches: [ui-nuova]
+    branches: [main, ui-nuova]
   workflow_dispatch:
 
 permissions:
