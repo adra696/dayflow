@@ -424,7 +424,7 @@
     <button class="grab" type="button" aria-label={t('pianifica.toggleMonth')} onclick={() => setExpanded(!expanded)}><i></i></button>
   </header>
 
-  <main class="sheet">
+  <main class="sheet" class:nofoot={mode !== 'rit'}>
     <div class="rit" bind:this={ritEl} hidden={mode !== 'rit'}>
       <div class="prog">
         <div class="dots" aria-hidden="true">{#each STEP_KEYS as _, k}<i class:on={k === step} class:past={k < step}></i>{/each}</div>
@@ -659,9 +659,11 @@
 
   /* foglio */
   .sheet {
-    flex: 1; min-height: 600px; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0;
+    flex: 1 0 auto; background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0;
     padding: 4px calc(20px + var(--safe-right)) calc(var(--tabbar-gap) + var(--tabbar-h) + 104px) calc(20px + var(--safe-left));
   }
+  /* riepilogo: niente Indietro/Avanti fissi, quindi niente spazio per loro (la pagina non scorre a vuoto) */
+  .sheet.nofoot { padding-bottom: calc(var(--tabbar-gap) + var(--tabbar-h) + 24px); }
   h3 { font: 500 22px var(--serif); margin: 0; display: flex; align-items: center; gap: 10px; }
   .hint { font-size: 14px; color: var(--ink2); margin: 2px 0 10px; }
   .lnk { margin-left: auto; color: var(--acc); font: 500 14px var(--sans); min-height: 44px; padding: 0 4px 0 12px; flex: none; }

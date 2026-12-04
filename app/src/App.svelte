@@ -18,7 +18,8 @@
   import Pianifica from './screens/Pianifica.svelte';
   import Discover from './screens/Discover.svelte';
 
-  // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento)
+  // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
+  try { history.scrollRestoration = 'manual'; } catch {}
   $effect(() => {
     $route;
     window.scrollTo(0, 0);
@@ -60,6 +61,7 @@
 {/key}
 
 <style>
-  .app { min-height: 100vh; min-height: 100dvh; background: var(--paper); }
+  /* colonna flex alta quanto lo schermo: il foglio (PageSheet) prende lo spazio che resta, la pagina scorre solo se il contenuto non ci sta */
+  .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); }
   .boot { background: var(--sky); }
 </style>

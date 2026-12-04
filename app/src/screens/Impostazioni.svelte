@@ -183,7 +183,9 @@
 <LogoutFlow bind:open={logoutOpen} />
 
 <style>
-  .scene { --p: 0; line-height: normal; }
+  /* colonne flex fino al foglio: riempie lo schermo senza superarlo (vedi .app in App.svelte) */
+  .scene { --p: 0; line-height: normal; flex: 1 0 auto; display: flex; flex-direction: column; }
+  .root { flex: 1 0 auto; display: flex; flex-direction: column; }
   .scene.open { --p: 1; }
   .scene.live .root { transform: translateX(calc(var(--p) * -28%)); transition: transform .28s var(--ease-out); will-change: transform; }
   .dim {
