@@ -17,6 +17,8 @@
   import Allenamento from './screens/Allenamento.svelte';
   import Pianifica from './screens/Pianifica.svelte';
   import Discover from './screens/Discover.svelte';
+  import ScrollDebug from './components/ScrollDebug.svelte';
+  import { scrollDebug } from './lib/scroll-debug.js';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
   try { history.scrollRestoration = 'manual'; } catch {}
@@ -58,6 +60,7 @@
   <TabBar current={$route} />
   {/if}
   <Toast />
+  {#if $scrollDebug}<ScrollDebug />{/if}
 {/key}
 
 <style>

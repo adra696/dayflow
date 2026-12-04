@@ -1,5 +1,5 @@
 // Vite per la nuova UI di DayFlow (Svelte 5, JavaScript, niente TypeScript).
-// - base: '/' in sviluppo, '/dayflow/nuova/' nel deploy (variabile DAYFLOW_BASE, vedi .github/workflows/pages.yml).
+// - base: '/' in sviluppo, '/dayflow/' nel deploy (variabile DAYFLOW_BASE, vedi .github/workflows/pages-beta.yml).
 // - '@legacy' = la cartella js/ della vecchia app: i moduli si importano da lì, senza copiarli.
 // - Le icone della PWA si riusano da icons/ di root (plugin rootIcons qui sotto).
 // - `--mode mock` (npm run dev:mock, solo dev server): '@supabase/supabase-js' diventa il mock di root
@@ -11,6 +11,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { execSync } from 'node:child_process';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '..');
@@ -21,7 +22,13 @@ if (!base.endsWith('/')) base += '/';
 
 // Icone di root servite/copiate come <base>icons/<nome>: in sviluppo da un middleware, nel build come asset emessi
 // (così finiscono anche nel precache del service worker e l'app resta installabile offline).
-const ICONS = ['icon-180.png'].filter(f => existsSync(resolve(root, 'icons', f)));
+// numero di build mostrato in Impostazioni → Info (per capire quale versione sta girando nella PWA)
+function buildId() {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  try { return execSync('git rev-parse --short HEAD', { cwd: root }).toString().trim(); } catch { return 'dev'; }
+}
+
+const ICONS = ['icon-180.png', 'icon-192.png', 'icon-512.png'].filter(f => existsSync(resolve(root, 'icons', f)));
 function rootIcons() {
   return {
     name: 'dayflow-root-icons',
@@ -64,6 +71,7 @@ export default defineConfig(({ mode }) => {
   const mock = mode === 'mock';
   return {
     base,
+    define: { __BUILD__: JSON.stringify(buildId()) },
     resolve: {
       alias: { '@legacy': resolve(root, 'js') },
     },
@@ -92,7 +100,7 @@ export default defineConfig(({ mode }) => {
         // scope = base ('/dayflow/nuova/'): più specifico di quello del vecchio /dayflow/sw.js, che quindi non controlla queste pagine
         scope: base,
         manifest: {
-          name: 'DayFlow (nuova)',
+          name: 'DayFlow',
           short_name: 'DayFlow',
           description: 'Abitudini e giornata, senza sensi di colpa',
           lang: 'it',
@@ -102,7 +110,7 @@ export default defineConfig(({ mode }) => {
           orientation: 'portrait',
           background_color: '#fdfaf6',
           theme_color: '#f3c7a6',
-          icons: ICONS.map(f => ({ src: 'icons/' + f, sizes: f.match(/(\d+)/)[1] + 'x' + f.match(/(\d+)/)[1], type: 'image/png' })),
+          icons: ICONS.map(f => ({ src: 'icons/' + f, sizes: f.match(/(\d+)/)[1] + 'x' + f.match(/(\d+)/)[1], type: 'image/png', purpose: 'any' })),
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],

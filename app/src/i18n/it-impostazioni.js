@@ -77,6 +77,10 @@ export default {
     info: {
       group: 'DayFlow',
       version: 'Versione',
+      build: 'Build',
+      diagGroup: 'Diagnostica',
+      scrollDbg: 'Valori di scorrimento',
+      scrollDbgFoot: 'Mostra in basso a sinistra la posizione della pagina e lo stato della sfumatura in cima. Solo su questo dispositivo.',
       demo: 'Pagina di prova',
       demoHint: 'Componenti della nuova interfaccia',
       devGroup: 'Sviluppo',
