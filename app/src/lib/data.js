@@ -31,7 +31,7 @@
 //   deleteEvento(ds, id)              → bool
 //   setSelectedDate(ds), goToday()    cambia giorno (carica in background la finestra ±4 giorni)
 //   syncNow()                         = "Sincronizza ora" → Promise<{ ok, had }>
-// I cambi di logica (compiti fino a 7, via altaPriorita) non sono qui: giro 3.
+// Compiti fino a 7, "pianificato" e le altre azioni di Pianifica: lib/pianifica-data.js (altaPriorita non si usa più).
 //
 // Trucco dei re-render: sync.js ridisegna la vecchia UI in base a curScreen. Qui curScreen vale 'nuova' (nessuna
 // schermata della vecchia app), così ogni caricamento remoto passa dal ramo "schermata secondaria" (renderSecondary),
