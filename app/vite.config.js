@@ -108,6 +108,10 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
+          // prende il controllo subito: sulla PWA iOS l'app non si chiude quasi mai del tutto, quindi un SW "in attesa"
+          // non partiva mai (il vecchio sw.js della v40 restava a servire la vecchia app dalla cache)
+          skipWaiting: true,
+          clientsClaim: true,
           // Supabase e Gemini restano sempre in rete (niente runtimeCaching su quei domini)
         },
         devOptions: { enabled: false },
