@@ -16,6 +16,7 @@
   import Flow from './screens/Flow.svelte';
   import Allenamento from './screens/Allenamento.svelte';
   import Pianifica from './screens/Pianifica.svelte';
+  import Discover from './screens/Discover.svelte';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento)
   $effect(() => {
@@ -44,6 +45,8 @@
         <Allenamento />
       {:else if $route === 'pianifica'}
         <Pianifica />
+      {:else if $route === 'discover'}
+        <Discover />
       {:else if $route === 'prova'}
         <Prova />
       {:else}
