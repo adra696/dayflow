@@ -5,12 +5,14 @@ import impostazioni from './it-impostazioni.js';
 import itOggi from './it-oggi.js';
 import itFlow from './it-flow.js';
 import allenamento from './it-allenamento.js';
+import pianifica from './it-pianifica.js';
 
 export default {
   ...itOggi,
   ...calendario,
   ...itFlow,
   ...allenamento,
+  ...pianifica,
   app: {
     name: 'DayFlow',
   },
