@@ -66,7 +66,14 @@ globalThis.supabase = {
         return { data: { session: session() }, error: null };
       },
       async signUp() { return { data: {}, error: null }; },
-      async resetPasswordForEmail() { return { error: null }; },
+      async resetPasswordForEmail(email, opts) { FAKE.lastReset = { email, opts }; return { error: null }; },
+      async updateUser({ password }) {
+        FAKE.lastUpdate = { password };
+        if (password === 'stessa123') return { data: null, error: { message: 'New password should be different from the old password.' } };
+        if (!FAKE.recoverySession) return { data: null, error: { message: 'Auth session missing!' } };
+        FAKE.password = password;
+        return { data: { user: USER }, error: null };
+      },
       async signOut() { FAKE.signedIn = false; FAKE.listeners.forEach(cb => cb('SIGNED_OUT', null)); return { error: null }; },
     },
   }),

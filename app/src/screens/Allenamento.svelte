@@ -7,7 +7,8 @@
   import { onMount } from 'svelte';
   import { t } from '../i18n/index.js';
   import { hashParams } from '../lib/router.js';
-  import { dataVersion, todayStr } from '../lib/data.js';
+  import { dataVersion, syncState, todayStr } from '../lib/data.js';
+  import { wkSyncSummary } from '../lib/impostazioni-data.js';
   import { dayInfo, liveDs, restSanity } from '../lib/allenamento-data.js';
   import Giornata from './allenamento/Giornata.svelte';
   import Schede from './allenamento/Schede.svelte';
@@ -23,6 +24,7 @@
   let menuOpen = $state(false);    // menu ⋯ della Giornata
   let creating = $state(false);    // nuova scheda (pulsante + su Schede)
   let bandP = $state(0);
+  const wkSum = $derived(($syncState, wkSyncSummary())); // pallino di sincronizzazione (a sinistra della capsula)
 
   function applyParams() {
     const p = hashParams();
@@ -86,7 +88,14 @@
 </script>
 
 <div class="abar" style:--band-p={bandP}>
-  <span class="slot" aria-hidden="true"></span>
+  <!-- stato della sincronizzazione delle tabelle: nascosto quando va tutto bene; tocco → Impostazioni → Allenamenti -->
+  {#if wkSum.tone !== 'ok'}
+    <a class="syncdot" href="#/impostazioni/allenamenti" aria-label={t('impostazioni.wk.dotLabel', { stato: t(wkSum.key, wkSum.params) })}>
+      <i class={wkSum.tone} aria-hidden="true"></i>
+    </a>
+  {:else}
+    <span class="slot" aria-hidden="true"></span>
+  {/if}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="seg" role="tablist" tabindex="-1" aria-label={t('allenamento.viewsLabel')} onkeydown={segKey}>
     {#each VISTE as v (v)}
@@ -136,6 +145,9 @@
     background: linear-gradient(to bottom, rgba(var(--sky-band-rgb), 1) 0, rgba(var(--sky-band-rgb), .97) 55%, rgba(var(--sky-band-rgb), 0) 100%);
   }
   .slot { width: 44px; height: 44px; flex: none; pointer-events: none; }
+  .syncdot { width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
+  .syncdot i { width: 12px; height: 12px; border-radius: 50%; background: var(--ink3); box-shadow: 0 0 0 3px var(--glass); }
+  .syncdot i.warn { background: #c99a3c; }
   .ibtn {
     width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center;
     background: var(--glass); color: var(--on-sky);

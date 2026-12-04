@@ -7,7 +7,7 @@ import { get } from 'svelte/store';
 import {
   dataVersion, selectedDate, session, syncState, bootData, login, signup, resetPassword, logout, logoutWarnings,
   getS, dayView, calcPct, todayStr, offsetDate, toggleHabit, toggleHabitSkip, setTaskText, toggleTask, toggleImpegno,
-  saveEvento, deleteEvento, setSelectedDate, syncNow, authErrorKey,
+  saveEvento, deleteEvento, setSelectedDate, syncNow, authErrorKey, recovery, setNewPassword, endRecovery,
 } from '../src/lib/data.js';
 import { pendingSync } from '../../js/sync.js';
 import { curUser, SK } from '../../js/state.js';
@@ -42,6 +42,34 @@ test('accesso: errori come chiavi i18n', async () => {
   assert.equal(authErrorKey('User already registered'), 'auth.errExists');
   assert.equal(authErrorKey('boh'), 'auth.errGeneric');
   assert.equal(get(session).status, 'out');
+});
+
+test('reset password: redirectTo = URL corrente senza hash; PASSWORD_RECOVERY accende lo store recovery', async () => {
+  globalThis.location = { origin: 'http://127.0.0.1:5173', pathname: '/dayflow/nuova/', hash: '#/oggi' };
+  try {
+    assert.equal((await resetPassword(' a@b.it ')).info, 'auth.resetOk');
+  } finally { delete globalThis.location; }
+  assert.deepEqual(FAKE.lastReset, { email: 'a@b.it', opts: { redirectTo: 'http://127.0.0.1:5173/dayflow/nuova/' } });
+  assert.equal(get(recovery), false);
+  FAKE.listeners.forEach(cb => cb('PASSWORD_RECOVERY', null));
+  assert.equal(get(recovery), true);
+});
+
+test('nuova password: controlli locali, errori tradotti, esito', async () => {
+  assert.equal((await setNewPassword('', '')).error, 'impostazioni.newpwd.errEmpty');
+  assert.equal((await setNewPassword('123', '123')).error, 'auth.errShort');
+  assert.equal((await setNewPassword('nuova123', 'nuova124')).error, 'impostazioni.newpwd.errMismatch');
+  assert.equal(FAKE.lastUpdate, undefined); // nessuna chiamata finché i controlli locali falliscono
+  assert.equal((await setNewPassword('stessa123', 'stessa123')).error, 'impostazioni.newpwd.errSame');
+  assert.equal((await setNewPassword('nuova123', 'nuova123')).error, 'impostazioni.newpwd.errExpired'); // nessuna sessione di recupero
+  FAKE.recoverySession = true;
+  assert.deepEqual(await setNewPassword('nuova123', 'nuova123'), { ok: true });
+  assert.equal(FAKE.password, 'nuova123');
+  assert.equal(get(recovery), true); // lo chiude la schermata dopo il toast
+  endRecovery();
+  assert.equal(get(recovery), false);
+  FAKE.recoverySession = false;
+  FAKE.password = 'segreta1';
 });
 
 test('accesso riuscito: profilo e finestra di giorni dal cloud', async () => {

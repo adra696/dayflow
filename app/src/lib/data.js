@@ -16,7 +16,9 @@
 //                 vecchia app: la UI traduce da status), queued = giorni in coda + profilo, wk = tabelle allenamenti.
 // Avvio: bootData() una volta (main.js): load(), sessione Supabase, listener onAuthStateChange.
 // Accesso: login(email, pwd), signup(email, pwd), resetPassword(email) → { ok, error?, info? } (error/info = chiavi i18n
-//   'auth.*', da passare a t()). Uscita: logoutWarnings() → { localEvents }, logoutFlush() → Promise<bool> (giorni +
+//   'auth.*', da passare a t()). recovery = store true dopo PASSWORD_RECOVERY (link dell'email di reset);
+//   setNewPassword(pwd, conferma) → { ok } | { ok: false, error } (updateUser), endRecovery() chiude la schermata.
+//   Uscita: logoutWarnings() → { localEvents }, logoutFlush() → Promise<bool> (giorni +
 //   allenamenti caricati), logout() = pulizia come doLogout (da chiamare dopo la conferma o "Esci comunque").
 // Lettura: getDay(ds) (crea il giorno se manca), dayView(ds) (vista pronta per la UI, non crea nulla), calcPct(ds),
 //   activeHabits(), getImpegniDelGiorno(ds), todayStr(), offsetDate(ds, n).
@@ -61,6 +63,7 @@ const dataVersion = writable(0);
 const selectedDate = writable(legacySelectedDate);
 const session = writable({ status: 'loading', user: null, loaded: false });
 const syncState = writable(syncSnapshot());
+const recovery = writable(false); // true dopo il link dell'email di reset (evento PASSWORD_RECOVERY): serve la nuova password
 
 function bump() { dataVersion.update(n => n + 1); }
 function getS() { return S; } // S è un binding vivo (setS al logout): chi non lo importa lo rilegge da qui
@@ -119,6 +122,7 @@ async function bootData() {
   }
   if (!sb) { session.set({ status: 'out', user: null, loaded: false }); return; }
   sb.auth.onAuthStateChange(async (event, s) => {
+    if (event === 'PASSWORD_RECOVERY') recovery.set(true); // prima di initSession: la schermata "Nuova password" copre l'app
     if (s && s.user) {
       if (!curUser || curUser.id !== s.user.id) await initSession(s.user);
     } else if (event === 'SIGNED_OUT') {
@@ -186,6 +190,8 @@ function authErrorKey(msg) {
   if (m.includes('Email not confirmed')) return 'auth.errNotConfirmed';
   if (m.includes('already registered')) return 'auth.errExists';
   if (m.includes('Password should')) return 'auth.errShort';
+  if (m.includes('different from the old')) return 'impostazioni.newpwd.errSame';
+  if (/session|jwt|expired/i.test(m)) return 'impostazioni.newpwd.errExpired';
   if (/fetch|network/i.test(m)) return 'auth.errNetwork';
   return 'auth.errGeneric';
 }
@@ -220,11 +226,28 @@ async function resetPassword(email) {
   if (!email) return { ok: false, error: 'auth.errEmailFirst' };
   if (!sb) return { ok: false, error: 'auth.errNetwork' };
   try {
-    const { error } = await sb.auth.resetPasswordForEmail(email);
+    // il link dell'email riporta qui (origin + percorso, senza hash): l'URL va aggiunto in Supabase → Authentication → Redirect URLs
+    const redirectTo = globalThis.location ? location.origin + location.pathname : undefined;
+    const { error } = await sb.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
     if (error) return { ok: false, error: authErrorKey(error.message), detail: error.message };
     return { ok: true, info: 'auth.resetOk' };
   } catch (e) { return { ok: false, error: authErrorKey(e && e.message), detail: e && e.message }; }
 }
+
+// Nuova password dopo il link dell'email (sessione di recupero già aperta da Supabase) → { ok } | { ok: false, error }
+async function setNewPassword(password, confirm) {
+  password = String(password || '');
+  if (!password) return { ok: false, error: 'impostazioni.newpwd.errEmpty' };
+  if (password.length < 6) return { ok: false, error: 'auth.errShort' };
+  if (password !== confirm) return { ok: false, error: 'impostazioni.newpwd.errMismatch' };
+  if (!sb) return { ok: false, error: 'auth.errNetwork' };
+  try {
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) return { ok: false, error: authErrorKey(error.message), detail: error.message };
+    return { ok: true };
+  } catch (e) { return { ok: false, error: authErrorKey(e && e.message), detail: e && e.message }; }
+}
+function endRecovery() { recovery.set(false); }
 
 // ── Uscita (= requestLogout + doLogout della vecchia app; i dialog li mostra la UI) ──
 function logoutWarnings() {
@@ -378,9 +401,9 @@ async function syncNow() {
 
 export {
   // store
-  dataVersion, selectedDate, session, syncState, bump, refreshSync, getS,
+  dataVersion, selectedDate, session, syncState, recovery, bump, refreshSync, getS,
   // avvio, accesso, uscita
-  bootData, initSession, login, signup, resetPassword, authErrorKey, logoutWarnings, logoutFlush, logout,
+  bootData, initSession, login, signup, resetPassword, setNewPassword, endRecovery, authErrorKey, logoutWarnings, logoutFlush, logout,
   // lettura
   S, getDay, dayView, calcPct, activeHabits, getImpegniDelGiorno, todayStr, offsetDate, APP_VERSION,
   // azioni

@@ -3,7 +3,7 @@
   // Scena: --p (0 = menu, 1 = sottopagina aperta) muove il menu (-28%), il velo e la sottopagina; durante lo swipe dal bordo
   // sinistro è impostato in linea. Il menu ha transform solo mentre una sottopagina è visibile (un transform renderebbe
   // "fixed" la capsula della fascia relativa al menu). Focus: apertura → "‹ Impostazioni"; ritorno → riga di partenza.
-  import { tick, onDestroy } from 'svelte';
+  import { tick, onMount, onDestroy } from 'svelte';
   import { t, lang } from '../i18n/index.js';
   import { accent } from '../lib/accent.js';
   import { isOn } from '../lib/features.js';
@@ -23,11 +23,15 @@
   import PageAbitudini from './impostazioni/PageAbitudini.svelte';
   import PageDati from './impostazioni/PageDati.svelte';
   import PageInfo from './impostazioni/PageInfo.svelte';
+  import PageAllenamenti from './impostazioni/PageAllenamenti.svelte';
   import PageSoon from './impostazioni/PageSoon.svelte';
   import { syncText } from './impostazioni/sync-text.js';
   import { href } from '../lib/router.js';
 
   const MODULES = ['allenamenti', 'discover', 'flow'].filter(isOn);
+  // sottopagine nella cronologia: #/impostazioni/<id> (indietro del browser = torna al menu, l'indirizzo apre la pagina)
+  const PAGES = ['account', 'aspetto', 'lingua', 'oggi', 'abitudini', 'dati', 'info', ...MODULES];
+  const subFromHash = () => { const id = location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1]; return PAGES.includes(id) ? id : null; };
 
   let logoutOpen = $state(false);
   let shown = $state(null);   // pagina nel DOM (resta durante lo scivolamento di chiusura)
@@ -41,20 +45,41 @@
   const email = $derived($session.user?.email || '');
   const sum = $derived(syncSummary($syncState));
   const counts = $derived(($dataVersion, habitCounts()));
-  const title = $derived(shown ? (shown.startsWith('mod-') ? t('features.' + shown.slice(4)) : t('impostazioni.page.' + shown)) : '');
+  const title = $derived(shown ? (MODULES.includes(shown) ? t('features.' + shown) : t('impostazioni.page.' + shown)) : '');
 
-  async function openPage(id, e) {
-    clearTimeout(closeTimer);
+  // tocco su una riga: nuova voce nella cronologia (pushState non fa scattare hashchange: si apre da qui)
+  function openPage(id, e) {
     opener = e?.currentTarget || document.activeElement;
+    history.pushState({ ...(history.state || {}), stg: 1 }, '', '#/impostazioni/' + id);
+    showPage(id);
+  }
+
+  async function showPage(id, instant = false) {
+    clearTimeout(closeTimer);
     shown = id;
+    if (instant) open = true; // aperta dall'indirizzo: già in posizione, un solo render
     await tick();
     backEl?.focus({ preventScroll: true });
-    if (reducedMotion()) { open = true; return; }
+    if (instant || reducedMotion()) { open = true; return; }
     scene.getBoundingClientRect(); // fa partire dalla posizione chiusa
     requestAnimationFrame(() => { open = true; });
   }
 
+  // indietro (✕ della pagina, Esc, swipe): torna alla voce precedente della cronologia se l'abbiamo aggiunta noi,
+  // altrimenti (pagina aperta direttamente dall'indirizzo) riscrive l'indirizzo sul menu senza uscire dall'app
   function closePage() {
+    if (!shown) return;
+    if (history.state && history.state.stg) { history.back(); return; } // hashchange → hidePage
+    history.replaceState(history.state, '', '#/impostazioni');
+    hidePage();
+  }
+  function onHash() {
+    const id = subFromHash();
+    if (id && id !== shown) { if (!opener) opener = document.activeElement; showPage(id); }
+    else if (!id && shown) hidePage();
+  }
+
+  function hidePage() {
     if (!shown) return;
     open = false;
     clearTimeout(closeTimer);
@@ -74,6 +99,12 @@
   }
   function onKey(e) { if (e.key === 'Escape' && shown && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); closePage(); } }
 
+  onMount(() => {
+    const id = subFromHash();
+    if (id) showPage(id, true); // aperta dall'indirizzo: già in posizione, senza scivolare
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  });
   onDestroy(() => clearTimeout(closeTimer));
 </script>
 
@@ -120,7 +151,7 @@
       {#if MODULES.length}
         <ListGroup title={t('impostazioni.modules')}>
           {#each MODULES as m (m)}
-            <ListRow title={t('features.' + m)} chevron onclick={e => openPage('mod-' + m, e)} />
+            <ListRow title={t('features.' + m)} chevron onclick={e => openPage(m, e)} />
           {/each}
         </ListGroup>
       {/if}
@@ -142,6 +173,7 @@
         {:else if shown === 'abitudini'}<PageAbitudini />
         {:else if shown === 'dati'}<PageDati />
         {:else if shown === 'info'}<PageInfo />
+        {:else if shown === 'allenamenti'}<PageAllenamenti />
         {:else}<PageSoon />{/if}
       </Sub>
     </div>

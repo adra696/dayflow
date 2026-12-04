@@ -11,11 +11,14 @@ import { initAccent } from './lib/accent.js';
 import { initLang } from './i18n/index.js';
 import { bootData } from './lib/data.js';
 import App from './App.svelte';
+import NuovaPassword from './components/NuovaPassword.svelte';
 
 initLang();     // lingua (dayflow_lang / browser / it) + attributo lang su <html>
 initAccent();   // data-accent su <html> prima del primo render
 
 const app = mount(App, { target: document.getElementById('app') });
+// foglio "Nuova password" (link dell'email di reset): fuori da App.svelte, si accende con lo store recovery
+mount(NuovaPassword, { target: document.body });
 bootData(); // dati locali + sessione Supabase (lib/data.js): la schermata segue lo store session
 
 export default app;
