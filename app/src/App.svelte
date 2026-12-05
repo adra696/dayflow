@@ -77,6 +77,5 @@
   /* dissolvenza fra schermate (spike/prototipo.html: 180ms) */
   .route { flex: 1 0 auto; display: flex; flex-direction: column; animation: route-in .18s ease; }
   @keyframes route-in { from { opacity: 0; } to { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .route { animation: none; } }
   .boot { background: var(--sky); }
 </style>

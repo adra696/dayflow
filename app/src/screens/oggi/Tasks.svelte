@@ -48,16 +48,16 @@
     display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 0; font-size: 16px; min-height: 52px;
     text-align: left; transition: transform .12s;
   }
-  .task.pressing { transform: scale(.96); transition: transform .28s ease-out; }
+  .task:global(.pressing) { transform: scale(.96); transition: transform .28s ease-out; }
   .num {
     position: relative; overflow: hidden; width: 34px; height: 34px; border-radius: 50%; background: var(--tile); color: var(--acc);
     display: grid; place-items: center; font: 500 17px var(--serif); flex: none;
   }
   /* riempimento durante la pressione */
   .num::after { content: ''; position: absolute; inset: 0; background: var(--acc); opacity: .35; transform: scaleY(0); transform-origin: bottom; }
-  .pressing .num::after { transform: scaleY(1); transition: transform .28s linear; }
-  .done .num, .exiting .num { background: var(--acc); color: var(--on-acc); }
-  .done .t, .exiting .t { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--acc); }
+  :global(.pressing) .num::after { transform: scaleY(1); transition: transform .28s linear; }
+  .done .num, :global(.exiting) .num { background: var(--acc); color: var(--on-acc); }
+  .done .t, :global(.exiting) .t { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--acc); }
   .t { overflow-wrap: anywhere; }
 
   /* cose in più: secondarie, numero piccolo e chiaro (centrato nello spazio del numero grande) */

@@ -675,8 +675,4 @@
   .sum .stt span { display: block; margin-top: 6px; font: 500 13px var(--sans); color: var(--ink2); }
   .sum .main { margin-top: auto; position: relative; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .page.from-r, .page.from-l, .rest, .sum, .chrono.ping, .flash.go { animation: none; }
-    .hl, .ring circle:last-child { transition: none; }
-  }
 </style>

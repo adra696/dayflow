@@ -175,5 +175,4 @@
   .aic svg { width: 21px; height: 21px; }
   .aic.on { background: var(--acc-soft); color: var(--acc); }
 
-  @media (prefers-reduced-motion: reduce) { p.tail::after, .dots i { animation: none; } }
 </style>

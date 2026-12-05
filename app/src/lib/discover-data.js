@@ -120,7 +120,7 @@ function patchArt(p) { art = { ...art, ...p }; article.set(art); }
 
 // interno (non visibile alla UI)
 const D = {
-  gen: 0, pool: null, poolLoading: null, weights: {}, viewedIds: null, cloudMore: null, noFollowCol: false,
+  gen: 0, pool: null, poolLoading: null, weights: {}, viewedIds: null, negIds: null, oldPool: null, cloudMore: null, noFollowCol: false,
   evQ: null, evFlushing: false, evTimer: null, setStore: null, setFlush: null, setFlushAgain: false,
   viewing: new Map(), ctrl: null, followsLoading: null, followsDone: false, loading: null, moreRun: null, topicsCloud: false,
 };
@@ -130,7 +130,7 @@ function resetUser(uid) {
   D.gen++;
   if (D.ctrl) { try { D.ctrl.abort(); } catch { /* già chiuso */ } }
   stopSpeech();
-  Object.assign(D, { pool: null, poolLoading: null, weights: {}, viewedIds: null, cloudMore: null, evQ: null, evFlushing: false, setStore: null,
+  Object.assign(D, { pool: null, poolLoading: null, weights: {}, viewedIds: null, negIds: null, oldPool: null, cloudMore: null, evQ: null, evFlushing: false, setStore: null,
     setFlush: null, ctrl: null, followsLoading: null, followsDone: false, loading: null, moreRun: null, topicsCloud: false, noFollowCol: false });
   clearTimeout(D.evTimer); D.evTimer = null; D.viewing.clear();
   st = blank(uid); disc.set(st);
@@ -216,6 +216,12 @@ async function loadPool() {
     const events = ev.error ? [] : (ev.data || []);
     events.forEach(e => { if (e.item_id && ['view', 'skip', 'down', 'less'].includes(e.kind)) viewed.add(e.item_id); });
     D.viewedIds = viewed;
+    // notizie scartate (👎 / "Meno"): non tornano mai, nemmeno tra le "vecchie"
+    const neg = new Set();
+    events.forEach(e => { if (e.item_id && (e.kind === 'down' || e.kind === 'less')) neg.add(e.item_id); });
+    Object.entries(readVotes()).forEach(([id, v]) => { if (v === 'down') neg.add(id); });
+    D.negIds = neg;
+    D.oldPool = null;
     D.pool = (it.data || []).map(rowToCard);
     D.weights = topicWeights(evQ().slice().reverse().concat(events), st.topics.map(x => x.id));
   })();
@@ -255,16 +261,47 @@ async function requestCloudMore(topicId) {
   D.cloudMore = run;
   try { return await run; } finally { if (D.cloudMore === run) D.cloudMore = null; }
 }
+// ── Notizie "vecchie": quando non c'è niente di nuovo o la generazione fallisce (quota, rete, server) ──
+// = notizie del pool già viste + notizie degli ultimi OLD_DAYS giorni oltre le 72h; mai quelle scartate (👎 / "Meno").
+const OLD_DAYS = 14;
+async function loadOldPool() {
+  if (D.oldPool) return;
+  const gen = D.gen, uid = curUser.id, now = Date.now();
+  const r = await sb.from('feed_items').select(D.noFollowCol ? ITEM_COLS : ITEM_COLS_P4).eq('user_id', uid)
+    .gte('created_at', new Date(now - OLD_DAYS * 86400000).toISOString()).lt('created_at', new Date(now - POOL_HOURS * 3600000).toISOString())
+    .order('created_at', { ascending: false }).limit(300);
+  if (gen !== D.gen) throw abortErr();
+  D.oldPool = r.error ? [] : (r.data || []).map(rowToCard);
+}
+function pickOld(topicId, n, already) {
+  if (n <= 0) return [];
+  const active = new Set(st.topics.map(x => x.id));
+  const skip = new Set(already.map(c => c.id));
+  Object.values(st.cards).forEach(c => { skip.add(c.id); (c.mergedIds || []).forEach(x => skip.add(x)); });
+  const titles = new Set(Object.values(st.cards).concat(already).map(c => c.title.toLowerCase()));
+  const neg = D.negIds || new Set();
+  const viewed = D.viewedIds || new Set();
+  const list = (D.pool || []).filter(c => viewed.has(c.id)).concat(D.oldPool || [])
+    .filter(c => active.has(c.topicId) && (!topicId || c.topicId === topicId) && !skip.has(c.id) && !neg.has(c.id)
+      && st.votes[c.id] !== 'down' && !titles.has(c.title.toLowerCase()));
+  const pr = feedPrefs();
+  return rankFeedItems(mergeNearDuplicates(list), D.weights, { offset: 0, prevTypes: [], moreSub: pr.moreSub, lessSub: pr.lessSub, blockedSources: pr.blockedSources })
+    .slice(0, n).map(c => ({ ...c, old: viewed.has(c.id) ? 'seen' : 'older' }));
+}
 async function cloudCards(topicId, n, reload) {
   if (reload || !D.pool) await loadPool();
-  let picked = pickFromPool(topicId, n);
+  let picked = pickFromPool(topicId, n), moreErr = null;
   if (picked.length < Math.min(n, 4)) {
-    await requestCloudMore(topicId);
+    try { await requestCloudMore(topicId); } catch (e) { if (e.code === 'abort') throw e; moreErr = e; }
     picked = pickFromPool(topicId, n);
   }
-  if (!picked.length) throw Object.assign(new Error('empty'), { code: 'empty' });
-  // prefetch: se nel pool restano poche notizie, il prossimo gruppo si prepara in background
-  if (poolLeft(topicId).length - picked.length < FEED_CARDS_N) requestCloudMore(topicId).catch(() => { });
+  if (picked.length < Math.min(n, 4)) {
+    try { await loadOldPool(); } catch (e) { if (e.code === 'abort') throw e; }
+    picked = picked.concat(pickOld(topicId, n - picked.length, picked));
+  }
+  if (!picked.length) throw moreErr || Object.assign(new Error('empty'), { code: 'empty' });
+  // prefetch: se nel pool restano poche notizie, il prossimo gruppo si prepara in background (non se la generazione è appena fallita)
+  if (!moreErr && poolLeft(topicId).length - picked.length < FEED_CARDS_N) requestCloudMore(topicId).catch(() => { });
   return picked;
 }
 function addCards(cards) {

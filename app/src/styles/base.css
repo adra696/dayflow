@@ -57,11 +57,3 @@ img, svg { display: block; }
 /* icone doppio tono: la parte .fill si accende sulle voci attive */
 svg .fill { fill: currentColor; stroke: none; opacity: 0; transition: opacity .2s; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
-}

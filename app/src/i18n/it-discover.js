@@ -18,6 +18,9 @@ export default {
     ptrBusy: 'Aggiorno…',
     update: '↻ Aggiornamento',
     postponed: '⏰ Rimandata',
+    // niente di nuovo o generazione non riuscita: si ripropongono notizie già viste o dei giorni scorsi
+    oldSeen: '↺ Già vista',
+    oldOlder: '📅 Dei giorni scorsi',
     read: 'Continua a leggere →',
     sources: { one: '{count} fonte', other: '{count} fonti' },
     like: 'Mi piace',

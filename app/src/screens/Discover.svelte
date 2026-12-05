@@ -256,7 +256,8 @@
           <div class="toprow">
             <span class="badge">{topicOf(c.topicId).emoji} {topicOf(c.topicId).label}</span>
             {#if c.followId}<span class="upd">{t('discover.update')}</span>{/if}
-            {#if it.copy}<span class="upd">{t('discover.postponed')}</span>{/if}
+            {#if it.copy}<span class="upd">{t('discover.postponed')}</span>
+            {:else if c.old}<span class="upd">{t(c.old === 'seen' ? 'discover.oldSeen' : 'discover.oldOlder')}</span>{/if}
           </div>
           <h2 class="readzone">{c.title}</h2>
           <div class="sumwrap"><i class="shape"></i><p class="sum readzone"></p></div>
@@ -389,5 +390,4 @@
   .utoast { position: fixed; left: 50%; z-index: 121; bottom: calc(var(--bt) + 18px); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 6px 10px 16px; border-radius: 999px; font-size: 13px; display: flex; align-items: center; white-space: nowrap; max-width: calc(100vw - 24px); }
   .utoast button { height: 44px; margin: -10px 0 -10px 4px; padding: 0 12px; color: var(--acc-soft); font: 600 13px var(--sans); }
 
-  @media (prefers-reduced-motion: reduce) { .ptr { transition: none; } .slide.out { transition: none; } .burst { animation-duration: .01ms; } }
 </style>

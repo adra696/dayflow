@@ -296,10 +296,6 @@
   .dots i:nth-child(2) { animation-delay: .18s; }
   .dots i:nth-child(3) { animation-delay: .36s; }
   @keyframes dot { 0%, 70%, 100% { opacity: .25; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-4px); } }
-  @media (prefers-reduced-motion: reduce) {
-    .dots i { animation: none; opacity: .6; }
-    .flow :global(.pop) { animation: none; }
-  }
 
   .err { align-self: stretch; padding: 14px 16px; border-radius: var(--r-md); background: var(--tile); }
   .err p { font: 500 15px/1.45 var(--sans); color: var(--alert); }

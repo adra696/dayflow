@@ -289,5 +289,4 @@
   .fb { min-height: 48px; border-radius: var(--r-full); font: 500 15px var(--sans); color: var(--ink2); }
   .fb:active { background: var(--tile); }
   .fb.red { color: var(--alert); }
-  @media (prefers-reduced-motion: reduce) { .ed { animation: none; } }
 </style>

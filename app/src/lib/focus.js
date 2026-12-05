@@ -18,6 +18,7 @@ function trapFocus(node) {
   return () => document.removeEventListener('keydown', onKey);
 }
 
-const reducedMotion = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+// le animazioni restano sempre attive, anche con "Riduci movimento" del sistema (scelta dell'utente, 5 dic 2026)
+const reducedMotion = () => false;
 
 export { trapFocus, focusables, reducedMotion };

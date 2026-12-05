@@ -199,9 +199,6 @@
     box-shadow: -8px 0 30px rgba(60, 30, 10, .12);
   }
   .scene.drag .root, .scene.drag .dim, .scene.drag .subwrap { transition: none; }
-  @media (prefers-reduced-motion: reduce) {
-    .scene.live .root, .dim, .subwrap { transition: none; }
-  }
 
   .close {
     position: absolute; top: calc(max(var(--safe-top), 12px) + 2px); right: calc(12px + var(--safe-right));

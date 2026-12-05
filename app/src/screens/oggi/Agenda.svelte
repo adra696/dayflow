@@ -35,7 +35,7 @@
   .agenda { background: var(--tile); border-radius: var(--r-md); padding: 2px 16px; }
   .ag { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 0; font-size: 15px; min-height: 48px; text-align: left; transition: transform .12s; }
   .ag + .ag { border-top: 1px solid var(--line); }
-  .ag.pressing { transform: scale(.96); transition: transform .28s ease-out; }
+  .ag:global(.pressing) { transform: scale(.96); transition: transform .28s ease-out; }
   .h { width: 52px; flex: none; font: 500 16px var(--serif); color: var(--acc); }
   .h.ad { font: 500 11px/1.2 var(--sans); }
   .t { overflow-wrap: anywhere; min-width: 0; }
@@ -45,7 +45,7 @@
     display: grid; place-items: center; font-size: 12px; color: transparent; flex: none;
   }
   .ring::after { content: ''; position: absolute; inset: 0; background: var(--acc); opacity: .35; transform: scaleY(0); transform-origin: bottom; }
-  .pressing .ring::after { transform: scaleY(1); transition: transform .28s linear; }
-  .done .ring, .exiting .ring { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
-  .done .t, .exiting .t { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--acc); }
+  :global(.pressing) .ring::after { transform: scaleY(1); transition: transform .28s linear; }
+  .done .ring, :global(.exiting) .ring { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+  .done .t, :global(.exiting) .t { color: var(--ink3); text-decoration: line-through; text-decoration-color: var(--acc); }
 </style>

@@ -3,7 +3,7 @@
   // - Chiusura: pulsante ✕, tocco sul velo, Esc, trascinando giù la maniglia (>110px) o tirando giù il contenuto
   //   quando è già in cima (>110px, o >20px con un colpo veloce).
   // - Accessibile: role="dialog" + aria-modal, focus dentro al foglio all'apertura, Tab intrappolato, focus restituito
-  //   a chi l'ha aperto alla chiusura. prefers-reduced-motion: niente animazioni (base.css).
+  //   a chi l'ha aperto alla chiusura. animazioni sempre attive (anche con "Riduci movimento").
   // open è bindable; onclose viene chiamato a ogni chiusura chiesta dall'utente.
   import { tick } from 'svelte';
   import { t } from '../../i18n/index.js';

@@ -29,6 +29,7 @@ function query(table) {
     select() { if (st.op !== 'select') st.ret = true; return q; },
     eq(k, v) { st.filters.push(r => r[k] === v); return q; },
     gte(k, v) { st.filters.push(r => r[k] >= v); return q; },
+    lt(k, v) { st.filters.push(r => r[k] < v); return q; },
     order() { return q; }, limit() { return q; },
     insert(p) { st.op = 'insert'; st.payload = p; return q; },
     update(p) { st.op = 'update'; st.payload = p; return q; },
@@ -401,6 +402,34 @@ test('pool quasi vuoto: chiede "more" prima di scegliere; vuoto → stato empty;
   assert.equal(get(D.disc).error.key, 'discover.err.pool');
   failTable = null;
   DB.feed_items = [row('x1', 'tech', 'Torna il cloud', 1), row('x2', 'sport', 'Altra del cloud', 1), row('x3', 'scienza', 'Terza del cloud', 1), row('x4', 'crypto', 'Quarta del cloud', 1)];
+  await D.loadFeed();
+  assert.equal(get(D.disc).status, 'ready');
+});
+
+test('niente di nuovo o generazione fallita: ripropone notizie già viste e dei giorni scorsi, mai quelle scartate', async () => {
+  localStorage.removeItem(D.VIEWED_LS); localStorage.removeItem(D.TOPICS_LS); localStorage.removeItem(D.VOTES_LS);
+  D.userChanged(null); D.userChanged(UID);
+  DB.feed_events = [{ id: 'e1', user_id: UID, created_at: hAgo(5), item_id: 'scartata', topic_id: 'tech', kind: 'down' }];
+  DB.feed_items = [row('vista', 'tech', 'Già letta ieri', 20), row('scartata', 'tech', 'Non mi interessa', 20), row('vecchia', 'sport', 'Di cinque giorni fa', 120), row('troppo', 'sport', 'Di un mese fa', 24 * 30)];
+  localStorage.setItem(D.VIEWED_LS, JSON.stringify({ vista: Date.now() }));
+  calls = [];
+  reply = body => (body.mode === 'more' ? json(429, { error: 'dayflow-rate' }) : defaultReply(body));
+  await D.loadFeed();
+  const s = get(D.disc);
+  assert.equal(s.status, 'ready');
+  assert.ok(calls.some(c => c.body.mode === 'more'));
+  assert.deepEqual(s.items.map(i => i.id).sort(), ['vecchia', 'vista']);
+  assert.equal(s.cards.vista.old, 'seen');
+  assert.equal(s.cards.vecchia.old, 'older');
+  // esaurite anche le vecchie: nessuna card in più, nessun errore
+  assert.equal(await D.loadMore(), 0);
+  // senza nulla da riproporre l'errore della generazione resta visibile
+  D.userChanged(null); D.userChanged(UID);
+  DB.feed_items = []; DB.feed_events = [];
+  await D.loadFeed();
+  assert.equal(get(D.disc).status, 'error');
+  reply = defaultReply;
+  DB.feed_items = [row('y1', 'tech', 'Di nuovo nuove', 1), row('y2', 'sport', 'Ancora nuove', 1), row('y3', 'scienza', 'Terza nuova', 1), row('y4', 'crypto', 'Quarta nuova', 1)];
   await D.loadFeed();
   assert.equal(get(D.disc).status, 'ready');
 });
