@@ -41,7 +41,7 @@ export default {
     },
     lingua: {
       group: 'Lingua dell’app',
-      foot: 'Altre lingue arriveranno più avanti.',
+      foot: 'Flow risponde nella lingua scelta; le notizie di Discover restano in italiano.',
       it: 'Italiano',
       en: 'English',
     },

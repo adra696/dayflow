@@ -5,7 +5,7 @@
   // Le azioni secondarie (Sposta a…, Cambia scheda, Giorno di recupero, Elimina) stanno nel menu ⋯ (foglio dal basso).
   // Swipe orizzontale sulla copertina = giorno prima/dopo (come la fascia di Oggi).
   import { onDestroy, tick } from 'svelte';
-  import { t, fmtDate } from '../../i18n/index.js';
+  import { t, has, fmtDate } from '../../i18n/index.js';
   import { reducedMotion } from '../../lib/focus.js';
   import { toast } from '../../lib/toast.js';
   import { dataVersion, todayStr, offsetDate } from '../../lib/data.js';
@@ -105,8 +105,15 @@
       },
     });
   }
+  // errori di moveCheck (testo italiano della vecchia app) → chiave i18n; uno non previsto resta com'è
+  const MOVE_ERR = {
+    "Quel giorno c'è già un allenamento iniziato": 'started',
+    "Anche l'allenamento di quel giorno è spostato: annulla prima quello spostamento": 'movedAway',
+    'Quel giorno ha già un allenamento spostato da un altro giorno': 'movedHere',
+    'Il giorno di arrivo è già passato': 'past',
+  };
   function moveNote(x) {
-    if (!x.ok) return x.error;
+    if (!x.ok) return MOVE_ERR[x.error] ? t('allenamento.move.err.' + MOVE_ERR[x.error]) : x.error;
     if (x.note.kind === 'rest') return t('allenamento.move.noteRest');
     if (x.note.kind === 'replace') return t('allenamento.move.noteReplace', { name: x.note.name || t('allenamento.untitled') });
     return t('allenamento.move.noteFree');
@@ -144,10 +151,12 @@
   function openCardio(kind, item = null) { cardio = { open: true, kind, item }; }
   function askDelCardio(c) {
     ask({
-      title: t('allenamento.cardio.delTitle'), message: c.tipo || '', confirmLabel: t('allenamento.cardio.delOk'),
+      title: t('allenamento.cardio.delTitle'), message: c.tipo ? cardioName(c) : '', confirmLabel: t('allenamento.cardio.delOk'),
       run: () => delCardio(c.id),
     });
   }
+  // tipo salvato in italiano dalla vecchia app ("Corsa") → nome nella lingua dell'app; un tipo scritto a mano resta com'è
+  const cardioName = c => (c.tipo ? (has('allenamento.cardio.tipi.' + c.tipo) ? t('allenamento.cardio.tipi.' + c.tipo) : c.tipo) : t('allenamento.cardio.generic'));
   const cardioMeta = c => [c.km != null && c.km !== '' ? t('allenamento.cardio.km', { km: c.km }) : '', c.min != null ? t('allenamento.durMin', { min: c.min }) : '', c.kcal != null ? t('allenamento.cardio.kcal', { kcal: c.kcal }) : ''].filter(Boolean).join(' · ');
 
   // ── swipe orizzontale sulla copertina = giorno prima/dopo (stessi valori della fascia di Oggi) ──
@@ -275,7 +284,7 @@
     {#each g.cardio.previsti as c (c.id)}
       {@const st = cardioPlanStatus(c, today)}
       <div class="cardio plan">
-        <div class="cd"><b>{c.tipo || t('allenamento.cardio.generic')}</b><span class:late={st === 'non_fatto'}>{cardioMeta(c) || ''}{cardioMeta(c) ? ' · ' : ''}{st === 'non_fatto' ? t('allenamento.cardio.notDone') : t('allenamento.cardio.planned')}</span></div>
+        <div class="cd"><b>{cardioName(c)}</b><span class:late={st === 'non_fatto'}>{cardioMeta(c) || ''}{cardioMeta(c) ? ' · ' : ''}{st === 'non_fatto' ? t('allenamento.cardio.notDone') : t('allenamento.cardio.planned')}</span></div>
         {#if g.canCardioDone}<button class="cbtn" type="button" onclick={() => openCardio('done', c)}>{t('allenamento.cardio.doneBtn')}</button>{/if}
         <button class="cx" type="button" aria-label={t('allenamento.cardio.delAria', { tipo: c.tipo || t('allenamento.cardio.generic') })} onclick={() => askDelCardio(c)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -284,7 +293,7 @@
     {/each}
     {#each g.cardio.fatti as c (c.id)}
       <div class="cardio ok">
-        <div class="cd"><b>{c.tipo || t('allenamento.cardio.generic')}</b><span>{cardioMeta(c) || t('allenamento.cardio.done')}</span></div>
+        <div class="cd"><b>{cardioName(c)}</b><span>{cardioMeta(c) || t('allenamento.cardio.done')}</span></div>
         <span class="cdone" aria-label={t('allenamento.cardio.done')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg></span>
         <button class="cx" type="button" aria-label={t('allenamento.cardio.delAria', { tipo: c.tipo || t('allenamento.cardio.generic') })} onclick={() => askDelCardio(c)}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

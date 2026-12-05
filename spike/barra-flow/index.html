@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · barra con Flow al centro</title>
+<style>
+  :root {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --on-acc: #fdfaf6;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --bar-bg: rgba(253, 250, 246, .78); --bar-edge: rgba(255, 255, 255, .7); --bar-shadow: 0 10px 30px rgba(90, 45, 20, .16);
+    --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: var(--sans); background: #e9dfd5; color: var(--ink); padding: 24px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { color: var(--ink2); font-size: 14px; margin-bottom: 22px; max-width: 900px; line-height: 1.45; }
+  .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .opt { width: 340px; }
+  .opt h2 { font-size: 16px; margin-bottom: 4px; }
+  .opt p { font-size: 13px; color: var(--ink2); line-height: 1.45; margin-bottom: 10px; min-height: 56px; }
+  .phone {
+    width: 340px; height: 700px; border-radius: 44px; background: var(--paper); position: relative; overflow: hidden;
+    box-shadow: 0 0 0 10px #1d1714, 0 20px 50px rgba(0,0,0,.25);
+  }
+  .band { background: var(--sky); padding: 52px 20px 18px; color: #8a5f48; }
+  .band b { display: block; font-size: 26px; color: var(--ink); margin-top: 2px; }
+  .band small { font-size: 13px; }
+  .content { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--tile); border-radius: 18px; padding: 12px 14px; font-size: 14px; }
+  .card .k { font-size: 11px; color: var(--ink3); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.6); border-radius: 99px; padding: 6px 12px; font-size: 13px; color: var(--ink); margin: 8px 6px 0 0; }
+  .hab { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink3); flex: none; }
+  .dot.on { background: var(--acc); border-color: var(--acc); }
+
+  /* --- barra --- */
+  .tb { position: absolute; left: 12px; right: 12px; bottom: 22px; height: 64px; }
+  .pill-bar {
+    position: absolute; inset: 0; border-radius: 32px; background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge);
+    display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center; padding: 0 4px;
+  }
+  .ti { display: flex; flex-direction: column; align-items: center; gap: 3px; font: 500 10.5px var(--sans); color: var(--ink3); height: 54px; justify-content: center; border-radius: 27px; }
+  .ti.cur { color: var(--acc); background: var(--acc-soft); }
+  .ti svg .fill { fill: none; }
+  .ti.cur svg .fill { fill: currentColor; opacity: .22; }
+  .fab {
+    position: absolute; left: 50%; top: -14px; width: 70px; height: 70px; margin-left: -35px; border-radius: 50%;
+    background: radial-gradient(120% 120% at 30% 20%, #cf7a52 0%, var(--acc) 55%, #94492b 100%);
+    color: var(--on-acc); display: grid; place-items: center;
+    box-shadow: 0 10px 24px rgba(180, 96, 60, .45), 0 0 0 5px var(--paper), inset 0 1px 1px rgba(255,255,255,.35);
+  }
+  .fab small { position: absolute; bottom: -19px; font: 600 10.5px var(--sans); color: var(--acc); }
+  .hint { position: absolute; left: 50%; bottom: 102px; transform: translateX(-50%); background: var(--ink); color: var(--paper); font-size: 11.5px; padding: 6px 10px; border-radius: 10px; white-space: nowrap; }
+  .hint::after { content: ''; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: var(--ink); }
+
+  /* --- Pianifica + calendario (A) --- */
+  .seg { display: flex; background: var(--tile); border-radius: 12px; padding: 3px; margin: 0 16px; }
+  .seg span { flex: 1; text-align: center; font-size: 13px; padding: 7px 0; border-radius: 9px; color: var(--ink2); }
+  .seg span.on { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 12px 16px 6px; text-align: center; font-size: 11px; color: var(--ink3); }
+  .week b { display: grid; place-items: center; width: 32px; height: 32px; margin: 4px auto 0; border-radius: 50%; font-size: 14px; color: var(--ink); }
+  .week b.sel { box-shadow: 0 0 0 2px var(--acc); color: var(--acc); }
+  .tl { margin: 6px 16px; position: relative; height: 300px; border-top: 1px solid var(--line); }
+  .tl .h { height: 50px; border-bottom: 1px solid var(--line); font-size: 10.5px; color: var(--ink3); padding-top: 2px; }
+  .ev { position: absolute; left: 40px; right: 0; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; background: var(--acc-soft); color: var(--ink); border-left: 3px solid var(--acc); }
+  .ev.g { background: #dde8d7; border-left-color: #5a7d57; }
+
+  /* A aggiornata: selettore dentro la fascia, tendina del mese */
+  .band .seg { margin: 10px 0 0; background: rgba(255,255,255,.45); }
+  .band .seg span.on { background: var(--paper); }
+  .band .week { padding: 12px 0 0; color: #8a5f48; }
+  .band .week b { background: rgba(255,255,255,.5); }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(138,95,72,.45); margin: 10px auto 0; }
+  .month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; padding: 10px 0 0; text-align: center; font-size: 11px; color: #8a5f48; }
+  .month i { font-style: normal; padding-bottom: 4px; }
+  .month b { display: grid; place-items: center; height: 38px; border-radius: 12px; font-size: 14px; color: var(--ink); position: relative; }
+  .month b.out { color: var(--ink3); opacity: .5; }
+  .month b.sel { box-shadow: inset 0 0 0 2px var(--acc); color: var(--acc); }
+  .month b.has::after { content: ''; position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
+  .month-title { display: flex; justify-content: space-between; align-items: baseline; }
+  .month-title span { font-size: 20px; color: var(--ink2); }
+
+  .note { margin-top: 26px; font-size: 13px; color: var(--ink2); max-width: 900px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>Barra con Flow al centro · 3 strade</h1>
+<p class="sub">Spike usa e getta (dati finti). Il tondo grande al centro apre Flow con un tocco; tenendolo premuto (fase 2) registra un vocale. Cambia cosa sta nei 4 posti laterali.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-oggi" viewBox="0 0 24 24"><path class="fill" d="M6.5 15a5.5 5.5 0 0 1 11 0z"/><path d="M6.5 15a5.5 5.5 0 0 1 11 0M3 15h18M8 19h8M12 4.5v1.5M5.6 7.6l1.1 1.1M18.4 7.6l-1.1 1.1"/></symbol>
+    <symbol id="i-pianifica" viewBox="0 0 24 24"><rect class="fill" x="4.5" y="3" width="15" height="18" rx="3.5"/><rect x="4.5" y="3" width="15" height="18" rx="3.5"/><path d="M8 8.6l1.3 1.3 2.4-2.6M14 8.8h2M8 13.5h8M8 17h5"/></symbol>
+    <symbol id="i-discover" viewBox="0 0 24 24"><path class="fill" d="M4.5 9.5h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M4.5 9.5h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM15.5 10.5h1.3a2.6 2.6 0 0 1 0 5.2h-1.6M8 3.5c-.9 1 .9 2 0 3M12 3.5c-.9 1 .9 2 0 3M3.5 21h13"/></symbol>
+    <symbol id="i-calendario" viewBox="0 0 24 24"><rect class="fill" x="3.5" y="5" width="17" height="15.5" rx="3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15.2" r="1.7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-allenamento" viewBox="0 0 24 24"><rect class="fill" x="4" y="7" width="4" height="10" rx="2"/><rect class="fill" x="16" y="7" width="4" height="10" rx="2"/><rect x="4" y="7" width="4" height="10" rx="2"/><rect x="16" y="7" width="4" height="10" rx="2"/><path d="M8 12h8M2 10.5v3M22 10.5v3"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M3 8c3-2.5 6-2.5 9 0s6 2.5 9 0M3 13c3-2.5 6-2.5 9 0s6 2.5 9 0M3 18c3-2.5 6-2.5 9 0s6 2.5 9 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="row" id="row"></div>
+
+<p class="note"><b>Come leggerli.</b> A (due telefoni): Pianifica ha due viste nella fascia (Rito · Calendario); Calendario = la schermata di oggi, con la tendina del mese. B: su Oggi, sotto le abitudini, la timeline del giorno. C: barra come ora ma con Flow al centro; Allenamento solo dalla pillola su Oggi (sempre presente) e dalle card di Flow.</p>
+
+<script>
+  const ic = (n, s = 22, w = 1.7) => `<svg width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${n}"/></svg>`;
+  const lab = { oggi: 'Oggi', pianifica: 'Pianifica', discover: 'Discover', calendario: 'Calendario', allenamento: 'Allenamento' };
+  const item = (i, cur) => `<div class="ti ${i === cur ? 'cur' : ''}">${ic(i)}<span>${lab[i]}</span></div>`;
+  const bar = (items, cur) => `
+    <div class="tb">
+      <div class="pill-bar">${items.slice(0, 2).map(i => item(i, cur)).join('')}<div></div>${items.slice(2).map(i => item(i, cur)).join('')}</div>
+      <div class="fab">${ic('flow', 30, 2)}<small>Flow</small></div>
+    </div>`;
+
+  const oggiTop = `
+    <div class="band"><small>Sabato 5 dicembre</small><b>Buongiorno ☼</b>
+      <span class="pill">🕒 15:00 · Dentista</span><span class="pill">🏋️ Push A · da fare</span></div>`;
+  const habits = `
+    <div class="card"><div class="k">Compiti</div>
+      <div class="hab"><span class="dot on"></span>Chiamare la banca</div>
+      <div class="hab"><span class="dot"></span>Mail al condominio</div></div>
+    <div class="card"><div class="k">Abitudini · 2/4</div>
+      <div class="hab"><span class="dot on"></span>Meditazione</div>
+      <div class="hab"><span class="dot on"></span>Acqua</div>
+      <div class="hab"><span class="dot"></span>Leggere</div></div>`;
+  const week = `<div class="week">${['L','M','M','G','V','S','D'].map((d, i) => `<div>${d}<b class="${i === 4 ? 'sel' : ''}">${i + 1}</b></div>`).join('')}</div>`;
+  const timeline = (h0, style = '') => `
+    <div class="tl" style="${style}">${[0,1,2,3,4,5].map(i => `<div class="h">${h0 + i}:00</div>`).join('')}
+      <div class="ev" style="top:52px;height:44px">${h0 + 1}:00 · Call lavoro</div>
+      <div class="ev g" style="top:152px;height:70px">${h0 + 3}:00 · Pranzo con Sara</div>
+      <div class="ev" style="top:252px;height:44px">${h0 + 5}:00 · Palestra</div></div>`;
+
+  const opts = [
+    { t: 'A · Pianifica, vista Calendario (settimana)',
+      p: 'Barra: Oggi · Pianifica · Flow · Discover · Allenamento. È la schermata Calendario di oggi, con il selettore "Rito · Calendario" dentro la fascia. Trascina giù la maniglia → mese.',
+      screen: `<div class="band" style="padding-bottom:10px"><small>Dicembre 2026</small><b>Sabato 5</b>
+        <div class="seg"><span>Rito</span><span class="on">Calendario</span></div>
+        <div class="week">${['L','M','M','G','V','S','D'].map((d, i) => `<div>${d}<b class="${i === 5 ? 'sel' : ''}">${[30,1,2,3,4,5,6][i]}</b></div>`).join('')}</div>
+        <div class="grab"></div></div>${timeline(9)}`,
+      bar: bar(['oggi','pianifica','discover','allenamento'], 'pianifica') },
+    { t: 'A · stessa vista, tendina del mese aperta',
+      p: 'Dopo aver trascinato giù la fascia: il mese intero con i pallini dei giorni con impegni, come adesso. Tocco su un giorno → torna alla settimana su quel giorno.',
+      screen: (() => {
+        const evDays = [2, 5, 9, 12, 13, 18, 22, 24, 30];
+        let cells = ['L','M','M','G','V','S','D'].map(d => `<i>${d}</i>`).join('');
+        cells += `<b class="out">30</b>`;
+        for (let d = 1; d <= 31; d++) cells += `<b class="${d === 5 ? 'sel ' : ''}${evDays.includes(d) ? 'has' : ''}">${d}</b>`;
+        for (let d = 1; d <= 3; d++) cells += `<b class="out">${d}</b>`;
+        return `<div class="band" style="padding-bottom:10px">
+          <div class="month-title"><b>Dicembre</b><span>2026</span></div>
+          <div class="seg"><span>Rito</span><span class="on">Calendario</span></div>
+          <div class="month">${cells}</div><div class="grab"></div></div>
+          <div class="content"><div class="card"><div class="k">Sabato 5</div>
+            <div class="hab">10:00 · Call lavoro</div><div class="hab">12:00 · Pranzo con Sara</div></div></div>`;
+      })(),
+      bar: bar(['oggi','pianifica','discover','allenamento'], 'pianifica') },
+    { t: 'B · Calendario dentro Oggi',
+      p: 'Barra: Oggi · Pianifica · Flow · Discover · Allenamento. Oggi = abitudini + timeline del giorno: diventa lunga; i giorni futuri si vedono solo da Pianifica.',
+      screen: `${oggiTop}<div class="content">${habits}<div class="k" style="font-size:11px;color:var(--ink3);text-transform:uppercase;letter-spacing:.08em">Agenda di oggi</div></div>${timeline(14, 'height:120px;overflow:hidden;margin-top:0')}`,
+      bar: bar(['oggi','pianifica','discover','allenamento'], 'oggi') },
+    { t: 'C · Nessuna fusione, Allenamento nascosto',
+      p: 'Barra: Oggi · Pianifica · Flow · Discover · Calendario. Allenamento solo dalla pillola su Oggi ("Riposo · Schede ›" nei giorni liberi) e dalle card di Flow.',
+      screen: `${oggiTop}<div class="content">${habits}</div><div class="hint">tocco: Flow · tieni premuto: vocale</div>`,
+      bar: bar(['oggi','pianifica','discover','calendario'], 'oggi') },
+  ];
+  document.getElementById('row').innerHTML = opts.map(o => `
+    <div class="opt"><h2>${o.t}</h2><p>${o.p}</p><div class="phone">${o.screen}${o.bar}</div></div>`).join('');
+</script>
+</body>
+</html>

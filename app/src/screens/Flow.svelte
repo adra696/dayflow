@@ -1,23 +1,33 @@
 <script>
-  // Agente Flow (#/flow), spike/agente-a1.html (chat) + card di spike/agente-a2.html. Sostituisce il Coach;
-  // per ora parla con il backend del Coach (lib/flow-data.js: generate-feed mode 'coach', coach_messages).
-  // Layout: schermo fisso alto quanto il visual viewport (la tastiera iOS accorcia la chat invece di coprire il campo),
-  // solo il log scorre; con la tastiera aperta la barra in basso si nasconde (html.flow-kb) e il campo le sta sopra.
+  // Agente Flow (#/flow), spike/agente-a1.html (chat) + card di spike/agente-a2.html. Sostituisce il Coach
+  // (lib/flow-data.js: generate-feed mode 'flow', coach_messages con la conversazione).
+  // Layout: a tutto schermo, senza barra in basso (App.svelte); fisso alto quanto il visual viewport (la tastiera iOS
+  // accorcia la chat invece di coprire il campo), solo il log scorre. Indietro: freccia o swipe dal bordo sinistro
+  // (lib/screen-swipe.js). Niente toast: avvisi in una riga sopra il campo.
+  // Card: impegno → EventCard, compito/abitudine/allenamento → ActionCard, proposta della giornata → ProposalCard
+  // (spuntabile solo se è l'ultima risposta di oggi), settimana → WeekCard. "Annulla" per 5 s dalla comparsa, solo per
+  // le azioni applicate dal vivo su questo dispositivo (store live); dalla cronologia niente Annulla.
   // Invio = invia solo con puntatore fine (Maiusc+Invio = a capo); su touch Invio va a capo.
   import { onMount, onDestroy, tick } from 'svelte';
   import { t } from '../i18n/index.js';
-  import { toast } from '../lib/toast.js';
   import { reducedMotion } from '../lib/focus.js';
   import { todayStr } from '../lib/data.js';
   import {
-    flow, flowShow, loadHistory, sendFlow, retryText, clearFlowError, clearFlowChat, actionCard, COACH_TEXT_MAX,
+    flow, flowShow, loadHistory, sendFlow, retryText, clearFlowError, actionCard, COACH_TEXT_MAX,
+    newConversation, undoLive, applyProposal, undoProposal, wasApplied, clearInline,
   } from '../lib/flow-data.js';
+  import { rowLabel, isProposalLive, weekStats } from '../lib/flow-actions.js';
+  import { isOn } from '../lib/features.js';
   import { coachTextHTML } from '@legacy/coach-data.js';
-  import ConfirmDialog from '../components/ui/ConfirmDialog.svelte';
   import ActionCard from '../components/flow/ActionCard.svelte';
+  import EventCard from '../components/flow/EventCard.svelte';
+  import ProposalCard from '../components/flow/ProposalCard.svelte';
+  import WeekCard from '../components/flow/WeekCard.svelte';
+  import { dayParts } from '../components/flow/day.js';
   import FlowIcon from '../components/flow/FlowIcon.svelte';
 
   const SUGG = ['flow.sugg1', 'flow.sugg2', 'flow.sugg3'];
+  const UNDO_MS = 5000;
   const finePointer = !!(globalThis.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
 
   let root = $state();
@@ -25,7 +35,10 @@
   let ta = $state();
   let text = $state('');
   let kb = $state(false);
-  let clearOpen = $state(false);
+  // avviso sopra il campo (messaggio troppo lungo, "+" non riuscito); quello dello store ($flow.inline) va sotto
+  let note = $state('');
+  // proposte applicate in questa sessione: testi delle righe scelte (results di applyProposal è allineato a questi)
+  let picked = $state({});
   // stato non reattivo: animazione delle bolle nuove e aggancio al fondo
   const P = { ready: false, near: true, lastSent: '' };
 
@@ -33,7 +46,50 @@
   const signedIn = $derived(!!$flow.uid);
   const empty = $derived(!$flow.msgs.length && !$flow.pending);
   const canSend = $derived(signedIn && !$flow.sending && !!text.trim());
+  const inlineText = $derived(note || ($flow.inline ? t($flow.inline.key, $flow.inline.params) : ''));
   const errText = $derived($flow.error ? ($flow.error.key ? t($flow.error.key, $flow.error.params) : $flow.error.msg) : '');
+
+  // ── card delle azioni
+  const p2 = n => String(n).padStart(2, '0');
+  function evSub(a) {
+    if (a.tuttoIlGiorno || !a.ora) return t('flow.card.allDay');
+    const [h, mi] = a.ora.split(':').map(Number);
+    const end = h * 60 + mi + (Number(a.durata) || 60);
+    return `${a.ora} – ${p2(Math.floor(end / 60) % 24)}:${p2(end % 60)}`;
+  }
+  // date della riga già formattate ("mercoledì 2 dicembre")
+  function rowText(r) {
+    const { key, params } = rowLabel(r);
+    if (!key) return '';
+    const f = { ...params };
+    for (const k of ['da', 'a', 'data']) if (f[k]) f[k] = dayParts(f[k]).full || f[k];
+    return t(key, f);
+  }
+  const reasonText = r => t('flow.reason.' + (r || 'bad'));
+  // record dal vivo dell'azione (store live): Annulla solo per il tempo che resta dei 5 s dalla comparsa
+  function undoMsOf(rec) {
+    const u = rec && rec.undo;
+    if (!u || rec.undone || (Array.isArray(u) && !u.length)) return 0;
+    return Math.max(0, UNDO_MS - (Date.now() - (rec.at || 0)));
+  }
+  function noteOf(rec) {
+    if (!rec) return '';
+    if (rec.undone === 'changed') return t('flow.card.alreadyChanged');
+    if (!rec.results && rec.result && rec.result.ok === false) return t('flow.card.notDone', { reason: reasonText(rec.result.reason) });
+    return '';
+  }
+  const failed = rec => !!(rec && !rec.results && rec.result && rec.result.ok === false);
+  function skippedOf(rec, id) {
+    if (!rec || !rec.results) return [];
+    const texts = picked[id] || [];
+    return rec.results.map((x, i) => (x.ok ? null : t('flow.card.skipped', { row: texts[i] || '', reason: reasonText(x.reason) }))).filter(Boolean);
+  }
+  function applyRowsOf(a, texts, idx) {
+    picked = { ...picked, [a.id]: texts };
+    applyProposal(a.id, idx.map(i => a.righe[i]));
+  }
+  function undoRowsOf(id) { return undoProposal(id).ok ? 'done' : 'changed'; }
+  const week = () => weekStats(today, { allenamenti: isOn('allenamenti') }).map(s => ({ n: s.n, l: t(s.l) }));
 
   // ── bolle nuove: piccola comparsa (spike .pop), mai al primo disegno né per la bolla che sostituisce quella in attesa
   function pop(node, skip) {
@@ -87,6 +143,12 @@
     toBottom();
     requestAnimationFrame(() => { P.ready = true; });
     flowShow();
+    // pressione lunga sul cerchio della barra: #/flow?scrivi=1 → campo a fuoco (su iOS la tastiera può non aprirsi
+    // fuori dal gesto: accettato). Il parametro si toglie, così indietro/ricarica non rimettono il fuoco.
+    if (/[?&]scrivi=1/.test(location.hash)) {
+      history.replaceState(history.state, '', '#/flow');
+      tick().then(() => ta?.focus({ preventScroll: true }));
+    }
     return () => {
       vv?.removeEventListener('resize', vvUpdate);
       vv?.removeEventListener('scroll', vvUpdate);
@@ -99,12 +161,13 @@
   async function send(raw) {
     const v = String(raw ?? text).trim();
     if (!v || !signedIn || $flow.sending) return;
+    note = '';
     if (v === text.trim()) text = '';
     P.near = true;
     P.lastSent = v;
     const keepFocus = !document.activeElement || document.activeElement === document.body || root?.contains(document.activeElement);
     const r = await sendFlow(v);
-    if (r.reason === 'tooLong') { toast(t('flow.tooLong', { max: COACH_TEXT_MAX }), 3000); if (!text.trim()) text = v; }
+    if (r.reason === 'tooLong') { note = t('flow.tooLong', { max: COACH_TEXT_MAX }); if (!text.trim()) text = v; }
     else if (r.reason === 'error' && !text.trim()) text = v;
     await tick();
     if (keepFocus && ta && !ta.disabled && (!document.activeElement || document.activeElement === document.body || root?.contains(document.activeElement))) {
@@ -123,14 +186,16 @@
     send(v);
   }
 
-  // ── nuova conversazione (= svuota la chat, conferma prima)
-  async function doClear() {
-    const r = await clearFlowChat();
-    if (r.ok) toast(t('flow.cleared'));
-    else if (r.error === 'off') toast(t('flow.clearOff'), 3000);
-    else if (r.error === 'err') toast(t('flow.clearErr'), 3000);
+  // ── nuova conversazione: nessuna conferma, la vecchia resta salvata (senza SQL 09 l'avviso arriva da $flow.inline)
+  async function newConv() {
+    note = '';
+    const r = await newConversation();
+    if (r.ok) { picked = {}; P.near = true; }
+    else if (r.error === 'busy') note = t('flow.newBusy');
+    else if (r.error === 'out') note = t('flow.newOut');
     ta?.focus({ preventScroll: true });
   }
+  function oninput() { if (note) note = ''; clearInline(); }
 </script>
 
 <div class="flow" class:kb bind:this={root}>
@@ -140,9 +205,9 @@
     <a class="ibtn" href="#/oggi" aria-label={t('flow.back')}><FlowIcon name="back" /></a>
     <div class="who">
       <span class="av" aria-hidden="true"><FlowIcon name="spark" size={19} /></span>
-      <div><h1>{t('flow.name')}</h1><small>{t('flow.sub')}</small></div>
+      <h1>{t('flow.name')}</h1>
     </div>
-    <button class="ibtn" type="button" aria-label={t('flow.newChat')} onclick={() => (clearOpen = true)}
+    <button class="ibtn" type="button" aria-label={t('flow.newChat')} onclick={newConv}
       disabled={!signedIn || $flow.sending || !$flow.msgs.length}><FlowIcon name="plus" /></button>
   </header>
 
@@ -174,14 +239,33 @@
       {#if m.ruolo === 'utente'}
         <div class="um selectable" use:pop={m.testo === P.lastSent}><span class="sr-only">{t('flow.you')}: </span>{m.testo}</div>
       {:else}
-        {@const cards = m.azioni.map(a => actionCard(a, today)).filter(Boolean)}
         <div class="am" use:pop={false}>
           <span class="sr-only">{t('flow.name')}: </span>
           <!-- testo dell'agente: blocchi già escapati da coachTextHTML (mai HTML del modello) -->
           <div class="at selectable">{@html coachTextHTML(m.testo)}</div>
-          {#if cards.length}
+          {#if m.azioni.length}
             <div class="acts">
-              {#each cards as c, j (j)}<ActionCard card={c} />{/each}
+              {#each m.azioni as a, j (a.id || 'a' + j)}
+                {@const rec = a.id ? $flow.live[a.id] : null}
+                {#if a.tipo === 'impegno'}
+                  <EventCard ds={a.data} title={a.titolo} sub={evSub(a)} undoMs={undoMsOf(rec)} onundo={() => undoLive(a.id)}
+                    undone={rec?.undone === 'done'} note={noteOf(rec)} off={failed(rec)} />
+                {:else if a.tipo === 'proposta_giornata'}
+                  {@const applied = !!rec || wasApplied(a.id)}
+                  <ProposalCard title={a.titolo} items={a.righe.map(rowText)} readonly={!applied && !isProposalLive(m, $flow.msgs, today)}
+                    {applied} count={rec?.results ? rec.results.filter(x => x.ok).length : null} skipped={skippedOf(rec, a.id)}
+                    undoMs={undoMsOf(rec)} onapply={(texts, idx) => applyRowsOf(a, texts, idx)} onundo={() => undoRowsOf(a.id)}
+                    undone={rec?.undone === 'done'} note={noteOf(rec)} />
+                {:else if a.tipo === 'settimana'}
+                  <WeekCard stats={week()} tip={a.consiglio ? { before: a.consiglio } : null} />
+                {:else}
+                  {@const c = actionCard(a, today)}
+                  {#if c}
+                    <ActionCard card={c} undoMs={undoMsOf(rec)} onundo={() => undoLive(a.id)}
+                      undone={rec?.undone === 'done'} note={noteOf(rec)} off={failed(rec)} />
+                  {/if}
+                {/if}
+              {/each}
             </div>
           {/if}
         </div>
@@ -210,18 +294,19 @@
     </div>
   {/if}
 
+  {#if inlineText}
+    <p class="inline" role="status">{inlineText}</p>
+  {/if}
+
   <form class="comp" {onsubmit}>
     <div class="field">
       <textarea bind:this={ta} bind:value={text} rows="1" maxlength={COACH_TEXT_MAX + 200}
         placeholder={t('flow.placeholder')} aria-label={t('flow.inputLabel')} disabled={!signedIn}
-        enterkeyhint={finePointer ? 'send' : 'enter'} autocomplete="off" onkeydown={onkey}></textarea>
+        enterkeyhint={finePointer ? 'send' : 'enter'} autocomplete="off" onkeydown={onkey} {oninput}></textarea>
     </div>
     <button class="send" type="submit" aria-label={t('flow.send')} disabled={!canSend}><FlowIcon name="send" size={22} /></button>
   </form>
 </div>
-
-<ConfirmDialog bind:open={clearOpen} title={t('flow.clearTitle')} message={t('flow.clearMsg')}
-  confirmLabel={t('flow.clearOk')} onconfirm={doClear} />
 
 <style>
   /* misure, colori e tempi da spike/agente-a1.html e agente-a2.html (#W …) */
@@ -255,7 +340,6 @@
   .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .av { width: 36px; height: 36px; border-radius: 50%; background: var(--acc); color: var(--on-acc); display: grid; place-items: center; flex: none; }
   .who h1 { display: block; font: 500 22px/1.05 var(--serif); letter-spacing: -.3px; }
-  .who small { display: block; font: 500 12px var(--sans); color: var(--on-sky); margin-top: 1px; }
 
   .notice {
     position: relative; z-index: 6; flex: none; margin: 4px var(--col) 0; padding: 10px 14px; border-radius: var(--r-md);
@@ -327,10 +411,16 @@
   .sg:active:not(:disabled) { background: var(--tile); transform: scale(.97); }
   .sg:disabled { opacity: .5; cursor: default; }
 
-  /* campo + invio: sopra la barra in basso; con la tastiera aperta la barra sparisce e il campo le sta sopra */
+  /* avviso sopra il campo (niente toast) */
+  .inline {
+    position: relative; z-index: 6; flex: none; margin: 0 var(--col) 6px; padding: 9px 14px; border-radius: var(--r-md);
+    background: var(--tile); font: 500 13px/1.4 var(--sans); color: var(--ink2);
+  }
+
+  /* campo + invio in fondo (a tutto schermo: niente barra in basso); con la tastiera aperta resta sopra di lei */
   .comp {
     position: relative; z-index: 6; flex: none; display: flex; gap: 8px; align-items: flex-end;
-    padding: 6px max(14px, calc((100% - 728px) / 2)) calc(var(--tabbar-h) + var(--tabbar-gap) + 12px);
+    padding: 6px max(14px, calc((100% - 728px) / 2)) calc(var(--safe-bottom) + 12px);
     background: var(--paper);
   }
   .kb .comp { padding-bottom: 10px; }
@@ -354,5 +444,4 @@
   .send:active:not(:disabled) { transform: scale(.92); }
   .send:disabled { opacity: .4; box-shadow: none; cursor: default; }
 
-  :global(html.flow-kb nav.tb) { visibility: hidden; }
 </style>

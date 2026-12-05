@@ -19,10 +19,11 @@ const FAKE = {
 };
 
 function query(table) {
-  const st = { op: 'select', filters: [], single: false, payload: null };
+  const st = { op: 'select', filters: [], where: [], cols: '', single: false, payload: null };
   const q = {
-    select() { return q; },
-    eq(k, v) { st.filters.push(r => r[k] === v); return q; },
+    select(cols) { st.cols = String(cols || ''); return q; },
+    eq(k, v) { st.where.push(['eq', k, v]); st.filters.push(r => r[k] === v); return q; },
+    is(k, v) { st.where.push(['is', k, v]); st.filters.push(r => (r[k] ?? null) === v); return q; },
     gte(k, v) { st.filters.push(r => r[k] >= v); return q; },
     lte(k, v) { st.filters.push(r => r[k] <= v); return q; },
     order() { return q; },
@@ -36,6 +37,12 @@ function query(table) {
   async function run() {
     await new Promise(r => setTimeout(r, 1));
     if (FAKE.offline) return { data: null, error: { message: 'Failed to fetch' } };
+    // SQL 09 mancante: coach_messages senza la colonna conversazione
+    if (globalThis.__noConv && table === 'coach_messages'
+      && (st.where.some(w => w[1] === 'conversazione') || /conversazione/.test(st.cols) || /conversazione/.test(JSON.stringify(st.payload || '')))) {
+      FAKE.log.push({ table, op: st.op, where: st.where, error: '42703' });
+      return { data: null, error: { code: '42703', message: 'column coach_messages.conversazione does not exist' } };
+    }
     const rows = FAKE.tables[table] || (FAKE.tables[table] = []);
     if (st.op === 'upsert') {
       const p = JSON.parse(JSON.stringify(st.payload));
@@ -46,7 +53,7 @@ function query(table) {
       return { data: null, error: null };
     }
     const out = rows.filter(r => st.filters.every(f => f(r)));
-    FAKE.log.push({ table, op: st.op });
+    FAKE.log.push({ table, op: st.op, where: st.where });
     return { data: st.single ? out[0] || null : out, error: null };
   }
   return q;

@@ -31,10 +31,10 @@ function greetingKey(min) {
 function dayDiff(ds, today) {
   return Math.round((new Date(ds + 'T12:00:00') - new Date(today + 'T12:00:00')) / 86400000);
 }
-// titolo della fascia per un giorno → { key, count }
+// titolo della fascia per un giorno → { key, count, icon } (icon = chiave di GREETING_ICONS, solo per oggi)
 function relDay(ds, today, min) {
   const n = dayDiff(ds, today);
-  if (n === 0) return { key: greetingKey(min), count: 0 };
+  if (n === 0) { const key = greetingKey(min); return { key, count: 0, icon: key.slice(key.lastIndexOf('.') + 1) }; }
   if (n === -1) return { key: 'oggi.rel.yesterday', count: 1 };
   if (n === 1) return { key: 'oggi.rel.tomorrow', count: 1 };
   return n < 0 ? { key: 'oggi.rel.ago', count: -n } : { key: 'oggi.rel.ahead', count: n };

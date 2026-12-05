@@ -9,6 +9,10 @@
 //   orizzontale) né dentro un elemento che scorre in orizzontale.
 // Blocco della direzione a 6px; preventDefault solo dopo il blocco orizzontale, così un tocco resta un click
 // e lo scorrimento verticale non cambia.
+// Flow (#/flow, a tutto schermo, fuori dalla capsula): solo un tocco che parte entro EDGE px dal bordo sinistro, verso
+// destra; la schermata segue il dito e, oltre COMMIT o con un colpo veloce, esce a destra e si torna indietro:
+// history.back() se la voce prima è dell'app (indice dfIdx nello state della cronologia, scritto qui a ogni cambio
+// di hash), altrimenti #/oggi.
 import { MAIN_ROUTES, go } from './router.js';
 
 const EDGE = 30;
@@ -20,6 +24,20 @@ const EASE = 'cubic-bezier(.25,.8,.25,1)';
 function fromEdge(e) {
   const x = e.touches ? e.touches[0].clientX : e.clientX;
   return x <= EDGE || x >= window.innerWidth - EDGE;
+}
+
+// indice della voce di cronologia dentro l'app: 0 = la prima aperta, +1 a ogni cambio di hash che crea una voce
+let navIdx = 0;
+function stampNav(first) {
+  const st = history.state;
+  if (st && typeof st.dfIdx === 'number') { navIdx = st.dfIdx; return; }
+  navIdx = first ? 0 : navIdx + 1;
+  try { history.replaceState({ ...(st && typeof st === 'object' ? st : {}), dfIdx: navIdx }, ''); } catch { /* niente cronologia */ }
+}
+function goBack() {
+  const st = history.state;
+  if (st && typeof st.dfIdx === 'number' && st.dfIdx > 0) history.back();
+  else go('oggi');
 }
 
 function scrollsX(el, stop) {
@@ -55,6 +73,12 @@ function screenSwipe(node, opts) {
 
   function start(e) {
     if (busy || s || e.touches.length !== 1 || e.target.closest?.('nav')) return;
+    if (o.route() === 'flow') {
+      const t = e.touches[0];
+      if (t.clientX > EDGE || document.querySelector('[role="dialog"][aria-modal="true"]:not([inert])')) return;
+      s = { x: t.clientX, y: t.clientY, dx: 0, lock: null, i: -1, el: null, w: window.innerWidth, v: [[performance.now(), t.clientX]], to: null, dir: 0, raf: 0, back: true };
+      return;
+    }
     const i = MAIN_ROUTES.indexOf(o.route());
     if (i < 0) return;
     const t = e.touches[0];
@@ -72,11 +96,18 @@ function screenSwipe(node, opts) {
     if (!s.lock) {
       if (Math.hypot(dx, dy) < LOCK) return;
       s.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-      if (s.lock === 'y') { s = null; return; }
+      if (s.lock === 'y' || (s.back && dx < 0)) { s = null; return; }
       s.el = page();
       if (s.el) s.el.style.transition = 'none';
     }
     e.preventDefault();
+    if (s.back) {
+      // Flow: solo verso destra, niente schermata vicina
+      s.dx = Math.max(0, dx);
+      s.v.push([performance.now(), t.clientX]); if (s.v.length > 6) s.v.shift();
+      if (!s.raf) s.raf = requestAnimationFrame(paint);
+      return;
+    }
     // schermata vicina nella direzione del dito (cambia se il dito torna indietro oltre il punto di partenza)
     const dir = dx < 0 ? 1 : -1;
     const to = s.i + dir;
@@ -113,6 +144,22 @@ function screenSwipe(node, opts) {
     const vel = (b[1] - a[1]) / Math.max(1, b[0] - a[0]);
     const flick = Math.abs(vel) > FLICK && Math.sign(vel) === Math.sign(st.dx);
     const against = Math.abs(vel) > FLICK && Math.sign(vel) !== Math.sign(st.dx);
+    if (st.back) {
+      const el = st.el;
+      busy = true;
+      if (!st.dx || against || (st.dx <= st.w * COMMIT && !flick)) {
+        const ms = Math.round(Math.max(160, Math.min(280, st.dx / 1.2)));
+        settle(el, null, 0, 0, ms, () => { clear(el); busy = false; });
+        return;
+      }
+      const ms = Math.round(Math.max(160, Math.min(320, (st.w - st.dx) / Math.max(Math.abs(vel), 1.1))));
+      settle(el, null, st.w, 0, ms, () => {
+        goBack();
+        // se la schermata non cambia (cronologia ferma), torna al suo posto
+        setTimeout(() => { if (el.isConnected) clear(el); busy = false; }, 400);
+      });
+      return;
+    }
     const ok = st.to != null && !against && (Math.abs(st.dx) > st.w * COMMIT || flick);
     const el = st.el, p = peekEl();
     const side = st.dir > 0 ? st.w : -st.w;
@@ -139,9 +186,13 @@ function screenSwipe(node, opts) {
     if (st.raf) cancelAnimationFrame(st.raf);
     if (st.lock !== 'x') return;
     busy = true;
+    if (st.back) { settle(st.el, null, 0, 0, 200, () => { clear(st.el); busy = false; }); return; }
     settle(st.el, peekEl(), 0, st.dir > 0 ? st.w : -st.w, 200, () => { clear(st.el); o.peek(null); busy = false; });
   }
 
+  stampNav(true);
+  const onHash = () => stampNav(false);
+  window.addEventListener('hashchange', onHash);
   // sul documento: ai bordi il dito può cadere fuori da .app (body, scrollbar, margini delle schermate strette)
   document.addEventListener('touchstart', start, { passive: true });
   document.addEventListener('touchmove', move, { passive: false });
@@ -150,6 +201,7 @@ function screenSwipe(node, opts) {
   return {
     update(next) { o = next; },
     destroy() {
+      window.removeEventListener('hashchange', onHash);
       document.removeEventListener('touchstart', start);
       document.removeEventListener('touchmove', move);
       document.removeEventListener('touchend', end);
@@ -158,4 +210,4 @@ function screenSwipe(node, opts) {
   };
 }
 
-export { screenSwipe, fromEdge, EDGE };
+export { screenSwipe, fromEdge, goBack, EDGE };

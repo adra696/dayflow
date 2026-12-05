@@ -9,8 +9,8 @@
   import { toast } from '../lib/toast.js';
   import {
     disc, viewItems, topicOf, cardAge, discoverShow, loadFeed, loadMore, selectTopic, nearEnd, voteCard, likeByDoubleTap,
-    dismissCard, postponeCard, loadFeed as reloadFeed, toggleSaved, trackView, initDiscoverEvents, openArticle, toggleListen, stopSpeech,
-    ttsSupported, feedCardSources,
+    dismissCard, postponeCard, loadFeed as reloadFeed, toggleSaved, trackView, initDiscoverEvents, openArticle, toggleFollow, isFollowed, stopSpeech,
+    feedCardSources,
   } from '../lib/discover-data.js';
   import Icon from '../components/Icon.svelte';
   import Article from './discover/Article.svelte';
@@ -204,9 +204,9 @@
   function onSave(it) {
     toggleSaved(it.id);
   }
-  function onListen(it) {
-    const r = toggleListen(it.id);
-    if (r === null) toast(t('discover.noSpeech'), 2200);
+  async function onFollow(it) {
+    const r = await toggleFollow(it.id);
+    if (r !== 'on' && r !== 'off') toast(t('discover.followErr'), 2400);
   }
   function onLater(it) {
     if (it.copy) return;
@@ -282,7 +282,7 @@
       {@const v = $disc.votes[it.id]}
       {@const isSaved = $disc.saved.some(x => x.id === it.id)}
       {@const lat = it.copy || $disc.later.includes(it.id)}
-      {@const lis = $disc.listening === it.id}
+      {@const fol = ($disc, isFollowed(it.id))}
       <div class="slide" class:out={out.includes(it.key)} data-id={it.id} data-key={it.key} use:watch use:fit={{ text: c.summary }}>
         <article class="card">
           <div class="toprow">
@@ -306,8 +306,8 @@
           <button class="ac" class:on={isSaved} type="button" aria-pressed={isSaved} aria-label={t('discover.save')} onclick={() => onSave(it)}>
             <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z" /><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z" /></svg></span>
           </button>
-          <button class="ac" class:on={lis} type="button" aria-pressed={lis} aria-label={lis ? t('discover.listenStop') : t('discover.listen')} onclick={() => onListen(it)}>
-            <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8" /></svg></span>
+          <button class="ac" class:on={fol} type="button" aria-pressed={fol} aria-label={fol ? t('discover.followed') : t('discover.follow')} onclick={() => onFollow(it)}>
+            <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10.2 20a2 2 0 0 0 3.6 0" /></svg></span>
           </button>
           <button class="ac" class:on={lat} type="button" aria-pressed={lat} aria-label={t('discover.later')} onclick={() => onLater(it)}>
             <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z" /><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM12 7.8V12l3 1.8" /></svg></span>
@@ -362,7 +362,7 @@
 
   /* feed a schede a tutto schermo; sfumature in alto (sotto la capsula) e in basso (sopra la barra) */
   .feed { position: fixed; inset: 0; z-index: 1; max-width: 640px; margin: 0 auto; background: var(--paper); overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; overflow-anchor: none; scrollbar-width: none; scroll-padding-top: var(--pad);
-    --fade: linear-gradient(to bottom, transparent var(--sb), rgba(0, 0, 0, .1) calc(var(--sb) + 16px), rgba(0, 0, 0, .35) calc(var(--sb) + 31px), rgba(0, 0, 0, .7) calc(var(--sb) + 46px), #000 calc(var(--sb) + 66px),
+    --fade: linear-gradient(to bottom, transparent var(--sb), rgba(0, 0, 0, .1) calc(var(--sb) + 12px), rgba(0, 0, 0, .35) calc(var(--sb) + 24px), rgba(0, 0, 0, .7) calc(var(--sb) + 36px), #000 calc(var(--sb) + 50px),
       #000 calc(100% - var(--bt) - 14px), rgba(0, 0, 0, .7) calc(100% - var(--bt) - 6px), rgba(0, 0, 0, .35) calc(100% - var(--bt) + 4px), rgba(0, 0, 0, .1) calc(100% - var(--bt) + 16px), transparent calc(100% - var(--bt) + 28px));
     -webkit-mask-image: var(--fade); mask-image: var(--fade); }
   .ptr { position: fixed; top: calc(var(--sb) + 48px + 40px); left: 50%; z-index: 40; margin-top: -40px; width: 38px; height: 38px; border-radius: 50%; background: var(--tile); color: var(--ink2); display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.08); pointer-events: none; opacity: 0; transition: transform .3s var(--ease-out), opacity .3s; --sb: max(var(--safe-top), 24px); }
@@ -374,7 +374,7 @@
   .ptr:empty { visibility: hidden; }
   .feed::-webkit-scrollbar { display: none; }
   .feedpad { height: var(--pad); }
-  .slide { height: calc(100% - var(--pad) - var(--bt) + 6px); scroll-snap-align: start; scroll-snap-stop: always; padding: 18px 0 48px; position: relative; }
+  .slide { height: calc(100% - var(--pad) - var(--bt) + 6px); scroll-snap-align: start; scroll-snap-stop: always; padding: 4px 0 48px; position: relative; }
   .slide:last-child { height: calc(100% - var(--pad)); }
   .card { position: relative; height: 100%; background: var(--paper); padding: 0 22px 6px 22px; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; user-select: none; }
   .toprow { display: flex; align-items: center; gap: 8px; min-height: 32px; }

@@ -8,10 +8,12 @@
   import { href } from '../../lib/router.js';
   import { reducedMotion } from '../../lib/focus.js';
   import Icon from '../Icon.svelte';
+  import { GREETING_ICONS } from '../../lib/greeting-icons.js';
 
   // kicker = data piccola sopra il titolo; capsule = testo della capsula (default = kicker); children = contenuto extra della fascia
+  // titleIcon = chiave di GREETING_ICONS disegnata dopo il titolo (saluto di Oggi)
   // compact = fascia più bassa con titolo da 32px (Impostazioni, spike/impostazioni.html)
-  let { kicker = '', title = '', capsule = '', gear = true, compact = false, children } = $props();
+  let { kicker = '', title = '', titleIcon = '', capsule = '', gear = true, compact = false, children } = $props();
 
   let root;
   let scrolled = $state(false);
@@ -64,7 +66,7 @@
     {/if}
     <div class="skyin">
       {#if kicker}<p class="date">{kicker}</p>{/if}
-      <h1 class="hello" class:long={title.length > 14}>{title}</h1>
+      <h1 class="hello" class:long={title.length > 14}>{title}{#if GREETING_ICONS[titleIcon]}<svg class="ti" viewBox="0 0 24 24" aria-hidden="true">{@html GREETING_ICONS[titleIcon]}</svg>{/if}</h1>
     </div>
     {@render children?.()}
   </header>
@@ -99,6 +101,10 @@
   .hello { font: 400 38px/1.08 var(--serif); letter-spacing: -1px; margin-top: 4px; overflow-wrap: anywhere; }
   /* titoli lunghi ("Tra 12 giorni"): un po' più piccoli per restare su una riga */
   .hello.long { font-size: 34px; letter-spacing: -.8px; }
+  /* icona del saluto: alta come le maiuscole, sulla riga del testo; markup statico da greeting-icons.js */
+  .ti { display: inline-block; width: .74em; height: .74em; vertical-align: -.04em; margin-left: .18em;
+    fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ti :global(.fill) { opacity: .22; }
   .compact .sky { padding-top: calc(max(var(--safe-top), 12px) + 8px); padding-bottom: calc(34px + var(--r-lg)); }
   .compact .hello { font-size: 32px; line-height: 1.1; letter-spacing: -.6px; margin-top: 0; }
   .compact .gear { top: calc(max(var(--safe-top), 12px) + 2px); }

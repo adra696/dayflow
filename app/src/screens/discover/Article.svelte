@@ -1,14 +1,15 @@
 <script>
   // Articolo (spike/discover-d2e.html): foglio dal basso senza titolo né badge, solo ✕ in testa e testo che sfuma sotto;
   // tirando giù in cima si chiude (BottomSheet). Barra fissa in fondo: campo "Chiedi su questa notizia…" + cuffie (Ascolta)
-  // + campanella (Segui la storia). Testo in streaming dalla Edge Function (lib/discover-data.js); le risposte della chat
+  // + ⋮ (menu: Segui, Salva, Apri la fonte, Condividi, Riscrivi, Meno su «sottotema», Non mostrarmi <fonte>). Testo in streaming dalla Edge Function (lib/discover-data.js); le risposte della chat
   // compaiono in fondo all'articolo.
   import { tick } from 'svelte';
   import { t, locale } from '../../i18n/index.js';
   import { reducedMotion } from '../../lib/focus.js';
   import { toast } from '../../lib/toast.js';
   import {
-    disc, article, cardOf, cardAge, closeArticle, retryArticle, askArticle, toggleListen, toggleFollow, isFollowed,
+    disc, article, cardOf, cardAge, closeArticle, retryArticle, regenArticle, askArticle, toggleListen, toggleFollow, isFollowed, toggleSaved,
+    subLabel, isLessSub, toggleLessSub, mainSource, isSourceBlocked, toggleBlockSource,
     parseArticleText, logEvent, feedCardSources,
   } from '../../lib/discover-data.js';
   import BottomSheet from '../../components/ui/BottomSheet.svelte';
@@ -33,7 +34,6 @@
   });
   const streaming = $derived($article.status === 'streaming');
   const srcs = $derived(card ? feedCardSources(card) : []);
-  const followed = $derived(($disc, card ? isFollowed(card.id) : false));
   const listening = $derived(card ? $disc.listening === card.id : false);
   const rtf = $derived(new Intl.RelativeTimeFormat(locale(), { numeric: 'auto', style: 'short' }));
   const ago = $derived.by(() => { if (!card) return ''; const a = cardAge(card); return rtf.format(a.n, a.unit); });
@@ -58,13 +58,52 @@
     const r = toggleListen(card.id);
     if (r === null) toast(t('discover.noSpeech'), 2200);
   }
+  // ⋮ = menu "altro" (per ora solo Condividi; altre voci in futuro)
+  let menuOpen = $state(false);
+  let menuWrap = $state();
+  function outside(e) { if (menuOpen && menuWrap && !menuWrap.contains(e.target)) menuOpen = false; }
+  function menuKey(e) { if (menuOpen && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); menuOpen = false; } }
+  // le voci a interruttore lasciano il menu aperto: lo stato (✓) si vede subito, senza avvisi
+  let ver = $state(0);
+  const m = $derived.by(() => {
+    ver; $disc;
+    if (!card) return null;
+    const src = mainSource(card.id), sub = subLabel(card.id);
+    return {
+      followed: card.db ? isFollowed(card.id) : null, saved: $disc.saved.some(x => x.id === card.id),
+      src, sub, less: sub ? isLessSub(card.id) : false, blocked: src ? isSourceBlocked(card.id) : false,
+    };
+  });
   async function onFollow() {
     if (!card) return;
     const r = await toggleFollow(card.id);
     if (r !== 'on' && r !== 'off') toast(t('discover.followErr'), 2400);
   }
+  function onSave() { if (card) { toggleSaved(card.id); ver++; } }
+  function onLess() { if (card) { toggleLessSub(card.id); ver++; } }
+  function onBlock() { if (card) { toggleBlockSource(card.id); ver++; } }
+  function onRegen() { menuOpen = false; regenArticle(); }
+  async function onShare() {
+    menuOpen = false;
+    if (!card) return;
+    const url = card.url || '';
+    if (navigator.share) {
+      try { await navigator.share(url ? { title: card.title, url } : { title: card.title, text: `${card.title}
+
+${card.summary || ''}` }); logEvent(card, 'share'); }
+      catch (e) { if (e?.name !== 'AbortError') toast(t('discover.shareErr'), 2400); }
+      return;
+    }
+    try { await navigator.clipboard.writeText(url ? `${card.title}
+${url}` : `${card.title}
+
+${card.summary || ''}`); logEvent(card, 'share'); toast(t('discover.copied'), 2000); }
+    catch { toast(t('discover.shareErr'), 2400); }
+  }
   const srcClick = () => { if (card) logEvent(card, 'open'); };
 </script>
+
+<svelte:window onpointerdown={outside} onkeydowncapture={menuKey} />
 
 <BottomSheet bind:open label={t('discover.articleLabel')} onclose={closeArticle}>
   {#if card}
@@ -121,9 +160,31 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4.5" height="6" rx="1.6" /><rect x="16.5" y="14" width="4.5" height="6" rx="1.6" /></svg>
         {/if}
       </button>
-      <button type="button" class="aic" class:on={followed} aria-pressed={followed} aria-label={followed ? t('discover.followed') : t('discover.follow')} onclick={onFollow}>
-        <svg viewBox="0 0 24 24" fill={followed ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10.2 20a2 2 0 0 0 3.6 0" fill="none" /></svg>
-      </button>
+      <div class="mwrap" bind:this={menuWrap}>
+        <button type="button" class="aic" class:on={menuOpen} aria-haspopup="menu" aria-expanded={menuOpen} aria-label={t('discover.more')} onclick={() => (menuOpen = !menuOpen)}>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5.5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="18.5" r="1.7" /></svg>
+        </button>
+        {#if menuOpen && m}
+          <div class="amenu" role="menu">
+            {#if m.followed !== null}
+              <button type="button" role="menuitemcheckbox" aria-checked={m.followed} onclick={onFollow}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10.2 20a2 2 0 0 0 3.6 0" /></svg><span>{t(m.followed ? 'discover.followed' : 'discover.follow')}</span>{#if m.followed}<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</button>
+            {/if}
+            <button type="button" role="menuitemcheckbox" aria-checked={m.saved} onclick={onSave}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z" /></svg><span>{t(m.saved ? 'discover.savedOn' : 'discover.save')}</span>{#if m.saved}<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</button>
+            {#if m.src && m.src.url}
+              <a role="menuitem" href={m.src.url} target="_blank" rel="noopener noreferrer" onclick={() => { srcClick(); menuOpen = false; }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5h6v6M19.5 4.5L11 13M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" /></svg><span>{t('discover.openSource', { source: m.src.label })}</span></a>
+            {/if}
+            <button type="button" role="menuitem" onclick={onShare}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M8 7.5l4-4 4 4M8.5 10.5H6.5a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-2" /></svg><span>{t('discover.share')}</span></button>
+            <button type="button" role="menuitem" disabled={streaming} onclick={onRegen}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" /></svg><span>{t('discover.regen')}</span></button>
+            {#if m.sub || m.src}<hr />{/if}
+            {#if m.sub}
+              <button type="button" role="menuitemcheckbox" aria-checked={m.less} onclick={onLess}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM8 12h8" /></svg><span>{t('discover.lessSub', { sub: m.sub })}</span>{#if m.less}<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</button>
+            {/if}
+            {#if m.src}
+              <button type="button" role="menuitemcheckbox" aria-checked={m.blocked} onclick={onBlock}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM6 6l12 12" /></svg><span>{t('discover.blockSrc', { source: m.src.label })}</span>{#if m.blocked}<svg class="chk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</button>
+            {/if}
+          </div>
+        {/if}
+      </div>
     </form>
   {/snippet}
 </BottomSheet>
@@ -166,5 +227,16 @@
   .aic { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--tile); color: var(--ink2); display: grid; place-items: center; transition: background .15s, color .15s; }
   .aic svg { width: 21px; height: 21px; }
   .aic.on { background: var(--acc-soft); color: var(--acc); }
+  .mwrap { position: relative; flex: none; }
+  .amenu { position: absolute; right: 0; bottom: calc(100% + 8px); min-width: 220px; max-width: min(300px, calc(100vw - 32px)); background: var(--paper); border-radius: 16px; padding: 6px; box-shadow: 0 12px 32px rgba(90, 45, 20, .2), 0 0 0 1px rgba(90, 45, 20, .06); z-index: 5; animation: amenu .16s var(--ease-out); transform-origin: bottom right; }
+  .amenu button, .amenu a { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 10px; font: 500 15px var(--sans); color: var(--ink); text-align: left; text-decoration: none; }
+  .amenu button:active, .amenu a:active { background: var(--tile); }
+  .amenu button:disabled { opacity: .4; }
+  .amenu span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .amenu .chk { width: 18px; height: 18px; color: var(--acc); }
+  .amenu hr { border: 0; height: 1px; background: rgba(90, 45, 20, .1); margin: 4px 8px; }
+  .amenu svg { flex: none; width: 20px; height: 20px; color: var(--ink2); }
+  @keyframes amenu { from { opacity: 0; transform: scale(.92); } }
+  @media (prefers-reduced-motion: reduce) { .amenu { animation: none; } }
 
 </style>

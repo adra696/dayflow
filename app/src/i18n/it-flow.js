@@ -2,7 +2,6 @@
 export default {
   flow: {
     name: 'Flow',
-    sub: 'Allenamenti e giornata',
     back: 'Torna a Oggi',
     newChat: 'Nuova conversazione',
     log: 'Conversazione con Flow',
@@ -13,24 +12,21 @@ export default {
     you: 'Tu',
     suggLabel: 'Suggerimenti',
     // suggerimenti (chip): sugg1…sugg3, letti in ordine da Flow.svelte
-    sugg1: 'Com’è andata la settimana?',
-    sugg2: 'Fammi una scheda per 3 giorni',
-    sugg3: 'Sposta l’allenamento di oggi a domani',
+    sugg1: 'Cosa faccio oggi?',
+    sugg2: 'Oggi non ce la faccio',
+    sugg3: 'Com’è andata la settimana?',
     emptyTitle: 'Ciao, sono Flow.',
-    emptyText: 'Conosco le tue schede e i tuoi allenamenti. Dimmi cosa ti serve.',
+    emptyText: 'Dimmi cosa devi fare: lo metto in agenda, nei compiti o nelle abitudini. Ti aiuto anche a scegliere cosa fare oggi.',
     outTitle: 'Flow richiede l’accesso',
-    outText: 'Entra con il tuo account: Flow legge i tuoi allenamenti e le sue note dal cloud.',
+    outText: 'Entra con il tuo account: Flow lavora sulle tue giornate e parla dal cloud.',
     off: 'Flow non è ancora attivo su questo server: serve lo SQL del Coach (migrazione 5) su Supabase.',
     loadErr: 'Cronologia non aggiornata: mostro quella salvata qui.',
     tooLong: 'Messaggio troppo lungo (massimo {max} caratteri).',
     retry: 'Riprova',
-    // conferma "Nuova conversazione" (= svuota la chat)
-    clearTitle: 'Nuova conversazione?',
-    clearMsg: 'I messaggi con Flow vengono cancellati su tutti i dispositivi. Le note restano.',
-    clearOk: 'Cancella i messaggi',
-    cleared: 'Conversazione nuova',
-    clearErr: 'Messaggi non cancellati: riprova.',
-    clearOff: 'Flow non è ancora attivo: serve lo SQL del Coach.',
+    convOff: 'Per avere più conversazioni serve lo SQL 09 su Supabase: per ora continua questa.',
+    // "+" (Nuova conversazione): la vecchia resta salvata; errori sotto il log, sopra il campo
+    newBusy: 'Aspetta la risposta di Flow, poi ricomincia.',
+    newOut: 'Entra con il tuo account per iniziare una conversazione.',
     // errori dell'invio (il resto arriva da coachErrorMessage della vecchia app)
     err: {
       off: 'Flow non è ancora attivo: serve lo SQL del Coach su Supabase.',
@@ -43,12 +39,51 @@ export default {
       server: 'Errore del server ({status}): riprova.',
       generic: 'Qualcosa è andato storto: riprova.',
     },
+    // numeri della settimana (WeekCard, weekStats in lib/flow-actions.js)
+    week: {
+      pct: 'media del giorno',
+      habits: 'abitudini fatte',
+      tasks: 'compiti fatti',
+      workouts: 'allenamenti',
+    },
+    // righe della proposta della giornata (rowLabel in lib/flow-actions.js; {da}/{a}/{data} = date già formattate)
+    row: {
+      add: 'Aggiungi «{testo}»',
+      move: 'Sposta «{testo}» a {a}',
+      skip: 'Salta «{nome}»',
+      event: 'Sposta «{titolo}» a {a}',
+      eventAt: 'Sposta «{titolo}» a {a} alle {ora}',
+      workout: 'Sposta l’allenamento «{titolo}» a {a}',
+    },
+    // perché una riga o un'azione non è stata applicata
+    reason: {
+      habit: 'abitudine non trovata',
+      full: 'giornata piena (7 compiti)',
+      date: 'data non valida',
+      workout: 'allenamento non spostabile',
+      bad: 'richiesta non valida',
+      gone: 'non c’è più',
+      done: 'già fatto',
+      limit: 'massimo 3 compiti nuovi',
+    },
     // card delle azioni
     card: {
       open: 'Apri',
       undo: 'Annulla',
       undone: 'Annullato',
       undoneToast: 'Annullato',
+      alreadyChanged: 'Già cambiato, non annullo',
+      notDone: 'Non fatto · {reason}',
+      allDay: 'Tutto il giorno',
+      kCompito: '✏️ Compito aggiunto',
+      kAbitudine: '✅ Abitudine fatta',
+      kAbitudineSaltata: '⏭️ Abitudine saltata',
+      fCompito: 'Nei compiti',
+      fAbitudine: 'Segnata',
+      fAbitudineSaltata: 'Saltata',
+      tCompito: 'Compito',
+      tAbitudine: 'Abitudine',
+      skipped: '{row} — {reason}',
       to: 'a',
       kProposta: '📋 Proposta di scheda',
       kSchedaMod: '✏️ Scheda modificata',

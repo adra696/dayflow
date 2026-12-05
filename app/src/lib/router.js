@@ -1,18 +1,28 @@
 // Routing semplice con l'hash: #/oggi, #/pianifica, #/discover, #/calendario, #/allenamento, #/flow, #/impostazioni, #/prova.
+// #/calendario non è più una schermata: apre Pianifica sulla vista Calendario (la rotta diventa 'pianifica', la vista
+// la sceglie lib/pianifica-vista.js leggendo l'hash).
 // Le rotte dei moduli spenti (features.js) non esistono: l'hash viene riscritto in #/oggi.
 import { readable } from 'svelte/store';
 import { routeEnabled } from './features.js';
 
 const ALL_ROUTES = ['oggi', 'pianifica', 'discover', 'calendario', 'allenamento', 'flow', 'impostazioni', 'prova'];
 const ROUTES = ALL_ROUTES.filter(routeEnabled);
-const MAIN_ROUTES = ['oggi', 'pianifica', 'discover', 'calendario'].filter(routeEnabled);   // voci della capsula, in quest'ordine
-const MORE_ROUTES = ['allenamento', 'flow'].filter(routeEnabled);                           // nel menu del tondo (vuoto → niente tondo)
+// Barra (docs/superpowers/specs/2026-12-05-tondo-flow-design.md): Oggi · Pianifica · [Flow] · Discover · Allenamento.
+// main = voci della capsula in quest'ordine (anche lo swipe fra schermate), flow = cerchio al centro,
+// left = quante voci stanno a sinistra del cerchio.
+function navLayout(enabled = routeEnabled) {
+  return { main: ['oggi', 'pianifica', 'discover', 'allenamento'].filter(enabled), flow: !!enabled('flow'), left: 2 };
+}
+const NAV = navLayout();
+const MAIN_ROUTES = NAV.main;
+const MORE_ROUTES = [];   // il menu del tondo non c'è più
+const ALIAS = { calendario: 'pianifica' };
 const DEFAULT_ROUTE = 'oggi';
 
 function rawId(hash) { return String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0]; }
 function parseHash(hash) {
   const id = rawId(hash);
-  return ROUTES.includes(id) ? id : DEFAULT_ROUTE;
+  return ROUTES.includes(id) ? ALIAS[id] || id : DEFAULT_ROUTE;
 }
 
 // rotta di un modulo spento → l'indirizzo diventa #/oggi (senza voce in più nella cronologia)
@@ -42,4 +52,4 @@ function hashParams(hash = globalThis.location ? location.hash : '') {
 function href(id) { return '#/' + id; }
 function go(id) { location.hash = href(id); }
 
-export { ALL_ROUTES, ROUTES, MAIN_ROUTES, MORE_ROUTES, DEFAULT_ROUTE, route, parseHash, hashParams, href, go };
+export { ALL_ROUTES, ROUTES, MAIN_ROUTES, MORE_ROUTES, NAV, DEFAULT_ROUTE, route, parseHash, rawId, navLayout, hashParams, href, go };

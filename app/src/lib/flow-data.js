@@ -1,15 +1,19 @@
-// Strato dati dell'agente Flow (screens/Flow.svelte). Per ora usa il backend del Coach: Edge Function generate-feed
-// mode 'coach' (risposta { testo, azioni, messaggi, model }) e le tabelle coach_messages / coach_notes.
+// Strato dati dell'agente Flow (screens/Flow.svelte). Edge Function generate-feed mode 'flow' (risposta { testo, azioni,
+// messaggi, model }, stesse tabelle del Coach: coach_messages con la colonna conversazione dello SQL 09, coach_notes).
+// Le azioni sulle giornate (impegno, compito, abitudine, allenamento_sposta) le applica il client con lib/flow-actions.js.
 // Logica ricopiata da js/coach.js (che tocca il DOM e non si può importare); le funzioni pure vengono da
 // @legacy/coach-data.js. Mai importare qui js/coach.js, discover-*.js, app.js.
 //
 // ── API ────────────────────────────────────────────────────────────────────────────────────────────────
 // Store:
-//   flow   { uid, msgs, pending: { testo } | null, sending, error, off, loadErr }
+//   flow   { uid, msgs, pending: { testo } | null, sending, error, off, loadErr, conv, convOff, inline, live }
 //          msgs = righe normalizzate (normalizeMessage: { id|null, ruolo 'utente'|'coach', testo, azioni, created_at });
 //          error = { key, params, msg, tech, retry, text } (key = chiave i18n o null → msg, testo tecnico della
 //          vecchia app per i casi di configurazione); off = SQL del Coach mancante (503 dayflow-coach-off o tabella
-//          assente); loadErr = cronologia non letta (si vede la cache).
+//          assente); loadErr = cronologia non letta (si vede la cache); conv = id della conversazione attiva (null = quella
+//          di prima, righe senza conversazione); convOff = SQL 09 mancante (niente filtro, niente "+"); inline = { key,
+//          params } messaggio sotto il campo (al posto dei toast); live = { [idAzione]: { undo|null, result, results?,
+//          undone? } } solo in memoria (Annulla delle azioni applicate in questa sessione).
 // Utente: segue da solo lo store session di data.js (accesso, uscita, cambio utente → contatore di generazione,
 //   risposte e letture vecchie scartate). flowInitUser(uid) resta esportata per i test.
 // flowShow()                 schermata aperta: cronologia dal cloud (al più ogni 5 s) → Promise<bool cambiata>
@@ -17,22 +21,33 @@
 //                            vecchia app) con mergeHistory
 // sendFlow(text, { timeoutMs }) → Promise<{ ok, reason? }>  reason: 'empty'|'busy'|'out'|'tooLong'|'error'|'stale'
 //                            bolla ottimistica (pending), prima wkFlushAll(5000) se il modulo allenamenti è acceso,
-//                            poi la funzione (timeout 150 s); azioni su allenamenti → wkLoadAll(true)
+//                            poi { mode: 'flow', text, model?, lang, oggi, allenamenti, conversazione?, contesto } (timeout
+//                            150 s); prima del fetch segna dayflow_flow_pending { uid, conv, text, at } (tolto a risposta
+//                            gestita o errore HTTP, resta su timeout/rete); azioni immediate applicate (id in
+//                            dayflow_flow_applied { uid, ids }, ultime 200); azioni su allenamenti → wkLoadAll(true)
+// loadHistory: filtro conversazione (eq / is null; 42703 → senza filtro + convOff); poi il recupero: un pending di
+//                            questo utente, < 24 h, il cui testo è un messaggio utente (≥ at − 60 s) seguito da una
+//                            risposta → le sue azioni immediate non ancora applicate, senza Annulla; > 24 h → via
+// newConversation()          → Promise<{ ok, error?: 'off'|'busy'|'out' }> non cancella nulla: conv nuovo in
+//                            dayflow_flow_conv { uid, id }, chat vuota a schermo; SQL 09 mancante → 'off' + inline
+// undoLive(id) → 'done'|'changed'|'gone'   applyProposal(id, rows) → { results }   undoProposal(id) → { ok, changed }
 // retryText(input)           testo da rinviare con "Riprova" (campo se pieno, altrimenti quello dell'errore)
 // clearFlowError()
-// clearFlowChat()            → Promise<{ ok, error?: 'off'|'err'|'out' }> delete con filtro user_id (la conferma la fa la UI)
+// clearFlowChat()            → Promise<{ ok, error?: 'off'|'err'|'out' }> delete con filtro user_id (non più usata dalla UI)
 // flowModel(), setFlowModel(v)   dayflow_coach_model (vuoto = modello di Discover se salvato, altrimenti quello del server)
 // flowError(err, { online }) errore di rete/HTTP → { key, params, msg, tech, retry }
 // actionCard(a, today, { allenamenti }) azione normalizzata → modello della card (vedi sotto)
-import { writable } from 'svelte/store';
+import { writable, get } from 'svelte/store';
+import { lang as uiLang } from '../i18n/index.js';
 import { sb, SUPA_URL, SUPA_KEY } from '@legacy/state.js';
 import { WK, wkFlushAll, wkLoadAll } from '@legacy/allenamenti-sync.js';
 import {
-  COACH_TEXT_MAX, COACH_MSGS_MAX, normalizeMessage, mergeHistory, appendMessages, isWorkoutAction,
+  COACH_TEXT_MAX, COACH_MSGS_MAX, normalizeMessage as normalizeCoachMessage, sortMessages, isWorkoutAction,
   coachErrorMessage, coachModelValue,
 } from '@legacy/coach-data.js';
-import { session } from './data.js';
+import { session, todayStr } from './data.js';
 import { isOn } from './features.js';
+import { buildFlowContext, normalizeFlowActions, isImmediate, applyAction, undoAction, applyRows, undoRows } from './flow-actions.js';
 
 const FLOW_FN_PATH = '/functions/v1/generate-feed';
 const MSGS_LS = 'dayflow_coach_msgs';     // condivisa con la vecchia app (js/coach.js), stesso formato
@@ -41,8 +56,18 @@ const DISCOVER_MODEL_LS = 'dayflow_gemini_model';
 const FLOW_TIMEOUT_MS = 150000;           // il server si ferma prima: oltre è la rete
 const FLOW_FLUSH_MS = 5000;               // upload delle modifiche di Allenamenti prima dell'invio (non blocca)
 const FLOW_LOAD_MIN_MS = 5000;
+const PENDING_LS = 'dayflow_flow_pending';  // { uid, conv, text, at }: invio di cui non si è vista la risposta
+const APPLIED_LS = 'dayflow_flow_applied';  // { uid, ids }: azioni già applicate su questo dispositivo
+const CONV_LS = 'dayflow_flow_conv';        // { uid, id }: conversazione attiva
+const APPLIED_MAX = 200;
+const PENDING_TTL_MS = 24 * 3600000;
+const PENDING_SLACK_MS = 10 * 60000;  // orologio del telefono avanti rispetto al server: si tollerano 10 minuti
+const MSG_COLS = 'id, ruolo, testo, azioni, created_at';
 
-const blank = () => ({ uid: null, msgs: [], pending: null, sending: false, error: null, off: false, loadErr: false });
+const blank = () => ({
+  uid: null, msgs: [], pending: null, sending: false, error: null, off: false, loadErr: false,
+  conv: null, convOff: false, inline: null, live: {},
+});
 let st = blank();
 const flow = writable(st);
 function patch(p) { st = { ...st, ...p }; flow.set(st); }
@@ -62,6 +87,58 @@ const isMissing = err => {
   return code === '42P01' || code === 'PGRST205' || /relation .* does not exist|could not find the table/i.test(msg);
 };
 const online = () => !globalThis.navigator || navigator.onLine !== false;
+const isNoConv = err => {
+  const code = String((err && err.code) || ''), msg = String((err && err.message) || '');
+  return (code === '42703' || code === 'PGRST204') && /conversazione/.test(msg);
+};
+
+// ── Messaggi (come @legacy/coach-data.js, ma con i tipi di azione di Flow: quelli del Coach scartano i nuovi) ──
+function normalizeMessage(r) {
+  const m = normalizeCoachMessage(r);
+  if (m && m.ruolo === 'coach') m.azioni = normalizeFlowActions(r.azioni);
+  return m;
+}
+function mergeHistory(cache, remote, { keepIds = null, max = COACH_MSGS_MAX } = {}) {
+  const keep = keepIds instanceof Set ? keepIds : new Set(keepIds || []);
+  const out = [], seen = new Set();
+  for (const r of Array.isArray(remote) ? remote : []) {
+    const m = normalizeMessage(r);
+    if (!m || (m.id && seen.has(m.id))) continue;
+    if (m.id) seen.add(m.id);
+    out.push(m);
+  }
+  for (const r of Array.isArray(cache) ? cache : []) {
+    const m = normalizeMessage(r);
+    if (!m || (m.id && (seen.has(m.id) || !keep.has(m.id)))) continue;
+    if (m.id) seen.add(m.id);
+    out.push(m);
+  }
+  return sortMessages(out).slice(-max);
+}
+function appendMessages(list, add, max = COACH_MSGS_MAX) {
+  const out = (Array.isArray(list) ? list : []).map(normalizeMessage).filter(Boolean);
+  const ids = new Set(out.filter(m => m.id).map(m => m.id));
+  for (const r of Array.isArray(add) ? add : []) {
+    const m = normalizeMessage(r);
+    if (!m || (m.id && ids.has(m.id))) continue;
+    if (m.id) ids.add(m.id);
+    out.push(m);
+  }
+  return out.slice(-max);
+}
+
+// ── Chiavi locali legate all'utente ──
+function readLS(key, uid) {
+  try { const o = JSON.parse(localStorage.getItem(key) || 'null'); return o && o.uid === uid ? o : null; } catch { return null; }
+}
+function writeLS(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* pieno */ } }
+function dropLS(...keys) { for (const k of keys) { try { localStorage.removeItem(k); } catch { /* ignorato */ } } }
+function appliedIds(uid) { const o = readLS(APPLIED_LS, uid); return new Set(o && Array.isArray(o.ids) ? o.ids : []); }
+function markApplied(uid, ids) {
+  if (!ids.length) return;
+  const all = [...appliedIds(uid), ...ids];
+  writeLS(APPLIED_LS, { uid, ids: [...new Set(all)].slice(-APPLIED_MAX) });
+}
 
 // ── Utente e cache ──
 function readCache(uid) {
@@ -82,9 +159,12 @@ function resetInternal() {
 function flowInitUser(uid) {
   uid = uid || null;
   if (st.uid === uid) return;
+  // uscita o cambio utente: via le chiavi di Flow dell'utente di prima (come dayflow_coach_msgs)
+  if (st.uid) dropLS(PENDING_LS, APPLIED_LS, CONV_LS);
   resetInternal();
   const c = uid ? readCache(uid) : null;
-  st = { ...blank(), uid, msgs: c ? mergeHistory([], c) : [] };
+  const conv = uid ? readLS(CONV_LS, uid) : null;
+  st = { ...blank(), uid, msgs: c ? mergeHistory([], c) : [], conv: conv && typeof conv.id === 'string' ? conv.id : null };
   flow.set(st);
 }
 // segue l'accesso/uscita di data.js (la cache dayflow_coach_msgs la toglie già logout())
@@ -153,12 +233,20 @@ function loadHistory(force = false) {
   if (!force && Date.now() - F.loadedAt < FLOW_LOAD_MIN_MS) return Promise.resolve(false);
   const gen = F.gen, uid = st.uid, seq0 = F.seq;
   const p = (async () => {
-    let r;
-    try {
-      r = await sb.from('coach_messages').select('id, ruolo, testo, azioni, created_at').eq('user_id', uid)
-        .order('created_at', { ascending: false }).limit(COACH_MSGS_MAX);
-    } catch (e) { r = { error: e }; }
+    const read = async filtered => {
+      try {
+        let q = sb.from('coach_messages').select(MSG_COLS).eq('user_id', uid);
+        if (filtered) q = st.conv ? q.eq('conversazione', st.conv) : q.is('conversazione', null);
+        return await q.order('created_at', { ascending: false }).limit(COACH_MSGS_MAX);
+      } catch (e) { return { error: e }; }
+    };
+    let r = await read(!st.convOff);
     if (gen !== F.gen || st.uid !== uid) return false;
+    if (r && r.error && isNoConv(r.error)) {
+      patch({ convOff: true });
+      r = await read(false);
+      if (gen !== F.gen || st.uid !== uid) return false;
+    }
     if (r && r.error) {
       if (isMissing(r.error)) patch({ off: true });
       else { console.warn('Flow: cronologia non caricata', r.error); patch({ loadErr: true }); }
@@ -168,12 +256,90 @@ function loadHistory(force = false) {
     const keep = new Set([...F.recv].filter(([, s]) => s > seq0).map(([id]) => id));
     patch({ off: false, loadErr: false, msgs: mergeHistory(st.msgs, (r.data || []).slice().reverse(), { keepIds: keep }) });
     saveCache();
+    recoverPending(uid);
     return true;
   })().finally(() => { if (F.loading === p) F.loading = null; });
   F.loading = p;
   return p;
 }
 function flowShow() { return loadHistory(false); }
+
+// ── Azioni sulle giornate ──
+// applica le azioni immediate non ancora applicate su questo dispositivo; withUndo = risposta vista dal vivo
+function applyLive(uid, azioni, withUndo) {
+  const done = appliedIds(uid);
+  const live = { ...st.live }, ids = [];
+  for (const a of azioni) {
+    if (!isImmediate(a) || !a.id || done.has(a.id)) continue;
+    const res = applyAction(a);
+    live[a.id] = { at: Date.now(), undo: withUndo && res.ok ? res.undo : null, result: res.ok ? { ok: true } : { ok: false, reason: res.reason } };
+    ids.push(a.id); done.add(a.id);
+  }
+  if (!ids.length) return;
+  markApplied(uid, ids);
+  patch({ live });
+}
+// risposta mai vista (app chiusa, timeout dopo il salvataggio sul server): applicata una volta sola, senza Annulla
+function recoverPending(uid) {
+  const p = readLS(PENDING_LS, uid);
+  if (!p) return;
+  const at = Number(p.at) || 0;
+  if (Date.now() - at > PENDING_TTL_MS) { dropLS(PENDING_LS); return; }
+  const msgs = st.msgs;
+  const i = msgs.findLastIndex(m => m.ruolo === 'utente' && m.testo === p.text && Date.parse(m.created_at) >= at - PENDING_SLACK_MS);
+  if (i < 0) return;
+  const reply = msgs.slice(i + 1).find(m => m.ruolo === 'coach');
+  if (!reply) return;
+  applyLive(uid, reply.azioni, false);
+  dropLS(PENDING_LS);
+  // l'errore di quell'invio (rete caduta in background) non vale più: niente "Riprova" che rimanderebbe il messaggio
+  if (st.error && st.error.text === p.text) patch({ error: null });
+}
+function undoLive(id) {
+  const rec = st.live[id];
+  if (!rec || !rec.undo) return 'gone';
+  const r = undoAction(rec.undo);
+  patch({ live: { ...st.live, [id]: { ...rec, undo: null, undone: r.ok ? 'done' : 'changed' } } });
+  return r.ok ? 'done' : 'changed';
+}
+function applyProposal(id, rows) {
+  const { results, undo } = applyRows(rows, todayStr());
+  if (st.uid && id) markApplied(st.uid, [id]);
+  patch({ live: { ...st.live, [id]: { at: Date.now(), undo, result: { ok: results.some(x => x.ok) }, results } } });
+  return { results };
+}
+function undoProposal(id) {
+  const rec = st.live[id];
+  if (!rec || !Array.isArray(rec.undo) || !rec.undo.length) return { ok: false, changed: 0 };
+  const r = undoRows(rec.undo);
+  patch({ live: { ...st.live, [id]: { ...rec, undo: null, undone: r.ok ? 'done' : 'changed' } } });
+  return r;
+}
+// proposta già applicata su questo dispositivo (anche prima di un ricaricamento): niente più "Applica"
+function wasApplied(id) { return !!(id && st.uid && appliedIds(st.uid).has(id)); }
+function clearInline() { if (st.inline) patch({ inline: null }); }
+
+// ── Nuova conversazione ("+": non cancella nulla) ──
+async function newConversation() {
+  if (!sb || !st.uid) return { ok: false, error: 'out' };
+  if (st.sending) return { ok: false, error: 'busy' };
+  const uid = st.uid;
+  if (!st.convOff) {
+    // la colonna c'è? (SQL 09) — una lettura minima con il filtro
+    let r;
+    try { r = await sb.from('coach_messages').select('id').eq('user_id', uid).is('conversazione', null).limit(1); } catch (e) { r = { error: e }; }
+    if (st.uid !== uid) return { ok: false, error: 'out' };
+    if (r && r.error && isNoConv(r.error)) patch({ convOff: true });
+  }
+  if (st.convOff) { patch({ inline: { key: 'flow.convOff' } }); return { ok: false, error: 'off' }; }
+  const id = globalThis.crypto.randomUUID();
+  writeLS(CONV_LS, { uid, id });
+  F.gen++;            // una lettura in volo della conversazione di prima non torna a schermo
+  F.loading = null; F.recv.clear(); F.loadedAt = Date.now();
+  patch({ conv: id, msgs: [], live: {}, inline: null, error: null });
+  saveCache();
+  return { ok: true };
+}
 
 // ── Invio ──
 async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
@@ -198,11 +364,19 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
     if (isOn('allenamenti') && WK.uid) { try { await wkFlushAll(FLOW_FLUSH_MS); } catch { /* si invia comunque */ } }
     if (gen !== F.gen) return { ok: false, reason: 'stale' };
     const model = flowModel();
-    const res = await flowFetch({ mode: 'coach', text, ...(model ? { model } : {}) }, ctrl.signal);
-    if (!res.ok) throw await httpError(res);
+    const oggi = todayStr();
+    const contesto = buildFlowContext(oggi, { allenamenti: isOn('allenamenti') });
+    const conv = st.convOff ? null : st.conv;
+    writeLS(PENDING_LS, { uid: st.uid, conv, text, at: Date.now() });
+    const res = await flowFetch({
+      mode: 'flow', text, ...(model ? { model } : {}), lang: get(uiLang), oggi, allenamenti: contesto.allenamenti,
+      ...(conv ? { conversazione: conv } : {}), contesto,
+    }, ctrl.signal);
+    if (!res.ok) { dropLS(PENDING_LS); throw await httpError(res); }
     const j = await res.json().catch(() => null);
     if (gen !== F.gen) return { ok: false, reason: 'stale' };
     if (!j || typeof j.testo !== 'string') {
+      dropLS(PENDING_LS);
       // funzione non ripubblicata: il mode 'coach' non esiste e il server ha eseguito 'more' (notizie)
       const old = j && typeof j === 'object' && ('inserted' in j || 'ok' in j || 'started' in j);
       throw Object.assign(new Error('bad'), { code: 'http', status: 200, detail: old ? 'dayflow-fn-old' : 'risposta senza testo: ' + JSON.stringify(j).slice(0, 150) });
@@ -217,9 +391,11 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
     }
     F.seq++;
     rows.forEach(m => { if (m.id) F.recv.set(m.id, F.seq); });
-    patch({ msgs: appendMessages(st.msgs, rows), off: false, sending: false, pending: null });
+    patch({ msgs: appendMessages(st.msgs, rows), off: false, sending: false, pending: null, inline: null });
     saveCache();
     azioni = rows.filter(m => m.ruolo === 'coach').flatMap(m => m.azioni);
+    applyLive(st.uid, azioni, true);
+    dropLS(PENDING_LS);
   } catch (e) {
     if (gen !== F.gen) return { ok: false, reason: 'stale' };
     const err = timedOut ? { code: 'timeout' } : e;
@@ -268,7 +444,7 @@ async function clearFlowChat() {
 }
 
 // ── Azione → card ──
-// { kind: 'date'|'move'|'plan'|'note', kicker (chiave i18n), title ('' → titleKey), titleKey, ds?, from?, to?,
+// { kind: 'date'|'move'|'plan'|'note'|'task'|'habit', kicker (chiave i18n), title ('' → titleKey), titleKey, ds?, from?, to?,
 //   foot (chiave i18n), href (o null: modulo allenamenti spento) }
 // Contratto con Allenamento: #/allenamento?d=YYYY-MM-DD apre il giorno, #/allenamento?vista=schede le Schede.
 function actionCard(a, today, { allenamenti = isOn('allenamenti') } = {}) {
@@ -294,6 +470,13 @@ function actionCard(a, today, { allenamenti = isOn('allenamenti') } = {}) {
     const del = a.op === 'eliminato', ds = a.data || today;
     return { kind: 'date', kicker: del ? 'flow.card.kAllenamentoDel' : 'flow.card.kAllenamento', title, titleKey: 'flow.card.tAllenamento', ds, foot: del ? 'flow.card.fAllenamentoDel' : 'flow.card.fAllenamento', href: dayHref(ds) };
   }
+  // Flow sulle giornate: compito e abitudine portano a Oggi; lo spostamento applicato dal client è la card 'move'
+  if (a.tipo === 'compito') return { kind: 'task', kicker: 'flow.card.kCompito', title: a.testo || '', titleKey: 'flow.card.tCompito', ds: a.data || today, foot: 'flow.card.fCompito', href: '#/oggi' };
+  if (a.tipo === 'abitudine') {
+    const skip = a.stato === 'saltata';
+    return { kind: 'habit', kicker: skip ? 'flow.card.kAbitudineSaltata' : 'flow.card.kAbitudine', title: a.nome || '', titleKey: 'flow.card.tAbitudine', ds: a.data || today, foot: skip ? 'flow.card.fAbitudineSaltata' : 'flow.card.fAbitudine', href: '#/oggi' };
+  }
+  if (a.tipo === 'allenamento_sposta' && a.da && a.a) return { kind: 'move', kicker: 'flow.card.kMove', title, titleKey: 'flow.card.tAllenamento', from: a.da, to: a.a, ds: a.a, foot: 'flow.card.fMove', href: dayHref(a.a) };
   if (a.tipo === 'cardio') {
     const prev = a.op === 'previsto', ds = a.data || today;
     return { kind: 'date', kicker: prev ? 'flow.card.kCardioPrev' : 'flow.card.kCardio', title, titleKey: 'flow.card.tCardio', ds, foot: prev ? 'flow.card.fCardioPrev' : 'flow.card.fCardio', href: dayHref(ds) };
@@ -304,5 +487,6 @@ function actionCard(a, today, { allenamenti = isOn('allenamenti') } = {}) {
 export {
   flow, flowInitUser, flowShow, loadHistory, sendFlow, retryText, clearFlowError, clearFlowChat,
   flowModel, setFlowModel, flowFetch, flowError, actionCard, afterActions,
-  MSGS_LS, MODEL_LS, FLOW_TIMEOUT_MS, COACH_TEXT_MAX,
+  newConversation, undoLive, applyProposal, undoProposal, wasApplied, clearInline, normalizeMessage,
+  MSGS_LS, MODEL_LS, PENDING_LS, APPLIED_LS, CONV_LS, FLOW_TIMEOUT_MS, COACH_TEXT_MAX,
 };

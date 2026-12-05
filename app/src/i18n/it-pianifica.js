@@ -2,6 +2,9 @@
 export default {
   pianifica: {
     title: 'Pianifica',
+    vista: 'Vista di Pianifica',
+    vistaRito: 'Rito',
+    vistaCal: 'Calendario',
     titleTomorrow: 'Prepara domani',
     pickDay: 'Scegli un giorno',
     toggleMonth: 'Apri o chiudi il mese',

@@ -4,10 +4,11 @@ import { FAKE } from './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
-import { bootData, login, logout, todayStr, offsetDate } from '../src/lib/data.js';
+import { setLang } from '../src/i18n/index.js';
+import { bootData, login, logout, todayStr, offsetDate, getS } from '../src/lib/data.js';
 import {
   flow, flowInitUser, loadHistory, sendFlow, retryText, clearFlowChat, flowModel, setFlowModel, flowError, actionCard,
-  MSGS_LS,
+  newConversation, undoLive, MSGS_LS, PENDING_LS, APPLIED_LS, CONV_LS,
 } from '../src/lib/flow-data.js';
 import { sb, SUPA_URL } from '../../js/state.js';
 
@@ -86,7 +87,13 @@ test('invio riuscito: header e corpo come feedFnFetch, messaggi del server, cach
   assert.equal(c.init.method, 'POST');
   assert.equal(c.init.headers.Authorization, 'Bearer fake');
   assert.ok(c.init.headers.apikey);
-  assert.deepEqual(c.body, { mode: 'coach', text: 'Fammi una scheda', model: 'gemini-2.5-pro' });
+  assert.equal(c.body.mode, 'flow');
+  assert.equal(c.body.text, 'Fammi una scheda');
+  assert.equal(c.body.model, 'gemini-2.5-pro');
+  assert.equal(c.body.lang, 'it');
+  assert.equal(c.body.oggi, today);
+  assert.ok(Array.isArray(c.body.contesto.giorni));
+  assert.equal(localStorage.getItem(PENDING_LS), null);
   const s = get(flow);
   assert.equal(s.sending, false);
   assert.equal(s.pending, null);
@@ -239,4 +246,179 @@ test('azioni → card: tipo, date, link (contratto con Allenamento), modulo spen
   assert.equal(actionCard({ tipo: 'proposta', titolo: 'X' }, today, off).href, null);
   assert.equal(actionCard({ tipo: 'cardio', data: today }, today, off).href, null);
   assert.equal(actionCard({ tipo: 'sconosciuto' }, today, on), null);
+});
+
+test('azioni sulle giornate → card: compito, abitudine (link a Oggi), spostamento chiesto al client', () => {
+  const on = { allenamenti: true }, off = { allenamenti: false };
+  const d2 = offsetDate(today, 2);
+  let c = actionCard({ tipo: 'compito', id: 'c1', data: d2, testo: 'Fattura' }, today, off);
+  assert.equal(c.kind, 'task');
+  assert.equal(c.title, 'Fattura');
+  assert.equal(c.ds, d2);
+  assert.equal(c.kicker, 'flow.card.kCompito');
+  assert.equal(c.foot, 'flow.card.fCompito');
+  assert.equal(c.href, '#/oggi');
+  c = actionCard({ tipo: 'abitudine', id: 'h1', data: today, abitudine_id: 'x', nome: 'Lettura', stato: 'saltata' }, today, off);
+  assert.equal(c.kind, 'habit');
+  assert.equal(c.title, 'Lettura');
+  assert.equal(c.kicker, 'flow.card.kAbitudineSaltata');
+  assert.equal(c.href, '#/oggi');
+  assert.equal(actionCard({ tipo: 'abitudine', id: 'h2', data: today, nome: 'Corsa', stato: 'fatta' }, today, off).kicker, 'flow.card.kAbitudine');
+  c = actionCard({ tipo: 'allenamento_sposta', id: 'm1', da: today, a: d2, titolo: 'Push A' }, today, on);
+  assert.equal(c.kind, 'move');
+  assert.equal(c.to, d2);
+  assert.equal(c.href, '#/allenamento?d=' + d2);
+  assert.equal(actionCard({ tipo: 'allenamento_sposta', id: 'm1', da: today, a: d2, titolo: 'Push A' }, today, off).href, null);
+});
+
+// ── Flow sulle giornate: mode 'flow', conversazioni, azioni applicate, recupero ──
+const compiti = ds => ((getS().days[ds] || {}).attivitaDelGiorno || { compiti: [] }).compiti.filter(x => x.trim());
+const nowIso = (ms = 0) => new Date(Date.now() + ms).toISOString();
+
+test('sends mode flow with context and conversation', async () => {
+  assert.deepEqual(await login(FAKE.USER.email, FAKE.password), { ok: true });
+  globalThis.__noConv = false;
+  assert.deepEqual(await newConversation(), { ok: true });
+  const conv = get(flow).conv;
+  assert.match(conv, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(JSON.parse(localStorage.getItem(CONV_LS)), { uid: UID, id: conv });
+  calls = [];
+  reply = () => json(200, { testo: 'Ok', azioni: [] });
+  assert.deepEqual(await sendFlow('ciao'), { ok: true });
+  const b = calls[0].body;
+  assert.equal(b.mode, 'flow');
+  assert.equal(b.conversazione, conv);
+  assert.ok(Array.isArray(b.contesto.giorni));
+  assert.equal(b.contesto.oggi, today);
+});
+
+test('sends the UI language chosen in Impostazioni', async () => {
+  assert.deepEqual(await login(FAKE.USER.email, FAKE.password), { ok: true });
+  reply = () => json(200, { testo: 'Ok', azioni: [] });
+  try {
+    assert.equal(setLang('en'), 'en');
+    calls = [];
+    assert.deepEqual(await sendFlow('hi'), { ok: true });
+    assert.equal(calls[0].body.lang, 'en');
+  } finally { setLang('it'); }
+});
+
+test('applies live immediate actions once', async () => {
+  const act = { tipo: 'compito', id: 'c1', data: today, testo: 'Banca' };
+  reply = () => json(200, { testo: 'Aggiunto', azioni: [act], messaggi: [
+    { id: 'f1', ruolo: 'utente', testo: 'ricordami la banca', azioni: [], created_at: nowIso() },
+    { id: 'f2', ruolo: 'coach', testo: 'Aggiunto', azioni: [act], created_at: nowIso(1) },
+  ] });
+  assert.deepEqual(await sendFlow('ricordami la banca'), { ok: true });
+  assert.deepEqual(compiti(today), ['Banca']);
+  assert.ok(JSON.parse(localStorage.getItem(APPLIED_LS)).ids.includes('c1'));
+  assert.equal(get(flow).live.c1.result.ok, true);
+  assert.equal(get(flow).msgs.at(-1).azioni[0].tipo, 'compito');
+  // la stessa risposta riletta dal cloud non riapplica
+  FAKE.tables.coach_messages = [
+    { id: 'f2', user_id: UID, conversazione: get(flow).conv, ruolo: 'coach', testo: 'Aggiunto', azioni: [act], created_at: nowIso(1) },
+    { id: 'f1', user_id: UID, conversazione: get(flow).conv, ruolo: 'utente', testo: 'ricordami la banca', azioni: [], created_at: nowIso() },
+  ];
+  await loadHistory(true);
+  assert.deepEqual(compiti(today), ['Banca']);
+  assert.equal(undoLive('c1'), 'done');
+  assert.deepEqual(compiti(today), []);
+  assert.equal(undoLive('c1'), 'gone');
+});
+
+test('recovers pending actions once', async () => {
+  const conv = get(flow).conv;
+  const act = { tipo: 'compito', id: 'c2', data: today, testo: 'Lavatrice' };
+  localStorage.setItem(PENDING_LS, JSON.stringify({ uid: UID, conv, text: 'Ricordami la lavatrice', at: Date.now() - 1000 }));
+  FAKE.tables.coach_messages = [
+    { id: 'r2', user_id: UID, conversazione: conv, ruolo: 'coach', testo: 'Fatto', azioni: [act], created_at: nowIso(1) },
+    { id: 'r1', user_id: UID, conversazione: conv, ruolo: 'utente', testo: 'Ricordami la lavatrice', azioni: [], created_at: nowIso() },
+  ];
+  await loadHistory(true);
+  assert.deepEqual(compiti(today), ['Lavatrice']);
+  assert.equal(localStorage.getItem(PENDING_LS), null);
+  localStorage.setItem(PENDING_LS, JSON.stringify({ uid: UID, conv, text: 'Ricordami la lavatrice', at: Date.now() - 1000 }));
+  await loadHistory(true);
+  assert.deepEqual(compiti(today), ['Lavatrice']);
+});
+
+test('recovered reply clears the network error of that send', async () => {
+  const conv = get(flow).conv;
+  reply = () => { throw new Error('offline'); };
+  const r = await sendFlow('Ricordami il pane');
+  assert.equal(r.ok, false);
+  assert.equal(get(flow).error.text, 'Ricordami il pane');
+  const act = { tipo: 'compito', id: 'c4', data: today, testo: 'Pane' };
+  FAKE.tables.coach_messages = [
+    { id: 'p2', user_id: UID, conversazione: conv, ruolo: 'coach', testo: 'Fatto', azioni: [act], created_at: nowIso(1) },
+    { id: 'p1', user_id: UID, conversazione: conv, ruolo: 'utente', testo: 'Ricordami il pane', azioni: [], created_at: nowIso() },
+  ];
+  await loadHistory(true);
+  assert.ok(compiti(today).includes('Pane'));
+  assert.equal(get(flow).error, null);
+});
+
+test('pending recovered with device clock 5 min ahead', async () => {
+  const conv = get(flow).conv;
+  const act = { tipo: 'compito', id: 'c5', data: today, testo: 'Latte' };
+  localStorage.setItem(PENDING_LS, JSON.stringify({ uid: UID, conv, text: 'Ricordami il latte', at: Date.now() + 5 * 60000 }));
+  FAKE.tables.coach_messages = [
+    { id: 'l2', user_id: UID, conversazione: conv, ruolo: 'coach', testo: 'Fatto', azioni: [act], created_at: nowIso(1) },
+    { id: 'l1', user_id: UID, conversazione: conv, ruolo: 'utente', testo: 'Ricordami il latte', azioni: [], created_at: nowIso() },
+  ];
+  await loadHistory(true);
+  assert.ok(compiti(today).includes('Latte'));
+});
+
+test('stale pending is dropped', async () => {
+  const conv = get(flow).conv;
+  const act = { tipo: 'compito', id: 'c3', data: today, testo: 'Vecchio' };
+  localStorage.setItem(PENDING_LS, JSON.stringify({ uid: UID, conv, text: 'vecchio', at: Date.now() - 25 * 3600000 }));
+  FAKE.tables.coach_messages = [
+    { id: 'v2', user_id: UID, conversazione: conv, ruolo: 'coach', testo: 'ok', azioni: [act], created_at: nowIso(1) },
+    { id: 'v1', user_id: UID, conversazione: conv, ruolo: 'utente', testo: 'vecchio', azioni: [], created_at: nowIso() },
+  ];
+  await loadHistory(true);
+  assert.ok(!compiti(today).includes('Vecchio'));
+  assert.equal(localStorage.getItem(PENDING_LS), null);
+});
+
+test('new conversation keeps old messages', async () => {
+  const before = FAKE.tables.coach_messages.length;
+  const old = get(flow).conv;
+  FAKE.log.length = 0;
+  assert.deepEqual(await newConversation(), { ok: true });
+  assert.notEqual(get(flow).conv, old);
+  assert.equal(get(flow).msgs.length, 0);
+  assert.equal(FAKE.tables.coach_messages.length, before);
+  assert.ok(!FAKE.log.some(l => l.op === 'delete'));
+});
+
+test('new conversation without column', async () => {
+  globalThis.__noConv = true;
+  try {
+    FAKE.log.length = 0;
+    const conv = get(flow).conv;
+    assert.deepEqual(await newConversation(), { ok: false, error: 'off' });
+    assert.equal(get(flow).inline.key, 'flow.convOff');
+    assert.equal(get(flow).convOff, true);
+    assert.equal(get(flow).conv, conv);
+    assert.ok(!FAKE.log.some(l => l.op === 'delete'));
+    // l'invio funziona lo stesso, senza conversazione
+    calls = [];
+    reply = () => json(200, { testo: 'Ok', azioni: [] });
+    assert.deepEqual(await sendFlow('senza colonna'), { ok: true });
+    assert.equal('conversazione' in calls[0].body, false);
+    assert.equal(await loadHistory(true), true);
+  } finally { globalThis.__noConv = false; }
+});
+
+test('history of the old conversation', async () => {
+  localStorage.removeItem(CONV_LS);
+  flowInitUser(null); flowInitUser(UID);
+  assert.equal(get(flow).conv, null);
+  FAKE.log.length = 0;
+  await loadHistory(true);
+  const sel = FAKE.log.find(l => l.table === 'coach_messages' && l.op === 'select');
+  assert.deepEqual(sel.where.find(w => w[1] === 'conversazione'), ['is', 'conversazione', null]);
 });

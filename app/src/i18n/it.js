@@ -35,8 +35,7 @@ export default {
     calendario: 'Calendario',
     allenamento: 'Allenamento',
     flow: 'Flow',
-    more: 'Altre schermate',
-    moreMenu: 'Altre schermate',
+    flowHold: 'Flow. Tieni premuto per scrivere subito',
     settings: 'Impostazioni',
   },
   dawn: {

@@ -2,6 +2,7 @@
 export default {
   calendario: {
     week: 'Settimana',
+    listHead: { one: '{day} · {count} impegno', other: '{day} · {count} impegni' },
     pickDay: 'Scegli un giorno',
     toggleMonth: 'Apri o chiudi il mese',
     withEvents: 'con eventi',

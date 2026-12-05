@@ -21,6 +21,10 @@
     setTask, addTask, removeTask, carryIn, markPlanned, moveWorkout, undoMoveWorkout,
   } from '../lib/pianifica-data.js';
   import Icon from '../components/Icon.svelte';
+  import VistaSwitch from '../components/shell/VistaSwitch.svelte';
+
+  // switcher = dentro Pianifica (PianificaHome): switch "Rito · Calendario" sotto il titolo
+  let { switcher = false } = $props();
   import EventoSheet from './calendario/EventoSheet.svelte';
   import { fromEdge } from '../lib/screen-swipe.js';
 
@@ -398,6 +402,7 @@
       <span>{labelText}</span><svg class="chev" style:transform={`rotate(${prog * 180}deg)`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     {#key titleText}<h1 class="hello">{titleText}</h1>{/key}
+    {#if switcher}<VistaSwitch />{/if}
 
     <div class="bb" class:drag style:height={(Hc + (Hm - Hc) * prog) + 'px'}>
       <div class="wkvp" inert={expanded} style:opacity={clamp(1 - prog * 1.8)} style:pointer-events={expanded ? 'none' : ''}>

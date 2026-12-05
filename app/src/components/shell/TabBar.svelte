@@ -1,13 +1,16 @@
 <script>
-  // Barra in basso "capsula + tondo" (spike/home.html): capsula in vetro con Oggi · Pianifica · Discover · Calendario,
-  // tondo a destra che apre un piccolo menu con le schermate secondarie (Allenamento, Flow).
-  // Moduli spenti (lib/features.js): le loro voci non ci sono; senza voci secondarie il tondo sparisce.
+  // Barra in basso (spike/barra-flow/index.html, opzione A): capsula in vetro con Oggi · Pianifica · [Flow] · Discover ·
+  // Allenamento. Flow è un cerchio più grande color accento al centro, che sporge sopra la capsula: tocco = #/flow,
+  // pressione lunga (180 ms) = #/flow?scrivi=1 (campo già a fuoco). Il cerchio non fa parte del trascinamento della goccia.
+  // Secondo tocco su Pianifica mentre si è già lì = cambia vista (Rito ↔ Calendario, lib/pianifica-vista.js).
+  // Moduli spenti (lib/features.js): le loro voci non ci sono; Flow spento = niente cerchio.
   // Goccia (come la barra delle schede di iOS 26): la voce attiva è una goccia che scivola con un piccolo rimbalzo.
   // Tenendo premuto (180 ms) o trascinando in orizzontale la goccia si solleva, segue il pollice e, al rilascio,
   // apre la voce su cui si trova. Un tocco breve resta un normale link (anche da tastiera).
-  import { tick, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { t } from '../../i18n/index.js';
-  import { MAIN_ROUTES, MORE_ROUTES, href, go } from '../../lib/router.js';
+  import { MAIN_ROUTES, NAV, href, go } from '../../lib/router.js';
+  import { toggleVista } from '../../lib/pianifica-vista.js';
   import { reducedMotion } from '../../lib/focus.js';
   import Icon from '../Icon.svelte';
 
@@ -103,40 +106,50 @@
     if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); }
   }
 
-  let menuOpen = $state(false);
-  let moreBtn = $state();
-  let menuEl = $state();
-  const onMore = $derived(MORE_ROUTES.includes(current));
-
-  async function openMenu() {
-    menuOpen = true;
-    await tick();
-    menuEl?.querySelector('a')?.focus();
-  }
-  function closeMenu(restore = true) {
-    if (!menuOpen) return;
-    menuOpen = false;
-    if (restore) moreBtn?.focus();
-  }
-  function toggleMenu() { menuOpen ? closeMenu() : openMenu(); }
-
-  function onMenuKey(e) {
-    const items = [...menuEl.querySelectorAll('a')];
-    const i = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-    else if (e.key === 'Tab') closeMenu(false);
+  // secondo tocco su Pianifica = cambia vista
+  function onItemClick(e, id) {
+    if (id === 'pianifica' && current === 'pianifica') { e.preventDefault(); toggleVista(); }
   }
 
-  function onDocPointer(e) {
-    if (!menuOpen) return;
-    if (menuEl?.contains(e.target) || moreBtn?.contains(e.target)) return;
-    closeMenu(false);
+  // ---- cerchio di Flow: tocco = apri, pressione lunga = apri col campo a fuoco ----
+  let fp = null;                  // { id, x, y, timer, long }
+  let held = $state(false);
+  let fabSwallow = false;
+  function fabDown(e) {
+    e.stopPropagation();          // niente goccia partendo dal cerchio
+    if (e.button > 0 || !e.isPrimary) return;
+    fp = { id: e.pointerId, x: e.clientX, y: e.clientY, long: false };
+    fp.timer = setTimeout(() => { if (fp) { fp.long = true; held = true; } }, 180);
   }
+  function fabMove(e) {
+    if (!fp || e.pointerId !== fp.id || fp.long) return;
+    if (Math.hypot(e.clientX - fp.x, e.clientY - fp.y) > 10) { clearTimeout(fp.timer); fp = null; }
+  }
+  function fabUp(e) {
+    if (!fp || e.pointerId !== fp.id) return;
+    clearTimeout(fp.timer);
+    const long = fp.long;
+    fp = null; held = false;
+    if (!long) return;
+    e.preventDefault();
+    fabSwallow = true;
+    setTimeout(() => { fabSwallow = false; }, 400);
+    location.hash = '#/flow?scrivi=1';
+  }
+  function fabCancel() { if (fp) clearTimeout(fp.timer); fp = null; held = false; }
+  function fabClick(e) { if (fabSwallow) { fabSwallow = false; e.preventDefault(); } }
 </script>
 
-<svelte:document onpointerdown={onDocPointer} />
+{#snippet fab()}
+  <span class="slot">
+    <a class="fab" class:held href={href('flow')} aria-label={t('nav.flowHold')} draggable="false"
+      onpointerdown={fabDown} onpointermove={fabMove} onpointerup={fabUp} onpointercancel={fabCancel} onclick={fabClick}
+      oncontextmenu={e => e.preventDefault()}>
+      <Icon name="flow" size={30} stroke={2} />
+      <small aria-hidden="true">{t('nav.flow')}</small>
+    </a>
+  </span>
+{/snippet}
 
 <nav class="tb" aria-label={t('nav.label')}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -146,33 +159,15 @@
     <span class="drop" class:on={!!dropBox} class:anim={ready && !lifted} class:still={reducedMotion()} aria-hidden="true"
       style:transform={dropBox ? `translateX(${dropBox.x}px)` : undefined} style:width={dropBox ? dropBox.w + 'px' : undefined}></span>
     {#each MAIN_ROUTES as id, i (id)}
-      <a class="tb-i" class:cur={shown === i} href={href(id)} aria-current={current === id ? 'page' : undefined} bind:this={items[i]} draggable="false">
+      {#if NAV.flow && i === NAV.left}{@render fab()}{/if}
+      <a class="tb-i" class:cur={shown === i} href={href(id)} aria-current={current === id ? 'page' : undefined} bind:this={items[i]} draggable="false"
+        onclick={e => onItemClick(e, id)}>
         <Icon name={id} stroke={shown === i ? 2 : 1.7} />
         <span>{t('nav.' + id)}</span>
       </a>
     {/each}
+    {#if NAV.flow && MAIN_ROUTES.length <= NAV.left}{@render fab()}{/if}
   </div>
-
-  {#if MORE_ROUTES.length}
-  <div class="more-wrap">
-    {#if menuOpen}
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <div class="menu" id="tb-menu" role="menu" tabindex="-1" aria-label={t('nav.moreMenu')} bind:this={menuEl} onkeydown={onMenuKey}>
-        {#each MORE_ROUTES as id (id)}
-          <a class="mi" class:cur={current === id} role="menuitem" href={href(id)}
-            aria-current={current === id ? 'page' : undefined} onclick={() => closeMenu(false)}>
-            <Icon name={id} size={22} />
-            <span>{t('nav.' + id)}</span>
-          </a>
-        {/each}
-      </div>
-    {/if}
-    <button class="tb-more" class:cur={onMore} type="button" bind:this={moreBtn} onclick={toggleMenu}
-      aria-label={t('nav.more')} aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuOpen ? 'tb-menu' : undefined}>
-      <Icon name="more" />
-    </button>
-  </div>
-  {/if}
 </nav>
 
 <style>
@@ -182,7 +177,7 @@
     max-width: 480px; margin: 0 auto;
     display: flex; gap: 10px; align-items: center; justify-content: center;
   }
-  .tb-pill, .tb-more, .menu {
+  .tb-pill {
     background: var(--bar-bg);
     -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
     box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge);
@@ -223,27 +218,17 @@
   .drop.still, .drop.still.anim { transition: opacity .15s, background .15s; scale: none; }
   .tb-i.cur :global(svg .fill) { opacity: .22; }
 
-  .more-wrap { position: relative; flex: none; }
-  .tb-more { width: var(--tabbar-h); height: var(--tabbar-h); border-radius: 50%; color: var(--ink2); display: grid; place-items: center; }
-  .tb-more :global(svg) { transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-  .tb-more[aria-expanded='true'] :global(svg) { transform: rotate(45deg); }
-  .tb-more.cur { color: var(--acc); }
-  .tb-more[aria-expanded='true'] { color: var(--acc); }
-
-  .menu {
-    position: absolute; right: 0; bottom: calc(100% + 10px);
-    min-width: 200px; padding: 6px; border-radius: 22px;
-    display: flex; flex-direction: column; gap: 2px;
-    transform-origin: bottom right; animation: pop .18s var(--ease-out);
+  /* cerchio di Flow: posto vuoto nella capsula, il cerchio sporge sopra */
+  .slot { position: relative; flex: none; width: 74px; align-self: stretch; }
+  .fab {
+    position: absolute; left: 50%; top: -20px; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; z-index: 2;
+    display: grid; place-items: center; color: var(--on-acc);
+    background: radial-gradient(120% 120% at 30% 20%, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .18) 100%), var(--acc);
+    box-shadow: 0 10px 24px color-mix(in srgb, var(--acc) 40%, transparent), 0 0 0 4px var(--paper), inset 0 1px 1px rgba(255, 255, 255, .35);
+    -webkit-touch-callout: none; -webkit-user-drag: none; touch-action: none;
+    transition: transform .2s cubic-bezier(.34, 1.45, .5, 1);
   }
-  .mi {
-    display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 16px;
-    color: var(--ink); font: 500 15px var(--sans);
-  }
-  .mi :global(svg) { color: var(--ink2); }
-  .mi:hover { background: var(--tile); }
-  .mi.cur { background: var(--acc-soft); color: var(--acc); }
-  .mi.cur :global(svg) { color: var(--acc); }
-  .mi.cur :global(svg .fill) { opacity: .22; }
-  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+  .fab:active { transform: scale(.95); }
+  .fab.held { transform: scale(1.08); }
+  .fab small { position: absolute; top: calc(100% + 4px); font: 600 11px var(--sans); color: var(--acc); white-space: nowrap; }
 </style>

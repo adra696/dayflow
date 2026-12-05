@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Icone del saluto - scelta alla cieca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#2b211c; --ink2:#7a6658; --sky:linear-gradient(170deg,#f7d9b8 0%,#f3c7a6 40%,#eab9a0 100%); --card:#fbf3ec; }
+  body.dark { --ink:#f3e9e0; --ink2:#b9a79a; --sky:radial-gradient(120% 60% at 80% 0%,#4a2a1c 0%,#1d1512 55%,#141010 100%); --card:#1d1512; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 'DM Sans',sans-serif; background:#efe4da; color:var(--ink); padding:16px; }
+  body.dark { background:#0e0b0a; }
+  h1.top { font:500 18px 'DM Sans'; margin:0 0 4px; }
+  .note { color:var(--ink2); font-size:13px; margin:0 0 12px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  button { font:inherit; border:1px solid #0002; background:#fff8; color:var(--ink); border-radius:999px; padding:8px 14px; min-height:44px; cursor:pointer; }
+  .fam { background:var(--card); border-radius:20px; padding:12px; margin-bottom:16px; border:2px solid transparent; }
+  .fam.pick { border-color:#c9783f; }
+  .fam h2 { font:500 15px 'DM Sans'; margin:0 0 8px; display:flex; justify-content:space-between; align-items:center; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(350px,1fr)); gap:8px; }
+  .sky { background:var(--sky); border-radius:16px; padding:18px 16px 16px; }
+  .sky .k { font:400 11px monospace; letter-spacing:.12em; text-transform:uppercase; color:var(--ink2); }
+  .hello { font:400 38px/1.08 'Fraunces',Georgia,serif; letter-spacing:-1px; margin:4px 0 0; white-space:nowrap; }
+  .hello.long { font-size:34px; letter-spacing:-.8px; }
+  .hello svg { width:.74em; height:.74em; vertical-align:-.04em; margin-left:.18em; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .hello svg .fill { fill:currentColor; stroke:none; opacity:.22; }
+  .small { display:flex; gap:14px; margin-top:10px; color:var(--ink); }
+  .small svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .small svg .fill { fill:currentColor; stroke:none; opacity:.22; }
+  #out { white-space:pre-wrap; font:13px monospace; background:#fff8; padding:10px; border-radius:12px; }
+</style></head><body>
+<h1 class="top">Buonasera: attuale e 3 varianti</h1>
+<p class="note">Le altre 3 icone restano uguali.</p>
+<div class="bar"><button id="theme">Tema scuro</button><button id="reveal">Mostra chi è</button></div>
+<div id="list"></div>
+<div id="out"></div>
+<script>
+// Scelta dell'utente (5 dic 2026): famiglia c_2 con correzioni
+// 1) mattina: raggio verticale riattaccato (stessa distanza dei diagonali)
+// 2) pomeriggio: stesso sole di mattina (r 5, raggi 6.5-8.5 dal centro), intero e centrato
+// 3) sera: tolto il pallino  4) notte: tolte le stelle
+window.SALUTO = window.SALUTO || {};
+window.SALUTO['scelto'] = {
+  mattina: '<path class="fill" d="M7 17a5 5 0 0 1 10 0z"/><path d="M7 17a5 5 0 0 1 10 0M3 17h18M12 10.5v-2M7.4 12.4L6 11M16.6 12.4L18 11M8 20.5h8"/>',
+  pomeriggio: '<circle class="fill" cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="5"/><path d="M12 5.5v-2M12 18.5v2M5.5 12h-2M18.5 12h2M7.4 7.4L6 6M16.6 7.4L18 6M7.4 16.6L6 18M16.6 16.6L18 18"/>',
+  sera: '<path class="fill" d="M7.4 17A5 5 0 0 1 16.6 17z"/><path d="M7.4 17A5 5 0 0 1 16.6 17M3 17h18M8 20.5h8M8 9.5h8.5a2.4 2.4 0 0 0 .2-4.8 3.4 3.4 0 0 0-6.5-.4A2.9 2.9 0 0 0 8 9.5z"/>',
+  notte: '<path class="fill" d="M10.8 6A4 4 0 1 0 14.8 11.3A3.3 3.3 0 0 1 10.8 6z"/><path d="M10.8 6A4 4 0 1 0 14.8 11.3A3.3 3.3 0 0 1 10.8 6zM5 18h8M9 21h8"/>',
+};
+
+// 3 varianti di Buonasera (5 dic 2026), stesse altre 3 icone di scelto.js
+(() => {
+  const base = window.SALUTO.scelto;
+  const v = {
+    // 1: stesso sole di Buongiorno con raggi laterali, al posto del raggio in alto una freccia che scende
+    sera_1: '<path class="fill" d="M7 17a5 5 0 0 1 10 0z"/><path d="M7 17a5 5 0 0 1 10 0M3 17h18M8 20.5h8M7.4 12.4L6 11M16.6 12.4L18 11M12 4v5.5M9.8 7.3L12 9.5l2.2-2.2"/>',
+    // 2: sole quasi tramontato (solo la cupola) e la prima luna in alto a destra
+    sera_2: '<path class="fill" d="M7.4 17A5 5 0 0 1 16.6 17z"/><path d="M7.4 17A5 5 0 0 1 16.6 17M3 17h18M8 20.5h8"/><path class="fill" d="M15.5 4.5a3.2 3.2 0 1 0 3.6 4.4 2.6 2.6 0 0 1-3.6-4.4z"/><path d="M15.5 4.5a3.2 3.2 0 1 0 3.6 4.4 2.6 2.6 0 0 1-3.6-4.4z"/>',
+    // 3: sole basso senza raggi e riflessi sull'acqua spezzati
+    sera_3: '<path class="fill" d="M7.4 17A5 5 0 0 1 16.6 17z"/><path d="M7.4 17A5 5 0 0 1 16.6 17M3 17h18M6 20h3M11 20h2M15 20h3M9 22.5h6M12 8v2M8.2 11.2l1 1M15.8 11.2l-1 1"/>',
+  };
+  for (const k in v) window.SALUTO[k] = { ...base, sera: v[k] };
+})();
+
+</script>
+<script>
+const TXT = { mattina:'Buongiorno', pomeriggio:'Buon pomeriggio', sera:'Buonasera', notte:'Buonanotte' };
+const ORA = { mattina:'Sab 5 dic · 8:30', pomeriggio:'Sab 5 dic · 15:00', sera:'Sab 5 dic · 20:00', notte:'Sab 5 dic · 23:40' };
+// ordine casuale ma fisso (seme), così gli screenshot corrispondono
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const ids = ['scelto','sera_1','sera_2','sera_3']; if (0) for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+const svg = m => '<svg viewBox="0 0 24 24" aria-hidden="true">' + m + '</svg>';
+const picked = new Set();
+const list = document.getElementById('list');
+ids.forEach((id, n) => {
+  const f = window.SALUTO[id];
+  const el = document.createElement('section'); el.className = 'fam';
+  el.innerHTML = '<h2><span>' + (n ? 'Variante ' + n : 'Attuale') + '</span><button>Scelgo questa</button></h2><div class="grid">' +
+    Object.keys(TXT).map(k => '<div class="sky"><div class="k">' + ORA[k] + '</div><div class="hello' + (TXT[k].length > 14 ? ' long' : '') + '">' + TXT[k] + svg(f[k] || '') + '</div></div>').join('') +
+    '</div><div class="small">' + Object.keys(TXT).map(k => svg(f[k] || '')).join('') + '</div>';
+  el.querySelector('h2 button').onclick = e => { picked.has(id) ? picked.delete(id) : picked.add(id); el.classList.toggle('pick'); e.target.textContent = picked.has(id) ? '✓ Scelta' : 'Scelgo questa'; };
+  list.appendChild(el);
+});
+document.getElementById('theme').onclick = e => { document.body.classList.toggle('dark'); e.target.textContent = document.body.classList.contains('dark') ? 'Tema chiaro' : 'Tema scuro'; };
+document.getElementById('reveal').onclick = () => {
+  document.getElementById('out').textContent = ids.map((id, n) => 'Famiglia ' + (n + 1) + ' = ' + id + (picked.has(id) ? '  ← scelta' : '')).join('\n');
+};
+</script></body></html>

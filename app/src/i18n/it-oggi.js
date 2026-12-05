@@ -2,10 +2,10 @@
 export default {
   oggi: {
     hello: {
-      morning: 'Buongiorno ☀︎',
+      morning: 'Buongiorno',
       afternoon: 'Buon pomeriggio',
-      evening: 'Buonasera ☾',
-      night: 'Buonanotte ☾',
+      evening: 'Buonasera',
+      night: 'Buonanotte',
     },
     rel: {
       yesterday: 'Ieri',

@@ -848,6 +848,43 @@ function abortStream() {
   if (art.status === 'streaming') patchArt({ status: art.text.trim() ? 'error' : 'idle', error: null });
 }
 function retryArticle() { const c = cardOf(art.id); if (c && !c.fullArticle && art.status !== 'streaming') streamArticle(c); }
+// Menu ⋮ dell'articolo: riscrive l'articolo da capo (il nuovo sostituisce quello in cache quando finisce)
+function regenArticle() {
+  const c = cardOf(art.id); if (!c || art.status === 'streaming') return;
+  if (st.listening === c.id) stopSpeech();
+  delete c.fullArticle;
+  streamArticle(c);
+}
+// "Meno su «sottotema»" e "Non mostrarmi <fonte>" (stesse liste prefs del 👎 della vecchia app), a interruttore
+const subLabel = id => { const c = cardOf(id); return c && c.subtopic ? String(c.subtopic).trim() : ''; };
+function isLessSub(id) {
+  const c = cardOf(id); if (!c || !c.subtopic) return false;
+  const v = subVal(c).toLowerCase();
+  return feedPrefs().lessSub.some(x => x.toLowerCase() === v);
+}
+function toggleLessSub(id) {
+  const c = cardOf(id); if (!c || !c.subtopic) return null;
+  const on = !isLessSub(id);
+  changeSettings(on ? [{ list: 'lessSub', add: subVal(c) }, { list: 'moreSub', del: subVal(c) }] : [{ list: 'lessSub', del: subVal(c) }]);
+  if (on) logEvent(c, 'less');
+  return on;
+}
+function mainSource(id) {
+  const c = cardOf(id); const s = c ? feedCardSources(c)[0] : null;
+  if (!s) return null;
+  const key = s.domain || String(s.name || '').trim().toLowerCase();
+  return key ? { key, label: s.name || s.domain, url: s.url || safeUrl(c.url) } : null;
+}
+function isSourceBlocked(id) {
+  const s = mainSource(id);
+  return !!s && feedPrefs().blockedSources.some(x => x.toLowerCase() === s.key);
+}
+function toggleBlockSource(id) {
+  const s = mainSource(id); if (!s) return null;
+  const on = !isSourceBlocked(id);
+  changeSettings([on ? { list: 'blockedSources', add: s.key } : { list: 'blockedSources', del: s.key }]);
+  return on;
+}
 function articlePrompt(card) {
   const url = safeUrl(card.url);
   // notizie del cloud: l'articolo si basa sulla pagina vera (url_context), con la ricerca come riserva
@@ -992,7 +1029,7 @@ export {
   disc, article, viewItems, cardOf, topicOf, cardAge, discoverShow, loadFeed, loadMore, selectTopic, nearEnd,
   addTopic, removeTopic, voteCard, likeByDoubleTap, dismissCard, postponeCard, toggleSaved, toggleFollow, isFollowed,
   trackView, endAllViews, flushEvents, stopSpeech, initEvents as initDiscoverEvents, logEvent,
-  openArticle, closeArticle, retryArticle, askArticle, toggleListen, ttsSupported, feedCardSources,
+  openArticle, closeArticle, retryArticle, regenArticle, subLabel, isLessSub, toggleLessSub, mainSource, isSourceBlocked, toggleBlockSource, askArticle, toggleListen, ttsSupported, feedCardSources,
   // interni esportati per i test
   rowToCard, normalizeTopic, parseArticleText, articleFromBlocks, applyFeedSettingsOps, createSSEParser, ttsArticleParts, bestVoice,
   discError, feedModel, thinkingConfig, userChanged, syncSettings, requestCloudMore, loadPool,

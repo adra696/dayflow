@@ -273,7 +273,12 @@ function closeEpoch() {
 // Sempre, anche a modulo spento: sono dati dell'utente che esce (nessuna chiamata di rete).
 function moduleLogout(keepCache) {
   wkLogoutData(keepCache);
-  if (!keepCache) { try { localStorage.removeItem(COACH_MSGS_LS); } catch (e) { /* ignorato */ } }
+  if (!keepCache) {
+    // cronologia del Coach/Flow + chiavi di Flow (risposta in sospeso, azioni applicate, conversazione attiva)
+    for (const k of [COACH_MSGS_LS, 'dayflow_flow_pending', 'dayflow_flow_applied', 'dayflow_flow_conv']) {
+      try { localStorage.removeItem(k); } catch (e) { /* ignorato */ }
+    }
+  }
 }
 async function logout() {
   closeEpoch();

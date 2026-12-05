@@ -12,10 +12,9 @@
   import Impostazioni from './screens/Impostazioni.svelte';
   import Prova from './screens/Prova.svelte';
   import Oggi from './screens/Oggi.svelte';
-  import Calendario from './screens/Calendario.svelte';
   import Flow from './screens/Flow.svelte';
   import Allenamento from './screens/Allenamento.svelte';
-  import Pianifica from './screens/Pianifica.svelte';
+  import PianificaHome from './screens/PianificaHome.svelte';
   import Discover from './screens/Discover.svelte';
   import ScrollDebug from './components/ScrollDebug.svelte';
   import { scrollDebug } from './lib/scroll-debug.js';
@@ -40,19 +39,17 @@
   {:else if $session.status === 'out'}
     <Accesso />
   {:else}
-  {#snippet screen(id)}
+  {#snippet screen(id, peek = false)}
     {#if id === 'impostazioni'}
       <Impostazioni />
     {:else if id === 'oggi'}
       <Oggi />
-    {:else if id === 'calendario'}
-      <Calendario />
     {:else if id === 'flow'}
       <Flow />
     {:else if id === 'allenamento'}
       <Allenamento />
     {:else if id === 'pianifica'}
-      <Pianifica />
+      <PianificaHome {peek} />
     {:else if id === 'discover'}
       <Discover />
     {:else if id === 'prova'}
@@ -70,11 +67,12 @@
       <!-- schermata vicina durante lo swipe: fissa, fuori dallo schermo, la sposta lib/screen-swipe.js -->
       <div class="peek" aria-hidden="true" inert>
         {#if DAWN_TOP.includes(peek)}<div class="over-dawn" aria-hidden="true"></div>{/if}
-        <div class="route">{@render screen(peek)}</div>
+        <div class="route">{@render screen(peek, true)}</div>
       </div>
     {/if}
   </div>
-  <TabBar current={$route} />
+  <!-- Flow è a tutto schermo: niente barra in basso (si torna con la freccia o lo swipe dal bordo sinistro) -->
+  {#if $route !== 'flow'}<TabBar current={$route} />{/if}
   {/if}
   <Toast />
   {#if $scrollDebug}<ScrollDebug />{/if}

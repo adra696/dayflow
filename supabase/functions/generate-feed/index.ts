@@ -21,6 +21,11 @@
 //    { mode: 'coach', text, model? } → Coach di Allenamenti (Gemini con strumenti, letture e
 //      scritture con il JWT dell'utente, quindi con le sue RLS): 200 { testo, azioni, messaggi, model }
 //      (limite MAX_COACH_PER_HOUR; 503 'dayflow-coach-off' se manca sql/06-coach.sql).
+//    { mode: 'flow', text, model?, lang, oggi, allenamenti, conversazione?, contesto } → Flow (nuova UI): stesso
+//      ciclo del Coach, con in più gli strumenti sulle giornate (impegni, compiti, abitudini, proposta della
+//      giornata, settimana) che NON scrivono nel database: diventano azioni che applica il client. Righe di
+//      coach_messages con la conversazione (SQL 09; senza colonna si va avanti senza). Limite MAX_COACH_PER_HOUR
+//      contato su kind 'flow'. Risposta come il Coach.
 //
 // Al mattino, per ogni utente: profilo dei gusti (se serve), notizie, poi le storie seguite
 // (feed_follows): le novità finiscono in feed_items con follow_id valorizzato.
@@ -94,6 +99,14 @@ const COACH_TEMPERATURE = 0.6;
 const COACH_SESSIONS_MAX = 60;   // sessioni restituite da storico_allenamenti
 const COACH_MOVE_DAYS = 7;       // sposta_allenamento: arrivo tra partenza + 1 e partenza + 7 (= MOVE_MAX_DAYS del client)
 const COACH_HISTORY_PREFILL = 120; // sposta_allenamento: sessioni lette per precompilare le serie ("ultima volta")
+// Flow (mode 'flow', strumenti sulle giornate: azioni applicate dal client)
+const FLOW_CONTEXT_CHARS = 16_000; // contesto della giornata mandato dal client, nella systemInstruction
+const FLOW_DAYS_AHEAD = 60;      // aggiungi_impegno / aggiungi_compito: da oggi a +60 giorni
+const FLOW_HABIT_PAST = 7;       // segna_abitudine: da oggi−7 a oggi
+const FLOW_TASKS_MAX = 7;        // compiti per giorno (= MAX_TASKS del client)
+const FLOW_ROW_ADD_MAX = 3;      // proponi_giornata: compiti nuovi
+const FLOW_ROWS_MAX = 8;         // proponi_giornata: righe
+const FLOW_ORA_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const TYPES = ['notizia', 'analisi', 'curiosita', 'da_tenere_docchio'] as const;
 const AREAS: Record<string, string> = {
@@ -158,6 +171,31 @@ COME RISPONDI:
 - Testo semplice: niente markdown pesante (niente titoli, grassetti o tabelle); al massimo elenchi con righe che iniziano con "- ".
 - Pesi in kg, ripetizioni come "kg×ripetizioni" (es. 60×8). Giorni della settimana: 1 = lunedì … 7 = domenica.`;
 
+// Istruzioni di Flow (mode 'flow'); data, lingua, note e contesto sono aggiunti da flowSystem().
+const FLOW_PROMPT = `Sei Flow, l'assistente di DayFlow: un'app per abitudini, compiti del giorno e calendario pensata per persone con ADHD. Parli con una sola persona, l'utente dell'app. Semplicità radicale, niente sensi di colpa, il minimo attrito.
+
+COSA FAI SULLE GIORNATE (gli strumenti non scrivono subito: l'app applica le modifiche e l'utente può annullarle per qualche secondo):
+- Un appuntamento, una visita, una scadenza con una data → aggiungi_impegno. Qualcosa da fare in una giornata, senza orario preciso → aggiungi_compito.
+- Impegno senza orario: mettilo "tutto il giorno" (ometti ora) e dillo nella risposta ("l'ho messo per tutto il giorno").
+- "Ho fatto X" → segna_abitudine con l'id dell'abitudine del CONTESTO. Se nessuna abitudine corrisponde, o ne corrispondono più di una, fai UNA domanda breve invece di indovinare. Saltare un'abitudine (stato saltata) vale solo per quelle settimanali.
+- Se una parola sembra sbagliata (dettatura, refuso), scegli il senso più ragionevole; se il dubbio cambia la data o la cosa da fare, chiedi.
+- Al massimo 3 compiti nuovi per volta: se l'utente ne elenca di più, aggiungi i più importanti e chiedi degli altri. Un giorno ha al massimo 7 compiti.
+- "Cosa faccio oggi?" o "oggi non ce la faccio" → proponi_giornata: poche righe concrete (spostare compiti a un altro giorno, saltare un'abitudine settimanale, spostare un impegno, aggiungere al massimo 3 compiti, spostare l'allenamento). L'utente spunta le righe e le applica lui: nella risposta spiega in una frase il senso della proposta, senza ripetere le righe.
+- "Com'è andata la settimana?" → i numeri li mostra l'app; tu chiami riepilogo_settimana con UN solo consiglio pratico e gentile, e nella risposta aggiungi al massimo una frase.
+- Usa gli id e i testi del CONTESTO (impegni, compiti, abitudini) quando ti riferisci a cose esistenti. Date sempre YYYY-MM-DD calcolate da OGGI.
+
+COME RISPONDI:
+- Nella lingua indicata sotto (LINGUA), in breve, tono caldo e diretto. Mai sensi di colpa, mai prediche: un giorno andato male è normale.
+- Testo semplice: niente titoli, grassetti o tabelle; al massimo elenchi con righe che iniziano con "- ".
+- Dopo le modifiche dì in poche parole cosa hai fatto (cosa, quale giorno).`;
+
+// Parte di Flow sugli allenamenti (solo con il modulo Allenamenti acceso): gli strumenti del Coach, tranne
+// sposta_allenamento, che in Flow è un'azione del client (sposta_allenamento_cliente).
+const FLOW_WORKOUT_PROMPT = `ALLENAMENTI:
+- Hai anche gli strumenti del personal trainer: storico_allenamenti, schede, cardio, proponi_scheda, modifica_scheda, archivia_scheda, registra_allenamento, registra_cardio, pianifica_cardio, elimina_allenamento e le note (leggi_note, salva_nota, aggiorna_nota, archivia_nota). Prima di proporre schede o carichi consulta storico e note; una scheda nuova entra come proposta.
+- Per spostare l'allenamento di un giorno usa sposta_allenamento_cliente (da oggi o da un giorno futuro, arrivo tra 1 e 7 giorni dopo; solo un allenamento non ancora iniziato). Vale solo quella volta.
+- elimina_allenamento solo se l'utente l'ha chiesto o confermato. Niente consigli medici.`;
+
 const DEFAULT_TOPICS: Topic[] = [
   { id: 'tech', label: 'Tech' }, { id: 'sport', label: 'Sport' },
   { id: 'crypto', label: 'Crypto' }, { id: 'scienza', label: 'Scienza' },
@@ -183,7 +221,11 @@ type Item = Record<string, any> & { title: string; title_key: string; published_
 type Follow = { id: string; topic_id: string; title: string; summary: string; url: string | null; created_at: string; checked_at: string | null; updates: number };
 type WebChunk = { uri: string; title: string };
 // deno-lint-ignore no-explicit-any
-type Body = { mode?: string; force?: boolean; topicId?: string; model?: string; stream?: boolean; request?: any; text?: unknown; voice?: unknown };
+type Body = {
+  mode?: string; force?: boolean; topicId?: string; model?: string; stream?: boolean; request?: any; text?: unknown; voice?: unknown;
+  // mode 'flow'
+  lang?: unknown; oggi?: unknown; allenamenti?: unknown; conversazione?: unknown; contesto?: unknown;
+};
 type Usage = { prompt: number; output: number; thinking: number; tool: number; total: number };
 
 const json = (data: unknown, status = 200) =>
@@ -214,13 +256,13 @@ Deno.serve(async req => {
   const { data: userData, error: authErr } = await admin.auth.getUser(token);
   const user = userData?.user;
   if (authErr || !user) return json({ error: { message: 'dayflow-auth' } }, 401);
-  const MODES = ['proxy', 'models', 'profile', 'tts', 'tts-voices', 'coach'];
+  const MODES = ['proxy', 'models', 'profile', 'tts', 'tts-voices', 'coach', 'flow'];
   const mode = typeof body.mode === 'string' && MODES.includes(body.mode) ? body.mode : 'more';
   if ((mode === 'tts' || mode === 'tts-voices') && !TTS_ON) return json({ error: { message: 'dayflow-tts-off' } }, 503);
   // tts-voices: niente limite orario (elenco in cache, nessun costo) e nessuna riga in feed_runs
   if (mode !== 'tts-voices') {
     const limit = mode === 'more' || mode === 'profile' ? MAX_MORE_PER_HOUR : mode === 'tts' ? MAX_TTS_PER_HOUR
-      : mode === 'coach' ? MAX_COACH_PER_HOUR : MAX_PROXY_PER_HOUR;
+      : mode === 'coach' || mode === 'flow' ? MAX_COACH_PER_HOUR : MAX_PROXY_PER_HOUR;
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await admin.from('feed_runs').select('id', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('kind', mode).gte('started_at', since);
@@ -230,6 +272,7 @@ Deno.serve(async req => {
     if (mode === 'tts') return await synthTts(admin, user.id, body);
     if (mode === 'tts-voices') return await ttsVoices();
     if (mode === 'coach') return await coachChat(admin, user.id, token, body);
+    if (mode === 'flow') return await flowChat(admin, user.id, token, body);
     if (mode === 'proxy') return await proxyGemini(admin, user.id, body);
     if (mode === 'models') return await listModels(admin, user.id);
     if (mode === 'profile') {
@@ -459,8 +502,26 @@ type CoachAction =
   | { tipo: 'scheda'; id: string; titolo: string; op: 'modificata' | 'archiviata' }
   | { tipo: 'allenamento'; id: string; data: string; titolo: string; op?: 'eliminato' }
   | { tipo: 'spostamento'; id: string; da: string; a: string; titolo: string }
-  | { tipo: 'cardio'; id: string; data: string; titolo: string; op: 'registrato' | 'previsto' };
-type CoachCtx = { db: SupabaseClient; userId: string; notes: CoachNote[]; azioni: CoachAction[]; proposals: number };
+  | { tipo: 'cardio'; id: string; data: string; titolo: string; op: 'registrato' | 'previsto' }
+  // Flow: azioni applicate dal client (nessuna scrittura qui)
+  | { tipo: 'impegno'; id: string; data: string; titolo: string; ora: string | null; durata: number; tuttoIlGiorno: boolean; tipoEvento: 'impegno' | 'scadenza' }
+  | { tipo: 'compito'; id: string; data: string; testo: string }
+  | { tipo: 'abitudine'; id: string; data: string; abitudine_id: string; nome: string; stato: 'fatta' | 'saltata' }
+  | { tipo: 'allenamento_sposta'; id: string; da: string; a: string; titolo: string }
+  | { tipo: 'proposta_giornata'; id: string; data: string; titolo: string; righe: FlowRiga[] }
+  | { tipo: 'settimana'; id: string; consiglio: string };
+type FlowRiga =
+  | { op: 'compito_aggiungi'; data: string; testo: string }
+  | { op: 'compito_sposta'; da: string; a: string; testo: string }
+  | { op: 'abitudine_salta'; data: string; abitudine_id: string; nome: string }
+  | { op: 'impegno_sposta'; evento_id: string; da: string; a: string; ora: string | null }
+  | { op: 'allenamento_sposta'; da: string; a: string; titolo: string };
+// Contesto della giornata mandato dal client (buildFlowContext in app/src/lib/flow-actions.js), ridotto a ciò che
+// serve per validare: abitudini, compiti per giorno, id degli impegni per giorno; added = compiti già aggiunti
+// in questo messaggio.
+type FlowHabit = { id: string; nome: string; freq: string };
+type FlowCtx = { habits: FlowHabit[]; tasks: Map<string, number>; events: Map<string, Set<string>>; added: Map<string, number> };
+type CoachCtx = { db: SupabaseClient; userId: string; notes: CoachNote[]; azioni: CoachAction[]; proposals: number; flow?: FlowCtx };
 const COACH_WRITE_TOOLS = new Set(['proponi_scheda', 'salva_nota', 'aggiorna_nota', 'archivia_nota',
   'modifica_scheda', 'archivia_scheda', 'registra_allenamento', 'registra_cardio', 'pianifica_cardio',
   'sposta_allenamento', 'elimina_allenamento']);
@@ -665,6 +726,84 @@ const COACH_TOOLS = [{ functionDeclarations: [
   },
 ] }];
 
+// Strumenti di Flow sulle giornate (non scrivono: diventano azioni del client, vedi flowRunTool).
+const FLOW_DAY_DECLS = [
+  {
+    name: 'aggiungi_impegno',
+    description: 'Aggiunge al calendario un impegno o una scadenza di un giorno (da oggi a +60 giorni). Senza ora = tutto il giorno.',
+    parameters: { type: 'OBJECT', properties: {
+      data: { type: 'STRING', description: 'Giorno, YYYY-MM-DD.' },
+      titolo: { type: 'STRING', description: 'Titolo breve, massimo 120 caratteri.' },
+      ora: { type: 'STRING', description: 'Ora di inizio HH:MM (24 ore). Ometti se non è stata detta.' },
+      durata: { type: 'INTEGER', description: 'Durata in minuti, da 5 a 1440 (default 60).' },
+      scadenza: { type: 'BOOLEAN', description: 'true se è una scadenza (consegna, pagamento) e non un appuntamento.' },
+    }, required: ['data', 'titolo'] },
+  },
+  {
+    name: 'aggiungi_compito',
+    description: 'Aggiunge un compito alla lista di un giorno (da oggi a +60 giorni; massimo 7 compiti per giorno).',
+    parameters: { type: 'OBJECT', properties: {
+      data: { type: 'STRING', description: 'Giorno, YYYY-MM-DD.' },
+      testo: { type: 'STRING', description: 'Il compito, breve, massimo 120 caratteri.' },
+    }, required: ['data', 'testo'] },
+  },
+  {
+    name: 'segna_abitudine',
+    description: "Segna un'abitudine del CONTESTO come fatta, o come saltata (solo abitudini settimanali), in un giorno da oggi−7 a oggi.",
+    parameters: { type: 'OBJECT', properties: {
+      data: { type: 'STRING', description: 'Giorno, YYYY-MM-DD.' },
+      abitudine_id: { type: 'STRING', description: "Id dell'abitudine, dal CONTESTO." },
+      stato: { type: 'STRING', enum: ['fatta', 'saltata'], description: 'fatta (default) o saltata.' },
+    }, required: ['data', 'abitudine_id'] },
+  },
+  {
+    name: 'proponi_giornata',
+    description: "Propone come alleggerire o organizzare una giornata: righe che l'utente spunta e applica. Massimo 8 righe, massimo 3 compiti nuovi.",
+    parameters: { type: 'OBJECT', properties: {
+      data: { type: 'STRING', description: 'Giorno della proposta, YYYY-MM-DD.' },
+      titolo: { type: 'STRING', description: 'Titolo breve della proposta (es. "Giornata più leggera").' },
+      righe: { type: 'ARRAY', description: 'Da 1 a 8 righe.', items: { type: 'OBJECT', properties: {
+        op: { type: 'STRING', enum: ['compito_aggiungi', 'compito_sposta', 'abitudine_salta', 'impegno_sposta', 'allenamento_sposta'] },
+        data: { type: 'STRING', description: 'compito_aggiungi, abitudine_salta: giorno YYYY-MM-DD.' },
+        da: { type: 'STRING', description: 'compito_sposta, impegno_sposta, allenamento_sposta: giorno di partenza.' },
+        a: { type: 'STRING', description: 'compito_sposta, impegno_sposta, allenamento_sposta: giorno di arrivo.' },
+        testo: { type: 'STRING', description: 'compito_aggiungi: il compito nuovo; compito_sposta: il testo del compito esistente.' },
+        abitudine_id: { type: 'STRING', description: 'abitudine_salta: id dal CONTESTO (solo settimanali).' },
+        evento_id: { type: 'STRING', description: "impegno_sposta: id dell'impegno dal CONTESTO." },
+        ora: { type: 'STRING', description: 'impegno_sposta: nuova ora HH:MM, se cambia.' },
+        titolo: { type: 'STRING', description: 'allenamento_sposta: nome della scheda.' },
+      }, required: ['op'] } },
+    }, required: ['data', 'titolo', 'righe'] },
+  },
+  {
+    name: 'riepilogo_settimana',
+    description: "Mostra all'utente i numeri della sua settimana (li calcola l'app) con UN consiglio pratico e gentile.",
+    parameters: { type: 'OBJECT', properties: {
+      consiglio: { type: 'STRING', description: 'Un solo consiglio, massimo 300 caratteri.' },
+    }, required: ['consiglio'] },
+  },
+];
+const FLOW_MOVE_DECL = {
+  name: 'sposta_allenamento_cliente',
+  description: "Sposta l'allenamento di un giorno (oggi o futuro, non ancora iniziato) a un altro giorno tra 1 e 7 giorni dopo, solo per quella volta.",
+  parameters: { type: 'OBJECT', properties: {
+    da: { type: 'STRING', description: 'Giorno di partenza, YYYY-MM-DD.' },
+    a: { type: 'STRING', description: 'Giorno di arrivo, YYYY-MM-DD.' },
+    titolo: { type: 'STRING', description: 'Nome della scheda, se lo conosci.' },
+  }, required: ['da', 'a'] },
+};
+const FLOW_DAY_TOOLS = new Set([...FLOW_DAY_DECLS.map(d => d.name), FLOW_MOVE_DECL.name]);
+// Allenamenti accesi: anche gli strumenti del Coach, tranne sposta_allenamento (in Flow lo sposta il client).
+function flowTools(allenamenti: boolean) {
+  const decls: unknown[] = [...FLOW_DAY_DECLS];
+  if (allenamenti) {
+    // deno-lint-ignore no-explicit-any
+    const coach = (COACH_TOOLS[0].functionDeclarations as any[]).filter(d => d.name !== 'sposta_allenamento');
+    decls.push(...coach, FLOW_MOVE_DECL);
+  }
+  return [{ functionDeclarations: decls }];
+}
+
 // ── validazione schede: tenere allineato a js/allenamenti-data.js ──
 // (PLAN_LIMITS, normalizePlan, validatePlan e le loro funzioni di supporto: la funzione non può
 // importare file del repo. Stesso formato di esercizi e stessi id "e1", "e2"… del client.)
@@ -834,11 +973,21 @@ function coachClient(token: string) {
 }
 
 // Cronologia (ultime COACH_HISTORY battute, in ordine) e note attive. CoachOff se manca lo SQL 06.
-async function coachLoadContext(db: SupabaseClient) {
-  const [msgs, notes] = await Promise.all([
-    db.from('coach_messages').select('ruolo, testo, created_at').order('created_at', { ascending: false }).limit(COACH_HISTORY),
+// conv (solo Flow): undefined = tutte le righe (Coach); uuid = quella conversazione; null = righe senza
+// conversazione. Senza la colonna (SQL 09, 42703) si rilegge senza filtro e convOk = false. Va controllato prima
+// di isMissingTable, che per "column … does not exist" direbbe tabella mancante.
+async function coachLoadContext(db: SupabaseClient, conv?: string | null) {
+  const readMsgs = (filtered: boolean) => {
+    let q = db.from('coach_messages').select('ruolo, testo, created_at');
+    if (filtered) q = conv ? q.eq('conversazione', conv) : q.is('conversazione', null);
+    return q.order('created_at', { ascending: false }).limit(COACH_HISTORY);
+  };
+  let convOk = conv !== undefined;
+  let [msgs, notes] = await Promise.all([
+    readMsgs(convOk),
     db.from('coach_notes').select('id, ambito, titolo, testo').eq('archiviata', false).order('updated_at', { ascending: false }).limit(COACH_NOTES_MAX),
   ]);
+  if (convOk && isMissingColumn(msgs.error, 'conversazione')) { convOk = false; msgs = await readMsgs(false); }
   for (const r of [msgs, notes]) {
     if (isMissingTable(r.error)) throw new CoachOff('dayflow-coach-off');
     if (r.error) throw new Error('coach: ' + r.error.message);
@@ -848,7 +997,7 @@ async function coachLoadContext(db: SupabaseClient) {
     // deno-lint-ignore no-explicit-any
     .map((r: any) => ({ role: r.ruolo === 'coach' ? 'model' : 'user', parts: [{ text: r.testo as string }] }));
   while (history.length && history[0].role === 'model') history.shift(); // la conversazione parte dall'utente
-  return { history, notes: (notes.data ?? []) as CoachNote[] };
+  return { history, notes: (notes.data ?? []) as CoachNote[], convOk };
 }
 
 function coachSystem(notes: CoachNote[]) {
@@ -865,6 +1014,45 @@ OGGI: ${romeToday()} (${day.iso}, giorno ${day.weekday} della settimana).
 
 NOTE SALVATE SULL'UTENTE (attive, più recenti prima; l'id è tra parentesi quadre):
 ${list}`;
+}
+
+function flowSystem(notes: CoachNote[], body: Body, allenamenti: boolean) {
+  const day = romeDay();
+  const lang = typeof body.lang === 'string' && /^[a-z]{2}$/.test(body.lang) ? body.lang : 'it';
+  const list = notes.length
+    ? notes.map(n => `- [${n.id}] (${n.ambito}) ${n.titolo}: ${clean(n.testo, COACH_NOTE_PROMPT_CHARS)}`).join('\n')
+    : '(nessuna nota salvata)';
+  let ctx = '{}';
+  try { ctx = JSON.stringify(body.contesto ?? {}) ?? '{}'; } catch { /* contesto non serializzabile */ }
+  if (ctx.length > FLOW_CONTEXT_CHARS) ctx = ctx.slice(0, FLOW_CONTEXT_CHARS) + '…(tagliato)';
+  return `${FLOW_PROMPT}
+${allenamenti ? '\n' + FLOW_WORKOUT_PROMPT + '\n' : ''}
+OGGI: ${romeToday()} (${day.iso}, giorno ${day.weekday} della settimana).
+LINGUA: ${lang} (${lang === 'it' ? 'italiano' : lang === 'en' ? 'English' : lang}): scrivi in questa lingua la risposta e ogni testo che l'utente vedrà (titoli di impegni e compiti, righe delle proposte).
+
+NOTE SALVATE SULL'UTENTE (attive, più recenti prima; l'id è tra parentesi quadre):
+${list}
+
+CONTESTO (JSON): giorni da ieri a +7 (oggi sempre, gli altri solo se hanno qualcosa), abitudini attive, i 7 giorni passati.
+${ctx}`;
+}
+
+// Contesto del client → FlowCtx. Tutto opzionale: un contesto mancante o strano dà liste vuote.
+function flowCtxOf(raw: unknown): FlowCtx {
+  const out: FlowCtx = { habits: [], tasks: new Map(), events: new Map(), added: new Map() };
+  if (!wkIsObj(raw)) return out;
+  for (const h of Array.isArray(raw.abitudini) ? raw.abitudini : []) {
+    if (wkIsObj(h) && typeof h.id === 'string' && h.id) out.habits.push({ id: h.id, nome: clean(h.nome, 120), freq: String(h.freq ?? '') });
+  }
+  for (const g of Array.isArray(raw.giorni) ? raw.giorni : []) {
+    if (!wkIsObj(g)) continue;
+    const ds = coachDs(g.data);
+    if (!ds) continue;
+    out.tasks.set(ds, Array.isArray(g.compiti) ? g.compiti.length : 0);
+    // deno-lint-ignore no-explicit-any
+    out.events.set(ds, new Set((Array.isArray(g.impegni) ? g.impegni : []).filter(wkIsObj).map((e: any) => String(e.id ?? ''))));
+  }
+  return out;
 }
 
 // ── strumenti ──
@@ -897,6 +1085,121 @@ async function coachRunTool(ctx: CoachCtx, name: string, args: Record<string, an
     return { errore: String((e as Error)?.message ?? e).slice(0, 300) };
   }
 }
+// Flow: strumenti sulle giornate (validati sul contesto, nessuna scrittura: un'azione con id per il client) e,
+// per tutti gli altri nomi, quelli del Coach.
+// deno-lint-ignore no-explicit-any
+async function flowRunTool(ctx: CoachCtx, name: string, args: Record<string, any>): Promise<unknown> {
+  if (!FLOW_DAY_TOOLS.has(name)) return await coachRunTool(ctx, name, args);
+  if (ctx.azioni.length >= COACH_MAX_WRITES) {
+    return { errore: `Limite di ${COACH_MAX_WRITES} modifiche per messaggio raggiunto: riassumi quello che hai fatto e chiedi all'utente di continuare in un nuovo messaggio.` };
+  }
+  const f = ctx.flow ?? flowCtxOf(null);
+  const id = crypto.randomUUID();
+  const inRange = (ds: string, from: number, to: number) => { const n = daysFromToday(ds); return n >= from && n <= to; };
+  switch (name) {
+    case 'aggiungi_impegno': {
+      const data = coachDs(args.data), titolo = clean(args.titolo, 120);
+      if (!data || !inRange(data, 0, FLOW_DAYS_AHEAD)) return { errore: `data non valida: serve un giorno tra oggi e +${FLOW_DAYS_AHEAD} (YYYY-MM-DD)` };
+      if (!titolo) return { errore: 'titolo mancante' };
+      const o = typeof args.ora === 'string' && FLOW_ORA_RE.test(args.ora.trim()) ? args.ora.trim() : null;
+      const d = Math.round(wkParseNum(args.durata));
+      const durata = Number.isFinite(d) ? wkClamp(d, 5, 1440) : 60;
+      ctx.azioni.push({ tipo: 'impegno', id, data, titolo, ora: o, durata, tuttoIlGiorno: !o, tipoEvento: args.scadenza === true ? 'scadenza' : 'impegno' });
+      return { ok: true, data, tutto_il_giorno: !o };
+    }
+    case 'aggiungi_compito': {
+      const data = coachDs(args.data), testo = clean(args.testo, 120);
+      if (!data || !inRange(data, 0, FLOW_DAYS_AHEAD)) return { errore: `data non valida: serve un giorno tra oggi e +${FLOW_DAYS_AHEAD} (YYYY-MM-DD)` };
+      if (!testo) return { errore: 'testo mancante' };
+      const n = (f.tasks.get(data) ?? 0) + (f.added.get(data) ?? 0);
+      if (n >= FLOW_TASKS_MAX) return { errore: `il ${data} ha già ${FLOW_TASKS_MAX} compiti: chiedi all'utente quale togliere o proponi un altro giorno` };
+      f.added.set(data, (f.added.get(data) ?? 0) + 1);
+      ctx.azioni.push({ tipo: 'compito', id, data, testo });
+      return { ok: true, data };
+    }
+    case 'segna_abitudine': {
+      const data = coachDs(args.data);
+      if (!data || !inRange(data, -FLOW_HABIT_PAST, 0)) return { errore: `data non valida: serve un giorno tra oggi−${FLOW_HABIT_PAST} e oggi` };
+      const h = f.habits.find(x => x.id === String(args.abitudine_id ?? ''));
+      if (!h) return { errore: "abitudine sconosciuta: usa un id del CONTESTO, o chiedi all'utente quale intende" };
+      const stato = args.stato === 'saltata' ? 'saltata' : 'fatta';
+      if (stato === 'saltata' && h.freq !== 'settimanale') return { errore: 'si possono saltare solo le abitudini settimanali' };
+      ctx.azioni.push({ tipo: 'abitudine', id, data, abitudine_id: h.id, nome: h.nome, stato });
+      return { ok: true, data, abitudine: h.nome, stato };
+    }
+    case 'proponi_giornata': {
+      const data = coachDs(args.data);
+      if (!data || !inRange(data, -1, FLOW_DAYS_AHEAD)) return { errore: 'data non valida (YYYY-MM-DD, da ieri in poi)' };
+      const righe: FlowRiga[] = [], scartate: string[] = [];
+      let added = 0;
+      for (const r of Array.isArray(args.righe) ? args.righe : []) {
+        if (righe.length >= FLOW_ROWS_MAX) { scartate.push(`oltre le ${FLOW_ROWS_MAX} righe`); break; }
+        const row = flowRow(r, f);
+        if (typeof row === 'string') { scartate.push(row); continue; }
+        if (row.op === 'compito_aggiungi' && ++added > FLOW_ROW_ADD_MAX) { scartate.push(`oltre i ${FLOW_ROW_ADD_MAX} compiti nuovi`); continue; }
+        righe.push(row);
+      }
+      if (!righe.length) return { errore: 'nessuna riga valida: ' + (scartate.join('; ') || 'righe mancanti') };
+      ctx.azioni.push({ tipo: 'proposta_giornata', id, data, titolo: clean(args.titolo, 120) || 'Proposta per la giornata', righe });
+      return { ok: true, righe: righe.length, ...(scartate.length ? { scartate } : {}) };
+    }
+    case 'riepilogo_settimana': {
+      const consiglio = clean(args.consiglio, 300);
+      if (!consiglio) return { errore: 'consiglio mancante' };
+      ctx.azioni.push({ tipo: 'settimana', id, consiglio });
+      return { ok: true };
+    }
+    case 'sposta_allenamento_cliente': {
+      const da = coachDs(args.da), a = coachDs(args.a);
+      if (!da || !a) return { errore: 'date non valide (YYYY-MM-DD)' };
+      if (daysFromToday(da) < 0) return { errore: 'non si sposta un allenamento passato' };
+      const gap = daysFromToday(a) - daysFromToday(da);
+      if (gap < 1 || gap > COACH_MOVE_DAYS) return { errore: `il giorno di arrivo deve essere tra 1 e ${COACH_MOVE_DAYS} giorni dopo la partenza` };
+      ctx.azioni.push({ tipo: 'allenamento_sposta', id, da, a, titolo: clean(args.titolo, 120) });
+      return { ok: true, nota: "lo sposta l'app: se l'allenamento è già iniziato o il giorno non va bene, l'utente lo vedrà sulla card" };
+    }
+  }
+  return { errore: `Strumento sconosciuto: ${name}` };
+}
+// Riga di proponi_giornata ripulita, o il motivo per cui è scartata (rimandato a Gemini).
+function flowRow(r: unknown, f: FlowCtx): FlowRiga | string {
+  if (!wkIsObj(r)) return 'riga non valida';
+  switch (r.op) {
+    case 'compito_aggiungi': {
+      const data = coachDs(r.data), testo = clean(r.testo, 120);
+      if (!data || daysFromToday(data) < 0 || !testo) return 'compito_aggiungi: data o testo non validi';
+      return { op: 'compito_aggiungi', data, testo };
+    }
+    case 'compito_sposta': {
+      const da = coachDs(r.da), a = coachDs(r.a), testo = clean(r.testo, 120);
+      if (!da || !a || da === a || daysFromToday(a) < 0 || !testo) return 'compito_sposta: date o testo non validi';
+      return { op: 'compito_sposta', da, a, testo };
+    }
+    case 'abitudine_salta': {
+      const data = coachDs(r.data);
+      const h = f.habits.find(y => y.id === String(r.abitudine_id ?? ''));
+      if (!data || !h || h.freq !== 'settimanale') return "abitudine_salta: serve un'abitudine settimanale del CONTESTO";
+      return { op: 'abitudine_salta', data, abitudine_id: h.id, nome: h.nome };
+    }
+    case 'impegno_sposta': {
+      const da = coachDs(r.da), a = coachDs(r.a), evento_id = String(r.evento_id ?? '');
+      if (!da || !a || daysFromToday(a) < 0 || !evento_id) return 'impegno_sposta: date o id non validi';
+      const ev = f.events.get(da);
+      if (ev && !ev.has(evento_id)) return 'impegno_sposta: impegno non trovato nel CONTESTO';
+      const ora = typeof r.ora === 'string' && FLOW_ORA_RE.test(r.ora.trim()) ? r.ora.trim() : null;
+      return { op: 'impegno_sposta', evento_id, da, a, ora };
+    }
+    case 'allenamento_sposta': {
+      const da = coachDs(r.da), a = coachDs(r.a);
+      if (!da || !a || daysFromToday(da) < 0) return 'allenamento_sposta: date non valide';
+      const gap = daysFromToday(a) - daysFromToday(da);
+      if (gap < 1 || gap > COACH_MOVE_DAYS) return `allenamento_sposta: arrivo tra 1 e ${COACH_MOVE_DAYS} giorni dopo`;
+      return { op: 'allenamento_sposta', da, a, titolo: clean(r.titolo, 120) };
+    }
+  }
+  return 'operazione sconosciuta';
+}
+
 function dbError(err: { code?: string; message?: string }) {
   return { errore: isMissingTable(err) ? 'Tabella non disponibile: la funzione non è ancora configurata nel database' : 'Errore del database: ' + clean(err.message, 200) };
 }
@@ -1416,13 +1719,13 @@ async function toolArchiviaNota(ctx: CoachCtx, args: Record<string, any>) {
 // GEMINI_THINKING=model) → 8192, perché i token di ragionamento contano nel limite.
 // Gemini 3 usa la temperatura di default (1.0): Google sconsiglia di abbassarla.
 // final = true → toolConfig NONE: solo testo.
-function coachRequest(m: string, system: string, contents: unknown[], final: boolean) {
+function coachRequest(m: string, system: string, contents: unknown[], final: boolean, tools: unknown = COACH_TOOLS) {
   const tc = thinkingConfig(m);
   const thinkingOff = !!tc && 'thinkingBudget' in tc && tc.thinkingBudget === 0;
   const gc: Record<string, unknown> = { maxOutputTokens: thinkingOff ? 2048 : 8192 };
   if (!m.toLowerCase().startsWith('gemini-3')) gc.temperature = COACH_TEMPERATURE;
   if (tc) gc.thinkingConfig = tc;
-  const req: Record<string, unknown> = { systemInstruction: { parts: [{ text: system }] }, contents, tools: COACH_TOOLS, generationConfig: gc };
+  const req: Record<string, unknown> = { systemInstruction: { parts: [{ text: system }] }, contents, tools, generationConfig: gc };
   if (final) req.toolConfig = { functionCallingConfig: { mode: 'NONE' } };
   return { url: `${API}models/${encodeURIComponent(m)}:generateContent`, body: JSON.stringify(req) };
 }
@@ -1431,11 +1734,11 @@ function coachRequest(m: string, system: string, contents: unknown[], final: boo
 type CoachTurn = { ok: true; model: string; content: any; finish: string } | { ok: false; model: string; status: number; message: string };
 // Una chiamata (un nuovo tentativo dopo 2 s su 429/5xx/rete, se c'è tempo). Il contenuto del modello
 // è restituito così com'è: va rimandato invariato nel giro dopo (thoughtSignature di Gemini 3).
-async function coachCall(requested: string, system: string, contents: unknown[], final: boolean, usage: Usage, deadline: number): Promise<CoachTurn> {
+async function coachCall(requested: string, system: string, contents: unknown[], final: boolean, usage: Usage, deadline: number, tools: unknown = COACH_TOOLS): Promise<CoachTurn> {
   for (let attempt = 0; ; attempt++) {
     let res: Response, model = requested;
     try {
-      ({ res, model } = await callGemini(requested, m => coachRequest(m, system, contents, final), COACH_CALL_TIMEOUT));
+      ({ res, model } = await callGemini(requested, m => coachRequest(m, system, contents, final, tools), COACH_CALL_TIMEOUT));
     } catch (e) {
       const timeout = (e as Error)?.name === 'TimeoutError';
       if (attempt === 0 && !timeout && Date.now() < deadline) { await sleep(2000); continue; }
@@ -1467,11 +1770,42 @@ function coachFallbackText(azioni: CoachAction[]) {
       case 'allenamento': return `- allenamento ${a.op === 'eliminato' ? 'eliminato' : 'registrato'} il ${a.data}`;
       case 'spostamento': return `- allenamento «${a.titolo}» spostato dal ${a.da} al ${a.a}`;
       case 'cardio': return `- cardio «${a.titolo}» ${a.op === 'previsto' ? 'pianificato' : 'registrato'} il ${a.data}`;
+      case 'impegno': return `- «${a.titolo}» in calendario il ${a.data}${a.ora ? ' alle ' + a.ora : ' (tutto il giorno)'}`;
+      case 'compito': return `- compito «${a.testo}» il ${a.data}`;
+      case 'abitudine': return `- «${a.nome}» ${a.stato} il ${a.data}`;
+      case 'allenamento_sposta': return `- allenamento${a.titolo ? ' «' + a.titolo + '»' : ''} dal ${a.da} al ${a.a}`;
+      case 'proposta_giornata': return `- proposta «${a.titolo}»: scegli le righe da applicare`;
+      case 'settimana': return `- ${a.consiglio}`;
     }
   }).join('\n');
 }
 
-async function coachChat(admin: SupabaseClient, userId: string, token: string, body: Body) {
+function coachChat(admin: SupabaseClient, userId: string, token: string, body: Body) {
+  return agentChat(admin, userId, token, body, {
+    kind: 'coach', conv: undefined, tools: COACH_TOOLS, system: notes => coachSystem(notes), runTool: coachRunTool,
+  });
+}
+// Flow: conversazione = uuid valido, altrimenti null (= le righe di prima); allenamenti solo se il client li ha accesi.
+function flowChat(admin: SupabaseClient, userId: string, token: string, body: Body) {
+  const conv = typeof body.conversazione === 'string' && UUID_RE.test(body.conversazione) ? body.conversazione : null;
+  const allenamenti = body.allenamenti !== false;
+  return agentChat(admin, userId, token, body, {
+    kind: 'flow', conv, tools: flowTools(allenamenti), flow: flowCtxOf(body.contesto),
+    system: notes => flowSystem(notes, body, allenamenti), runTool: flowRunTool,
+  });
+}
+
+type AgentOpts = {
+  kind: 'coach' | 'flow';
+  conv: string | null | undefined; // undefined = niente colonna conversazione (Coach)
+  tools: unknown;
+  flow?: FlowCtx;
+  system: (notes: CoachNote[]) => string;
+  // deno-lint-ignore no-explicit-any
+  runTool: (ctx: CoachCtx, name: string, args: Record<string, any>) => Promise<unknown>;
+};
+// Ciclo comune di Coach e Flow: cronologia + note, giri di strumenti, salvataggio dei due messaggi, risposta.
+async function agentChat(admin: SupabaseClient, userId: string, token: string, body: Body, opts: AgentOpts) {
   const t0 = Date.now();
   const arrivedAt = new Date(t0).toISOString();
   const text = typeof body.text === 'string' ? body.text.trim() : '';
@@ -1482,13 +1816,13 @@ async function coachChat(admin: SupabaseClient, userId: string, token: string, b
   const db = coachClient(token);
 
   let ctxData: Awaited<ReturnType<typeof coachLoadContext>>;
-  try { ctxData = await coachLoadContext(db); }
+  try { ctxData = await coachLoadContext(db, opts.conv); }
   catch (e) {
     if (e instanceof CoachOff) return json({ error: { message: 'dayflow-coach-off' } }, 503);
     throw e;
   }
-  const ctx: CoachCtx = { db, userId, notes: ctxData.notes, azioni: [], proposals: 0 };
-  const system = coachSystem(ctx.notes);
+  const ctx: CoachCtx = { db, userId, notes: ctxData.notes, azioni: [], proposals: 0, ...(opts.flow ? { flow: opts.flow } : {}) };
+  const system = opts.system(ctx.notes);
   const contents: unknown[] = [...ctxData.history, { role: 'user', parts: [{ text }] }];
   const usage: Usage = { prompt: 0, output: 0, thinking: 0, tool: 0, total: 0 };
   const toolsUsed: string[] = [];
@@ -1497,13 +1831,13 @@ async function coachChat(admin: SupabaseClient, userId: string, token: string, b
 
   const log = (ok: boolean, extra: Record<string, unknown>) =>
     EdgeRuntime.waitUntil(Promise.resolve(admin.from('feed_runs').insert({
-      user_id: userId, kind: 'coach', ms: Date.now() - t0, ok, inserted: 0,
+      user_id: userId, kind: opts.kind, ms: Date.now() - t0, ok, inserted: 0,
       detail: { model, ...(model !== requested ? { requested } : {}), rounds, tools: toolsUsed, usage, ...extra },
     })));
 
   for (;;) {
     const final = rounds >= COACH_MAX_ROUNDS || Date.now() > deadline;
-    const turn = await coachCall(model, system, contents, final, usage, deadline);
+    const turn = await coachCall(model, system, contents, final, usage, deadline, opts.tools);
     rounds++;
     model = turn.model;
     if (!turn.ok) {
@@ -1523,7 +1857,7 @@ async function coachChat(admin: SupabaseClient, userId: string, token: string, b
     for (const p of calls) {
       const fc = p.functionCall;
       toolsUsed.push(String(fc.name));
-      const result = await coachRunTool(ctx, String(fc.name), wkIsObj(fc.args) ? fc.args : {});
+      const result = await opts.runTool(ctx, String(fc.name), wkIsObj(fc.args) ? fc.args : {});
       responses.push({ functionResponse: { name: fc.name, response: { result }, ...(fc.id ? { id: fc.id } : {}) } });
     }
     contents.push({ role: 'user', parts: responses });
@@ -1532,11 +1866,15 @@ async function coachChat(admin: SupabaseClient, userId: string, token: string, b
   const testo = (reply || coachFallbackText(ctx.azioni)).slice(0, 8000);
   // Due istanti distinti: con il default now() (ora della transazione) sarebbero uguali.
   const coachAt = new Date(Math.max(Date.now(), t0 + 1)).toISOString();
-  const rows = [
+  const rows: Record<string, unknown>[] = [
     { ruolo: 'utente', testo: text, azioni: [], created_at: arrivedAt },
     { ruolo: 'coach', testo, azioni: ctx.azioni, created_at: coachAt },
   ];
-  const { data: saved, error: saveErr } = await db.from('coach_messages').insert(rows).select('id, ruolo, testo, azioni, created_at');
+  // Flow con la colonna (SQL 09) e una conversazione: le due righe la portano; senza colonna si salva senza.
+  const withConv = ctxData.convOk && !!opts.conv;
+  const insert = (rs: Record<string, unknown>[]) => db.from('coach_messages').insert(rs).select('id, ruolo, testo, azioni, created_at');
+  let { data: saved, error: saveErr } = await insert(withConv ? rows.map(r => ({ ...r, conversazione: opts.conv })) : rows);
+  if (withConv && isMissingColumn(saveErr, 'conversazione')) ({ data: saved, error: saveErr } = await insert(rows));
   if (saveErr) console.error('coach_messages', saveErr.message);
   // Se il salvataggio fallisce la risposta arriva comunque (gli strumenti hanno già scritto): righe senza id.
   // deno-lint-ignore no-explicit-any

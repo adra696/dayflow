@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · tendina agenda → mese</title>
+<style>
+  :root {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: var(--sans); background: #e9dfd5; color: var(--ink); padding: 24px; display: flex; gap: 32px; flex-wrap: wrap; }
+  .side { max-width: 320px; font-size: 14px; color: var(--ink2); line-height: 1.5; }
+  .side h1 { font-size: 20px; color: var(--ink); margin-bottom: 8px; }
+  .side input { width: 100%; margin-top: 14px; }
+  .phone { width: 340px; height: 700px; border-radius: 44px; background: var(--paper); position: relative; overflow: hidden;
+    box-shadow: 0 0 0 10px #1d1714, 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; }
+  .band { background: var(--sky); padding: 52px 20px 8px; color: #8a5f48; touch-action: none; cursor: grab; flex: none; user-select: none; }
+  .band b.t { display: block; font-size: 26px; color: var(--ink); }
+  .seg { display: flex; background: rgba(255,255,255,.45); border-radius: 12px; padding: 3px; margin-top: 10px; }
+  .seg span { flex: 1; text-align: center; font-size: 13px; padding: 7px 0; border-radius: 9px; color: var(--ink2); }
+  .seg span.on { background: var(--paper); color: var(--ink); font-weight: 600; }
+  .dow { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; padding-top: 12px; }
+  .mwin { overflow: hidden; position: relative; }
+  .mgrid { display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 44px; text-align: center; }
+  .mgrid div { display: grid; place-items: center; position: relative; }
+  .mgrid b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 14px; color: var(--ink); background: rgba(255,255,255,.45); }
+  .mgrid .out b { opacity: .35; }
+  .mgrid .sel b { box-shadow: inset 0 0 0 2px var(--acc); color: var(--acc); }
+  .mgrid .has::after { content: ''; position: absolute; bottom: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
+  .grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(138,95,72,.45); margin: 8px auto 0; }
+  .body { position: relative; flex: 1; overflow: hidden; }
+  .hours { position: absolute; inset: 0 16px; }
+  .hours div { height: 50px; border-top: 1px solid var(--line); font-size: 10.5px; color: var(--ink3); padding-top: 2px; }
+  .lhead { position: absolute; left: 20px; top: 12px; font-size: 11px; color: var(--ink3); text-transform: uppercase; letter-spacing: .08em; }
+  .ev { position: absolute; border-radius: 10px; padding: 0 10px; font-size: 13px; background: var(--acc-soft); border-left: 3px solid var(--acc);
+    display: flex; align-items: center; overflow: hidden; white-space: nowrap; }
+  .ev.g { background: #dde8d7; border-left-color: #5a7d57; }
+  .anim, .anim * { transition: all .32s cubic-bezier(.2,.8,.2,1); }
+</style>
+</head>
+<body>
+<div class="side">
+  <h1>Tendina: agenda → mese</h1>
+  <p>Trascina giù la fascia (o usa il cursore). All'inizio: settimana + agenda con le ore. Tirando: la fascia si apre sul mese, le linee delle ore svaniscono e i blocchi colorati si compattano in una lista sotto. Al rilascio si ferma aperta o chiusa.</p>
+  <input type="range" min="0" max="1" step="0.01" value="0" id="r" aria-label="Apertura tendina">
+</div>
+
+<div class="phone" id="ph">
+  <div class="band" id="band">
+    <small id="sub">Dicembre 2026</small><b class="t" id="ttl">Sabato 5</b>
+    <div class="seg"><span>Rito</span><span class="on">Calendario</span></div>
+    <div class="dow"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="mwin" id="mwin"><div class="mgrid" id="mg"></div></div>
+    <div class="grab"></div>
+  </div>
+  <div class="body">
+    <div class="hours" id="hours"></div>
+    <div class="lhead" id="lhead">Sabato 5 · 3 impegni</div>
+    <div id="evs"></div>
+  </div>
+</div>
+
+<script>
+  const ROW = 44, ROWS = 5, SEL_ROW = 0;
+  const evDays = [2, 5, 9, 12, 13, 18, 22, 24, 30];
+  let cells = '<div class="out"><b>30</b></div>';
+  for (let d = 1; d <= 31; d++) cells += `<div class="${d === 5 ? 'sel ' : ''}${evDays.includes(d) ? 'has' : ''}"><b>${d}</b></div>`;
+  for (let d = 1; d <= 3; d++) cells += `<div class="out"><b>${d}</b></div>`;
+  mg.innerHTML = cells;
+  hours.innerHTML = [9,10,11,12,13,14,15].map(h => `<div>${h}:00</div>`).join('');
+  const EV = [
+    { h: 10, d: 1, t: 'Call lavoro' },
+    { h: 12, d: 1.5, t: 'Pranzo con Sara', g: 1 },
+    { h: 14, d: 1, t: 'Palestra' },
+  ];
+  evs.innerHTML = EV.map(e => `<div class="ev ${e.g ? 'g' : ''}">${String(e.h).padStart(2,'0')}:00 · ${e.t}</div>`).join('');
+  const els = [...evs.children];
+  const lerp = (a, b, p) => a + (b - a) * p;
+
+  function paint(p) {
+    mwin.style.height = lerp(ROW, ROW * ROWS, p) + 'px';
+    mg.style.transform = `translateY(${-SEL_ROW * ROW * (1 - p)}px)`;
+    hours.style.opacity = 1 - Math.min(1, p * 1.6);
+    lhead.style.opacity = Math.max(0, p * 2 - 1);
+    ttl.textContent = p > .5 ? 'Dicembre' : 'Sabato 5';
+    sub.textContent = p > .5 ? '2026' : 'Dicembre 2026';
+    els.forEach((el, i) => {
+      const e = EV[i];
+      el.style.top = lerp((e.h - 9) * 50 + 2, 40 + i * 46, p) + 'px';
+      el.style.height = lerp(e.d * 50 - 4, 40, p) + 'px';
+      el.style.left = lerp(56, 16, p) + 'px';
+      el.style.right = '16px';
+    });
+    r.value = p;
+  }
+  let P = 0; paint(0);
+  function settle(to) { ph.classList.add('anim'); P = to; paint(to); setTimeout(() => ph.classList.remove('anim'), 340); }
+  r.oninput = () => { P = +r.value; paint(P); };
+  r.onchange = () => settle(P > .5 ? 1 : 0);
+
+  let drag = null;
+  band.addEventListener('pointerdown', e => { drag = { y: e.clientY, p0: P, v: 0, ly: e.clientY, lt: e.timeStamp }; band.setPointerCapture(e.pointerId); });
+  band.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const range = ROW * (ROWS - 1);
+    P = Math.max(0, Math.min(1, drag.p0 + (e.clientY - drag.y) / range));
+    drag.v = (e.clientY - drag.ly) / Math.max(1, e.timeStamp - drag.lt); drag.ly = e.clientY; drag.lt = e.timeStamp;
+    paint(P);
+  });
+  band.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const v = drag.v; drag = null;
+    settle(Math.abs(v) > .4 ? (v > 0 ? 1 : 0) : (P > .5 ? 1 : 0));
+  });
+</script>
+</body>
+</html>

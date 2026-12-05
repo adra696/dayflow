@@ -3,7 +3,7 @@
   // Riga compatta: giorno (numero grande + giorno della settimana) · scheda o cardio · serie e durata a destra.
   // Tocco = foglio di dettaglio (serie, carichi, cardio) con "Apri il giorno" ed "Elimina allenamento".
   import { tick } from 'svelte';
-  import { t, fmtDate } from '../../i18n/index.js';
+  import { t, has, fmtDate } from '../../i18n/index.js';
   import { toast } from '../../lib/toast.js';
   import { dataVersion, todayStr } from '../../lib/data.js';
   import { historyList, historyDetail, deleteDay } from '../../lib/allenamento-data.js';
@@ -45,6 +45,8 @@
   const rowMeta = it => it.session
     ? [t('allenamento.setsOf', { done: it.stats.serieFatte, total: it.stats.serieTotali }), fmtDur(it.stats.durataMs)].filter(Boolean).join(' · ')
     : '';
+  // tipo salvato in italiano dalla vecchia app ("Corsa") → nome nella lingua dell'app; un tipo scritto a mano resta com'è
+  const cardioName = c => (c.tipo ? (has('allenamento.cardio.tipi.' + c.tipo) ? t('allenamento.cardio.tipi.' + c.tipo) : c.tipo) : t('allenamento.cardio.generic'));
   const cardioMeta = c => [c.km != null && c.km !== '' ? t('allenamento.cardio.km', { km: c.km }) : '', c.min != null ? t('allenamento.durMin', { min: c.min }) : '', c.kcal != null ? t('allenamento.cardio.kcal', { kcal: c.kcal }) : ''].filter(Boolean).join(' · ');
 </script>
 
@@ -105,7 +107,7 @@
     {#if det.cardio.length}
       <h3 class="ch">{t('allenamento.cardio.title')}</h3>
       {#each det.cardio as c (c.id)}
-        <div class="cardio"><b>{c.tipo || t('allenamento.cardio.generic')}</b><span>{cardioMeta(c)}</span></div>
+        <div class="cardio"><b>{cardioName(c)}</b><span>{cardioMeta(c)}</span></div>
       {/each}
     {/if}
   {/if}

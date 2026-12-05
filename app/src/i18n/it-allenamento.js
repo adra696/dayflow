@@ -65,6 +65,13 @@ export default {
       title: 'Sposta a…',
       hint: 'Nei prossimi 7 giorni.',
       noteFree: 'Giorno libero',
+      // motivi per cui un giorno non si può scegliere (moveCheck della vecchia app, tradotti in Giornata.svelte)
+      err: {
+        started: 'Quel giorno c’è già un allenamento iniziato',
+        movedAway: 'Anche l’allenamento di quel giorno è spostato: annulla prima quello spostamento',
+        movedHere: 'Quel giorno ha già un allenamento spostato da un altro giorno',
+        past: 'Il giorno di arrivo è già passato',
+      },
       noteRest: 'Giorno di riposo: diventa di allenamento',
       noteReplace: 'Sostituisce «{name}» solo per quel giorno',
       confirmTitle: 'Spostare a {day}?',

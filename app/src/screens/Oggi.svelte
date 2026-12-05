@@ -40,11 +40,10 @@
   });
 
   const dateLabel = $derived(fmtDate($selectedDate, 'long'));
-  const title = $derived.by(() => {
-    if (focus) return t('oggi.focusTitle');
-    const r = relDay($selectedDate, today, now.getHours() * 60 + now.getMinutes());
-    return t(r.key, { count: r.count });
-  });
+  const rel = $derived(relDay($selectedDate, today, now.getHours() * 60 + now.getMinutes()));
+  const title = $derived(focus ? t('oggi.focusTitle') : t(rel.key, { count: rel.count }));
+  // icona disegnata dopo il saluto (solo sul giorno di oggi, non in Focus)
+  const titleIcon = $derived(focus ? '' : rel.icon || '');
   const capsule = $derived(focus ? t('oggi.focusCapsule', { date: dateLabel }) : dateLabel);
 
   // niente da fare in Focus: un messaggio calmo al posto delle sezioni vuote
@@ -140,7 +139,7 @@
 
 <!-- la fascia si trascina in orizzontale: il resto della pagina continua a scorrere in verticale -->
 <div class="band" data-hswipe bind:this={band} onpointerdown={swDown} role="presentation">
-  <DawnBand kicker={dateLabel} {title} {capsule}>
+  <DawnBand kicker={dateLabel} {title} {titleIcon} {capsule}>
     <Pills {view} {focus} {liveNow} onfocus={toggleFocus} />
   </DawnBand>
 </div>

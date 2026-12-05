@@ -8,8 +8,9 @@
 //   Cambiare lingua ricrea l'albero dell'app ({#key $lang} in App.svelte), quindi t() può restare una funzione semplice.
 import { writable } from 'svelte/store';
 import it from './it.js';
+import en from './en.js';
 
-const CATALOGS = { it };
+const CATALOGS = { it, en };
 const FALLBACK = 'it';
 const LS_KEY = 'dayflow_lang';
 // tag completi per Intl (la lingua del catalogo è il sottotag base)

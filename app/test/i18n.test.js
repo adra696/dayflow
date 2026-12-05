@@ -12,6 +12,7 @@ globalThis.localStorage = {
 
 const { t, has, setLang, initLang, detectLang, normalizeLang, fmtDate, fmtTime, fmtNumber, LANGS } = await import('../src/i18n/index.js');
 const it = (await import('../src/i18n/it.js')).default;
+const en = (await import('../src/i18n/en.js')).default;
 
 beforeEach(() => { store.clear(); setLang('it'); store.clear(); });
 
@@ -43,7 +44,7 @@ test('plurali con Intl.PluralRules (one/other)', () => {
 });
 
 test('lingua: normalizzazione, default dal browser con fallback it, salvataggio', () => {
-  assert.deepEqual(LANGS, ['it']);
+  assert.deepEqual(LANGS, ['it', 'en']);
   assert.equal(normalizeLang('it-IT'), 'it');
   assert.equal(normalizeLang('IT_ch'), 'it');
   assert.equal(normalizeLang('de-DE'), null);
@@ -59,9 +60,13 @@ test('lingua: normalizzazione, default dal browser con fallback it, salvataggio'
   } finally {
     if (nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator;
   }
-  assert.equal(setLang('en'), 'it');                // lingua senza catalogo → fallback
+  assert.equal(setLang('de'), 'it');                // lingua senza catalogo → fallback
   assert.equal(store.get('dayflow_lang'), 'it');
   assert.equal(initLang(), 'it');
+  assert.equal(setLang('en-US'), 'en');
+  assert.equal(initLang(), 'en');                    // scelta salvata
+  assert.equal(t('nav.oggi'), 'Today');
+  assert.equal(fmtDate('2026-12-02', 'long'), 'Wednesday 2 December');
 });
 
 test('date, ore e numeri con Intl sulla lingua corrente', () => {
@@ -86,4 +91,29 @@ test('catalogo: ogni foglia è una stringa o un plurale con other', () => {
     }
   };
   walk(it, '');
+  walk(en, '');
+});
+
+// foglie del catalogo: 'a.b.c' → valore (stringa o plurale)
+function leaves(node, path = '', out = new Map()) {
+  for (const [k, v] of Object.entries(node)) {
+    const p = path ? path + '.' + k : k;
+    if (typeof v === 'object' && v && !('other' in v)) leaves(v, p, out); else out.set(p, v);
+  }
+  return out;
+}
+const params = v => [...new Set((typeof v === 'string' ? [v] : Object.values(v)).flatMap(s => s.match(/\{\w+\}/g) || []))].sort();
+
+test("inglese: stesse chiavi, stessi segnaposto, stesse forme di plurale dell'italiano", () => {
+  const a = leaves(it), b = leaves(en);
+  assert.deepEqual([...a.keys()].filter(k => !b.has(k)), [], 'chiavi mancanti in en');
+  assert.deepEqual([...b.keys()].filter(k => !a.has(k)), [], 'chiavi in più in en');
+  for (const [k, v] of a) {
+    const w = b.get(k);
+    assert.equal(typeof w, typeof v, k);
+    if (typeof v === 'object') assert.ok('one' in w || !('one' in v), k + ': manca one');
+    // {count} può mancare in una forma singolare ("one day"), gli altri segnaposto no
+    const pv = params(v).filter(x => x !== '{count}'), pw = params(w).filter(x => x !== '{count}');
+    assert.deepEqual(pw, pv, k);
+  }
 });

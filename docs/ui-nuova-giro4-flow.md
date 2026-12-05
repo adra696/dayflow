@@ -45,10 +45,17 @@ Il routing di `?d=` / `?vista=` è dell'altro agente (Allenamento): qui si scriv
 4. Scritture su `days` (impegni, compiti, abitudini saltate) con la regola decisa in `ui-nuova.md` (timestamp server o coda), e flush della coda dei giorni prima dell'invio (oggi si fa solo quello degli allenamenti).
 5. Note → "memoria per ambito".
 
-## Domande aperte
+## Domande aperte → risposte (5 dic 2026, piano `docs/superpowers/plans/2026-12-05-flow-giornate.md`)
 
-- La barra in basso deve restare su Flow (oggi resta) o la chat va a tutto schermo come nello spike, con solo "indietro"?
-- "+" = cancellare tutta la cronologia ovunque va bene, o serve una vera "nuova conversazione" che archivia?
-- Sottotitolo "Allenamenti e giornata": oggi Flow sa solo di allenamenti.
-- Il toast compare sopra la barra in basso, cioè sopra il campo di Flow: spostarlo più in alto solo qui?
-- Microfono: dettatura del sistema basta, o serve un pulsante?
+- **Barra in basso**: Flow è a tutto schermo, senza barra. Si torna con la freccia in alto o con uno swipe dal bordo sinistro (entro 30 px; segue il dito, oltre il 35 % o con un colpo veloce torna indietro: `history.back()` se la voce prima è dell'app, altrimenti `#/oggi`; `lib/screen-swipe.js`, indice `dfIdx` nello state della cronologia).
+- **"+"**: apre una conversazione nuova senza cancellare nulla (colonna `coach_messages.conversazione`, SQL 09; id in `localStorage` `dayflow_flow_conv`). Senza SQL 09 un avviso sopra il campo dice che serve. La cronologia vecchia si potrà cancellare più avanti (per esempio dopo un mese).
+- **Sottotitolo**: tolto.
+- **Toast**: niente toast in Flow. Gli avvisi (messaggio troppo lungo, "+" non riuscito, SQL 09 mancante) stanno in una riga sopra il campo; gli esiti delle azioni nel piede della card ("Annullato", "Già cambiato, non annullo", "Non fatto · motivo").
+- **Microfono**: fase 2, piano a parte (messaggio vocale stile WhatsApp).
+
+## Flow sulle giornate (mode `flow`)
+
+- Backend: `mode: 'flow'` della Edge Function (vedi `supabase/SETUP.md` §9): strumenti su impegni, compiti, abitudini, proposta della giornata e settimana, che diventano azioni applicate dal client; con gli allenamenti accesi anche gli strumenti del Coach.
+- Client: `lib/flow-actions.js` (contesto della giornata mandato al server, normalizzazione delle azioni, `applyAction`/`undoAction`, righe della proposta `applyRows`/`undoRows`, `rowLabel`, `isProposalLive`, `weekStats`); `lib/flow-data.js` applica le azioni immediate una volta sola per dispositivo (`dayflow_flow_applied`), con Annulla solo se la risposta è vista dal vivo (store `live`, 5 s dalla comparsa); una risposta persa (app chiusa, timeout dopo il salvataggio) viene applicata al caricamento successivo, senza Annulla (`dayflow_flow_pending`).
+- Card: impegno → `EventCard`; compito/abitudine → `ActionCard` (link a Oggi); spostamento dell'allenamento → card `move`; proposta → `ProposalCard` (righe spuntabili e "Applica (n)" solo se è l'ultima risposta di oggi; applicata → "n modifiche applicate" e le righe saltate con il motivo; dopo un ricaricamento "Applicato" senza pulsanti); settimana → `WeekCard` (numeri calcolati dall'app, un consiglio dal modello).
+- Suggerimenti: "Cosa faccio oggi?", "Oggi non ce la faccio", "Com'è andata la settimana?".

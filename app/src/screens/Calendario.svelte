@@ -10,6 +10,10 @@
   import { dataVersion, selectedDate, setSelectedDate, offsetDate, todayStr } from '../lib/data.js';
   import { weekOf, monthGrid, firstOfMonth, addMonths, hasEvents, dayItems, layoutItems, hhmm } from '../lib/calendario-data.js';
   import Icon from '../components/Icon.svelte';
+  import VistaSwitch from '../components/shell/VistaSwitch.svelte';
+
+  // switcher = dentro Pianifica (PianificaHome): switch "Rito · Calendario" sotto il titolo
+  let { switcher = false } = $props();
   import EventoSheet from './calendario/EventoSheet.svelte';
   import { fromEdge } from '../lib/screen-swipe.js';
 
@@ -45,6 +49,13 @@
   const hours = $derived(Array.from({ length: 24 - startHour }, (_, i) => startHour + i));
   const canvasH = $derived(PAD + (24 - startHour) * HH + 12);
   const isToday = $derived(sel === today);
+  // tendina (spike/barra-flow/tendina.html): tirando giù la fascia le ore svaniscono e gli impegni si compattano in
+  // una lista in cima alla parte visibile della timeline (0 = agenda, 1 = lista), tutto legato al dito
+  let tlScroll = $state(0);
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const order = $derived(new Map([...laid].sort((a, b) => a.s - b.s || a.e - b.e).map((it, k) => [it.id, k])));
+  const fadeHours = $derived(1 - Math.min(1, prog * 1.6));
+  const listHead = $derived(t('calendario.listHead', { day: cap(fmtDate(sel, { weekday: 'long', day: 'numeric' })), count: laid.length }));
   const dayNames = $derived(week.map(ds => fmtDate(ds, { weekday: 'narrow' })));
 
   const titleText = $derived(expanded ? cap(fmtDate(viewM, { month: 'long', year: 'numeric' })) : cap(fmtDate(sel, { weekday: 'long', day: 'numeric' })));
@@ -169,7 +180,7 @@
     return 9 * 60;
   }
   function slotClick(e) {
-    if (e.target.closest('.ev')) return;
+    if (e.target.closest('.ev') || prog > 0) return;
     const r = cv.getBoundingClientRect();
     const m = clamp(Math.round((H0 + (e.clientY - r.top - PAD) / HH * 60) / 30) * 30, H0, 23 * 60 + 30);
     openNew(m);
@@ -210,6 +221,7 @@
       <span>{labelText}</span><svg class="chev" style:transform={`rotate(${prog * 180}deg)`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
     </button>
     {#key titleText}<h1 class="hello">{titleText}</h1>{/key}
+    {#if switcher}<VistaSwitch />{/if}
 
     <div class="bb" class:drag style:height={(Hc + (Hm - Hc) * prog) + 'px'}>
       <div class="wkvp" inert={expanded} style:opacity={clamp(1 - prog * 1.8)} style:pointer-events={expanded ? 'none' : ''}>
@@ -250,20 +262,25 @@
       </div>
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="tl" data-hswipe bind:this={tl} onpointerdown={tlDown} role="region" aria-label={t('calendario.timeline')}>
+    <div class="tl" data-hswipe bind:this={tl} onpointerdown={tlDown} onscroll={() => { tlScroll = tl.scrollTop; }} role="region" aria-label={t('calendario.timeline')}>
       <!-- toccare uno spazio vuoto crea un evento: da tastiera c'è il pulsante + -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="cv" bind:this={cv} style:height={canvasH + 'px'} onclick={slotClick}>
+      <div class="cv" class:drag bind:this={cv} style:height={canvasH + 'px'} onclick={slotClick}>
         {#each hours as hr (hr)}
-          <div class="hr" style:top={(PAD + (hr - startHour) * HH) + 'px'}><span>{hhmm(hr * 60)}</span></div>
+          <div class="hr" style:top={(PAD + (hr - startHour) * HH) + 'px'} style:opacity={fadeHours}><span>{hhmm(hr * 60)}</span></div>
         {/each}
+        {#if prog > 0}<div class="lhead" style:top={(tlScroll + 12) + 'px'} style:opacity={Math.max(0, prog * 2 - 1)} aria-hidden="true">{listHead}</div>{/if}
         <div class="evs">
           {#each laid as it (it.id)}
-            {@const top = PAD + (it.s - H0) / 60 * HH + 1}
-            {@const hgt = Math.max(26, (it.e - it.s) / 60 * HH - 2)}
+            {@const top0 = PAD + (it.s - H0) / 60 * HH + 1}
+            {@const hgt0 = Math.max(26, (it.e - it.s) / 60 * HH - 2)}
+            {@const top = lerp(top0, tlScroll + 40 + (order.get(it.id) ?? 0) * 46, prog)}
+            {@const hgt = lerp(hgt0, 40, prog)}
             {@const tag = tagOf(it)}
             <button class="ev" class:mu={it.k !== 'ev'} class:sh={hgt < 52} class:done={it.completato} type="button"
-              style:top={top + 'px'} style:height={hgt + 'px'} style:left={`calc(${it.col / it.n * 100}% + 1px)`} style:width={`calc(${100 / it.n}% - 3px)`}
+              style:top={top + 'px'} style:height={hgt + 'px'}
+              style:left={`calc(${lerp(it.col / it.n * 100, 0, prog)}% + ${lerp(1, -54, prog)}px)`}
+              style:width={`calc(${lerp(100 / it.n, 100, prog)}% + ${lerp(-3, 54, prog)}px)`}
               aria-label={`${it.titolo}, ${timeLabel(it)}${tag ? ', ' + tag : ''}`}
               onclick={() => (it.k === 'ev' ? openEdit(it) : muted(it))}>
               <span class="et">{it.titolo}</span><span class="etm">{timeLabel(it)}{#if tag}<span class="tg">{tag}</span>{/if}</span>
@@ -271,7 +288,7 @@
           {/each}
         </div>
         {#if isToday && nowMin >= H0}
-          <div class="now" style:top={(PAD + (nowMin - H0) / 60 * HH) + 'px'} aria-hidden="true"><i></i></div>
+          <div class="now" style:opacity={fadeHours} style:top={(PAD + (nowMin - H0) / 60 * HH) + 'px'} aria-hidden="true"><i></i></div>
         {/if}
       </div>
     </div>
@@ -341,7 +358,10 @@
   .tl { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; overscroll-behavior: contain; }
   .tl::-webkit-scrollbar { display: none; }
   .cv { position: relative; margin: 0 calc(20px + var(--safe-right)) calc(var(--tabbar-gap) + var(--tabbar-h) + 100px) calc(20px + var(--safe-left)); }
-  .hr { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+  .hr { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; transition: opacity .3s var(--ease-out); }
+  .lhead { position: absolute; left: 0; right: 0; font: 500 12px var(--sans); color: var(--ink3); pointer-events: none; transition: opacity .3s var(--ease-out); }
+  .ev { transition: top .3s var(--ease-out), height .3s var(--ease-out), left .3s var(--ease-out), width .3s var(--ease-out); }
+  .cv.drag .ev, .cv.drag .hr, .cv.drag .lhead, .cv.drag .now { transition: none; }
   .hr span { position: absolute; left: 0; top: -9px; width: 44px; font: 400 12px/18px var(--serif); color: var(--ink3); font-variant-numeric: tabular-nums; }
   .hr::after { content: ''; position: absolute; left: 50px; right: 0; top: 0; border-top: 1px solid var(--line); }
   .evs { position: absolute; left: 54px; right: 0; top: 0; bottom: 0; pointer-events: none; }

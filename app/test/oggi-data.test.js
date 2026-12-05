@@ -1,5 +1,6 @@
 // Test di src/lib/oggi-data.js: saluto, giorno relativo, agenda, prossimo impegno, vista del giorno, focus.
 import { FAKE } from './setup.js';
+import { GREETING_ICONS } from '../src/lib/greeting-icons.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -16,12 +17,20 @@ test('saluto in base all\'ora', () => {
   assert.equal(greetingKey(720), 'oggi.hello.afternoon');
   assert.equal(greetingKey(1080), 'oggi.hello.evening');
   assert.equal(greetingKey(1380), 'oggi.hello.night');
-  assert.equal(t('oggi.hello.morning'), 'Buongiorno ☀︎');
+  assert.equal(t('oggi.hello.morning'), 'Buongiorno');
 });
 
 test('giorno relativo: ieri, domani, plurali', () => {
   assert.equal(dayDiff('2026-12-05', '2026-12-02'), 3);
   assert.equal(relDay('2026-12-02', '2026-12-02', 560).key, 'oggi.hello.morning');
+  assert.equal(relDay('2026-12-02', '2026-12-02', 560).icon, 'morning');
+  assert.equal(relDay('2026-12-02', '2026-12-02', 1200).icon, 'evening');
+  assert.equal(relDay('2026-12-01', '2026-12-02', 560).icon, undefined);
+  // ogni saluto ha la sua icona disegnata
+  for (const k of ['morning', 'afternoon', 'evening', 'night']) {
+    assert.match(GREETING_ICONS[k], /^<(path|circle) /);
+    assert.equal(t('oggi.hello.' + k).includes('☾'), false);
+  }
   assert.equal(relDay('2026-12-01', '2026-12-02', 560).key, 'oggi.rel.yesterday');
   assert.equal(relDay('2026-12-03', '2026-12-02', 560).key, 'oggi.rel.tomorrow');
   const a = relDay('2026-11-29', '2026-12-02', 0);
