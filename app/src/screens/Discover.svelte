@@ -204,7 +204,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<!-- capsula argomento + ingranaggio (nessuna testata) -->
+<!-- titolo grande a sinistra (stile iOS) = argomento attuale; toccandolo si apre la lista degli argomenti -->
 <button class="topcap" type="button" aria-expanded={dropOpen} aria-haspopup="true" aria-controls="disc-drop" onclick={() => (dropOpen = !dropOpen)}>
   <span>{topicLabel}</span><span class="car" aria-hidden="true">▾</span>
 </button>
@@ -213,7 +213,6 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="tscrim" class:open={dropOpen} onclick={() => (dropOpen = false)} aria-hidden="true"></div>
 <div class="tdrop" class:open={dropOpen} id="disc-drop" role="dialog" aria-label={t('discover.topics')} inert={!dropOpen}>
-  <h4>{t('discover.topics')}</h4>
   <div class="chips">
     <button class="chip" class:on={$disc.topic === 'all'} type="button" onclick={() => pick('all')}><span>{t('discover.all')}</span></button>
     {#each $disc.topics as tp (tp.id)}
@@ -226,7 +225,14 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
 <div class="ptr" class:drag={ptr.on} style:transform={`translate(-50%, ${ptr.y}px)`} style:opacity={Math.min(1, ptr.y / 30)} role="status" aria-live="polite">
-  {#if ptr.busy || ptr.on}<span>{ptr.busy ? t('discover.ptrBusy') : ptr.y >= PTR_PX * 0.55 ? t('discover.ptrRelease') : t('discover.ptrPull')}</span>{/if}
+  {#if ptr.busy || ptr.on}
+    <!-- frecce a cerchio: girano col dito mentre tiri, poi continuano a girare finché carica -->
+    <svg class="ptr-ic" class:spin={ptr.busy} class:ready={!ptr.busy && ptr.y >= PTR_PX * 0.55} style:transform={ptr.busy ? null : `rotate(${ptr.y * 4}deg)`}
+      viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20 12a8 8 0 0 1-13.7 5.6" /><path d="M4 12a8 8 0 0 1 13.7-5.6" /><path d="M17.7 2.5v4h-4" /><path d="M6.3 21.5v-4h4" />
+    </svg>
+    <span class="sr-only">{ptr.busy ? t('discover.ptrBusy') : ptr.y >= PTR_PX * 0.55 ? t('discover.ptrRelease') : t('discover.ptrPull')}</span>
+  {/if}
 </div>
 
 <div class="feed" bind:this={feedEl} use:ptrBind onclick={onFeedClick} role="feed" aria-label={t('discover.feedLabel')} aria-busy={$disc.status === 'loading'}>
@@ -317,9 +323,9 @@
   /* misure dallo spike: la barra di stato (54px) è la zona sicura, la capsula sta sotto, i primi ~66px dissolvono il testo che sale */
   .topcap, .gear, .feed, .tscrim, .tdrop, .utoast { --sb: max(var(--safe-top), 24px); --pad: calc(var(--sb) + 48px); --bt: calc(var(--tabbar-gap) + var(--tabbar-h)); }
 
-  .topcap { position: fixed; top: var(--sb); left: 50%; transform: translateX(-50%); z-index: 43; height: 44px; padding: 0 16px; font: 500 13px var(--sans); color: var(--ink); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .topcap::before { content: ''; position: absolute; inset: 5px 0; border-radius: 999px; background: var(--bar-bg); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge); z-index: -1; }
-  .topcap .car { font-size: 11px; color: var(--ink2); transition: transform .2s; }
+  .topcap { position: fixed; top: var(--sb); left: calc(14px + var(--safe-left)); z-index: 43; height: 44px; max-width: calc(100% - 80px); padding: 0 8px; font: 600 26px/1 var(--serif); letter-spacing: -.01em; color: var(--ink); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .topcap span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .topcap .car { font: 500 15px var(--sans); color: var(--acc); transition: transform .2s; }
   .topcap[aria-expanded=true] .car { transform: rotate(180deg); }
   .gear { position: fixed; top: var(--sb); right: 10px; z-index: 43; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink2); }
   .tscrim { position: fixed; inset: 0; z-index: 41; background: rgba(43, 33, 28, .28); opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -327,7 +333,6 @@
   .tdrop { position: fixed; top: 0; left: 0; right: 0; z-index: 42; max-width: 640px; margin: 0 auto; background: var(--paper); border-radius: 0 0 var(--r-lg) var(--r-lg); padding: calc(var(--sb) + 50px) 16px 18px; box-shadow: 0 16px 40px rgba(90, 45, 20, .22);
     transform: translateY(-104%); transition: transform .3s var(--ease-out), visibility 0s .3s; visibility: hidden; }
   .tdrop.open { transform: none; visibility: visible; transition: transform .3s var(--ease-out), visibility 0s; }
-  .tdrop h4 { font: 500 12px var(--sans); color: var(--ink3); margin: 0 4px 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 0 6px; }
   .chip { position: relative; flex: none; height: 44px; padding: 0 14px; font: 500 13px var(--sans); color: var(--ink); white-space: nowrap; }
   .chip::before { content: ''; position: absolute; inset: 5px 0; border-radius: 999px; background: var(--tile); z-index: 0; transition: background .2s; }
@@ -340,7 +345,11 @@
     --fade: linear-gradient(to bottom, transparent var(--sb), rgba(0, 0, 0, .1) calc(var(--sb) + 16px), rgba(0, 0, 0, .35) calc(var(--sb) + 31px), rgba(0, 0, 0, .7) calc(var(--sb) + 46px), #000 calc(var(--sb) + 66px),
       #000 calc(100% - var(--bt) - 14px), rgba(0, 0, 0, .7) calc(100% - var(--bt) - 6px), rgba(0, 0, 0, .35) calc(100% - var(--bt) + 4px), rgba(0, 0, 0, .1) calc(100% - var(--bt) + 16px), transparent calc(100% - var(--bt) + 28px));
     -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-  .ptr { position: fixed; top: calc(var(--sb) + 40px); left: 50%; z-index: 40; margin-top: -40px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--tile); color: var(--ink2); font: 500 12px/32px var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; transition: transform .3s var(--ease-out), opacity .3s; --sb: max(var(--safe-top), 24px); }
+  .ptr { position: fixed; top: calc(var(--sb) + 48px + 40px); left: 50%; z-index: 40; margin-top: -40px; width: 38px; height: 38px; border-radius: 50%; background: var(--tile); color: var(--ink2); display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.08); pointer-events: none; opacity: 0; transition: transform .3s var(--ease-out), opacity .3s; --sb: max(var(--safe-top), 24px); }
+  .ptr-ic { transition: color .15s; }
+  .ptr-ic.ready { color: var(--acc); }
+  .ptr-ic.spin { color: var(--acc); animation: ptr-spin .8s linear infinite; }
+  @keyframes ptr-spin { to { transform: rotate(360deg); } }
   .ptr.drag { transition: none; }
   .ptr:empty { visibility: hidden; }
   .feed::-webkit-scrollbar { display: none; }
