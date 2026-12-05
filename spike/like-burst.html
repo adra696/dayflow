@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike · doppio tocco = Piace</title>
+<!-- Spike usa-e-getta: 3 animazioni per il doppio tocco su una notizia di Discover.
+     Stesso pollice SVG del pulsante "Piace" della scheda, colori del tema (terracotta). -->
+<style>
+  :root { --ink: #2b211c; --ink2: #6e5a4d; --ink3: #9c8676; --paper: #fdfaf6; --tile: #f5ece2; --acc: #b4603c; --acc-soft: #f3dccd;
+    --serif: 'Fraunces', Georgia, serif; --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e2da; font-family: var(--sans); color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 10px 30px; -webkit-user-select: none; user-select: none; }
+  h1 { font: 600 20px var(--serif); margin: 0; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .opts button { font: 500 14px var(--sans); border: 0; border-radius: 999px; padding: 10px 16px; background: #fff; color: var(--ink2); cursor: pointer; }
+  .opts button.on { background: var(--ink); color: #fff; }
+  .desc { font-size: 14px; color: var(--ink2); max-width: 375px; text-align: center; min-height: 40px; margin: 0; }
+  .phone { width: 375px; height: 640px; background: var(--paper); border-radius: 36px; position: relative; overflow: hidden; box-shadow: 0 20px 50px rgba(90,45,20,.18); touch-action: manipulation; }
+  .card { position: absolute; inset: 0; padding: 70px 76px 0 22px; cursor: pointer; }
+  .top { position: absolute; top: 18px; left: 22px; font: 600 26px var(--serif); }
+  .badge { display: inline-block; font-size: 13px; padding: 5px 11px; border-radius: 999px; background: var(--acc-soft); color: var(--acc); margin-bottom: 12px; }
+  .card h2 { font: 500 26px/1.2 var(--serif); margin: 0 0 12px; }
+  .card p { font-size: 16px; line-height: 1.65; color: var(--ink2); margin: 0; }
+  .meta { position: absolute; left: 22px; bottom: 26px; font-size: 13px; color: var(--ink3); }
+  .col { position: absolute; right: 10px; bottom: 26px; display: flex; flex-direction: column; gap: 12px; z-index: 5; }
+  .ac { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--tile); color: var(--ink2); border: 0; padding: 0; transition: background .2s, color .2s; }
+  .ac svg { width: 24px; height: 24px; }
+  .ac .fill { fill: currentColor; stroke: none; opacity: .2; transition: opacity .2s; }
+  .ac.on { background: var(--acc-soft); color: var(--acc); }
+  .ac.on .fill { opacity: .55; }
+  .hint { position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 13px; color: var(--ink3); pointer-events: none; }
+  .fx { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+  .fx > * { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+  .big { width: 96px; height: 96px; color: var(--acc); filter: drop-shadow(0 6px 14px rgba(180,96,60,.35)); }
+  .big .fill { fill: currentColor; stroke: none; opacity: .85; }
+  .bar { display: flex; gap: 8px; }
+  .bar button { font: 500 13px var(--sans); border: 0; border-radius: 999px; padding: 8px 14px; background: transparent; color: var(--ink2); text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+  <h1>Doppio tocco = Piace</h1>
+  <div class="opts">
+    <button data-o="a" class="on">A · Pop e scintille</button>
+    <button data-o="b">B · Coriandoli</button>
+    <button data-o="c">C · Onda e pollicini</button>
+  </div>
+  <p class="desc" id="desc"></p>
+  <div class="phone">
+    <div class="top">Tutto <span style="font:500 15px var(--sans);color:var(--acc)">▾</span></div>
+    <div class="card" id="card">
+      <span class="badge">🎾 Sport</span>
+      <h2>Sinner prova una nuova racchetta in allenamento a Montecarlo</h2>
+      <p>Riassunto di prova: Sinner prova una nuova racchetta in allenamento a Montecarlo. Due frasi con fatti e numeri concreti.</p>
+      <div class="hint">tocca due volte un punto della scheda</div>
+      <div class="meta">Blog Tennis · 9 h fa</div>
+    </div>
+    <div class="col">
+      <button class="ac" id="like" aria-label="Piace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z"/><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7"/></svg></button>
+      <button class="ac" aria-label="Meno"><svg viewBox="0 0 24 24" style="transform:scaleY(-1)" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z"/><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7"/></svg></button>
+      <button class="ac" aria-label="Salva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="fill" d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z"/><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z"/></svg></button>
+    </div>
+    <div class="fx" id="fx"></div>
+  </div>
+  <div class="bar"><button id="replay">Riproduci al centro</button><button id="reset">Togli il Piace</button></div>
+
+<script>
+const THUMB = '<path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z"/><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7"/>';
+function thumb(cls, size) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor');
+  s.setAttribute('stroke-width', '1.7'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+  s.innerHTML = THUMB; if (cls) s.setAttribute('class', cls); if (size) { s.style.width = s.style.height = size + 'px'; }
+  return s;
+}
+const DESC = {
+  a: 'Il pollice del pulsante Piace esce dal punto toccato con un rimbalzo, 10 scintille terracotta schizzano tutt’intorno e svaniscono. Sobrio e veloce (≈0,7 s).',
+  b: 'Il pollice salta fuori e una manciata di coriandoli (terracotta, pesca, oro) esplode verso l’alto e ricade con la gravità ruotando. Più festoso (≈1,1 s).',
+  c: 'Un’onda circolare si allarga dal dito, il pollice rimbalza e 5 pollicini piccoli salgono ondeggiando come bollicine e svaniscono. Più morbido (≈1,2 s).',
+};
+let opt = 'a';
+const fx = document.getElementById('fx'), like = document.getElementById('like'), desc = document.getElementById('desc');
+desc.textContent = DESC.a;
+document.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
+  opt = b.dataset.o; document.querySelectorAll('.opts button').forEach(x => x.classList.toggle('on', x === b)); desc.textContent = DESC[opt];
+});
+const add = el => { fx.appendChild(el); return el; };
+const at = (el, x, y, w, h) => { el.style.left = (x - w / 2) + 'px'; el.style.top = (y - h / 2) + 'px'; };
+const done = (anim, el) => anim.finished.then(() => el.remove());
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// il pulsante Piace della colonna si accende con un piccolo rimbalzo (uguale per tutte le opzioni)
+function lightButton() {
+  like.classList.add('on');
+  like.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+}
+function bigThumb(x, y, keyframes, ms) {
+  const t = add(thumb('big')); at(t, x, y, 96, 96);
+  done(t.animate(keyframes, { duration: ms, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' }), t);
+}
+
+function optA(x, y) {
+  bigThumb(x, y, [
+    { transform: 'scale(.2) rotate(-25deg)', opacity: 0 },
+    { transform: 'scale(1.18) rotate(6deg)', opacity: 1, offset: .35 },
+    { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: .6 },
+    { transform: 'translateY(-14px) scale(.9)', opacity: 0 },
+  ], 720);
+  const N = 10;
+  for (let i = 0; i < N; i++) {
+    const d = document.createElement('div'), r = i % 2 ? 5 : 8;
+    d.style.cssText = `width:${r}px;height:${r}px;border-radius:50%;background:${i % 3 ? 'var(--acc)' : '#e9a37f'}`;
+    add(d); at(d, x, y, r, r);
+    const a = (i / N) * Math.PI * 2 + rnd(-.2, .2), dist = rnd(62, 86);
+    done(d.animate([
+      { transform: 'translate(0,0) scale(.4)', opacity: 0 },
+      { transform: `translate(${Math.cos(a) * dist * .55}px,${Math.sin(a) * dist * .55}px) scale(1)`, opacity: 1, offset: .3 },
+      { transform: `translate(${Math.cos(a) * dist}px,${Math.sin(a) * dist}px) scale(.2)`, opacity: 0 },
+    ], { duration: 620, delay: 90, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' }), d);
+  }
+}
+
+function optB(x, y) {
+  bigThumb(x, y, [
+    { transform: 'scale(.2)', opacity: 0 },
+    { transform: 'scale(1.2) rotate(-8deg)', opacity: 1, offset: .25 },
+    { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: .5 },
+    { transform: 'scale(1)', opacity: 1, offset: .75 },
+    { transform: 'scale(.6)', opacity: 0 },
+  ], 900);
+  const COLS = ['#b4603c', '#e9a37f', '#f3c26b', '#d9805a', '#f3dccd'];
+  const parts = [];
+  for (let i = 0; i < 22; i++) {
+    const d = document.createElement('div'), w = rnd(5, 9), h = Math.random() < .5 ? w : w * .45;
+    d.style.cssText = `width:${w}px;height:${h}px;border-radius:${h === w ? '50%' : '2px'};background:${COLS[i % COLS.length]}`;
+    add(d);
+    const a = rnd(-Math.PI * .95, -Math.PI * .05), v = rnd(4.5, 8.5);
+    parts.push({ d, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(0, 360), vr: rnd(-14, 14), w, h });
+  }
+  const t0 = performance.now();
+  (function step(now) {
+    const k = (now - t0) / 1100;
+    for (const p of parts) {
+      p.vy += .32; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      p.d.style.transform = `translate(${p.x - p.w / 2}px,${p.y - p.h / 2}px) rotate(${p.r}deg)`;
+      p.d.style.opacity = String(Math.max(0, 1 - Math.max(0, k - .55) / .45));
+    }
+    if (k < 1) requestAnimationFrame(step); else parts.forEach(p => p.d.remove());
+  })(t0);
+}
+
+function optC(x, y) {
+  const ring = document.createElement('div');
+  ring.style.cssText = 'width:40px;height:40px;border-radius:50%;border:3px solid var(--acc)';
+  add(ring); at(ring, x, y, 40, 40);
+  done(ring.animate([{ transform: 'scale(.3)', opacity: .9 }, { transform: 'scale(4)', opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }), ring);
+  bigThumb(x, y, [
+    { transform: 'scale(.2)', opacity: 0 },
+    { transform: 'scale(1.15)', opacity: 1, offset: .3 },
+    { transform: 'scale(.95)', opacity: 1, offset: .45 },
+    { transform: 'scale(1)', opacity: 1, offset: .65 },
+    { transform: 'translateY(-10px) scale(.8)', opacity: 0 },
+  ], 900);
+  for (let i = 0; i < 5; i++) {
+    const s = 16 + Math.random() * 10, t = add(thumb('', s));
+    t.style.color = i % 2 ? '#e9a37f' : 'var(--acc)';
+    t.querySelector('.fill').setAttribute('style', 'fill:currentColor;stroke:none;opacity:.6');
+    at(t, x + rnd(-30, 30), y, s, s);
+    const dx = rnd(-26, 26), rise = rnd(120, 190);
+    done(t.animate([
+      { transform: 'translate(0,0) scale(.3)', opacity: 0 },
+      { transform: `translate(${dx * .5}px,${-rise * .3}px) scale(1) rotate(${-dx / 3}deg)`, opacity: 1, offset: .25 },
+      { transform: `translate(${-dx * .4}px,${-rise * .65}px) scale(1) rotate(${dx / 3}deg)`, opacity: .9, offset: .6 },
+      { transform: `translate(${dx}px,${-rise}px) scale(.8)`, opacity: 0 },
+    ], { duration: rnd(950, 1250), delay: 150 + i * 70, easing: 'ease-out', fill: 'both' }), t);
+  }
+}
+
+function play(x, y) { ({ a: optA, b: optB, c: optC })[opt](x, y); lightButton(); }
+
+// doppio tocco (320 ms, come nell'app) nel punto toccato
+let last = 0;
+document.getElementById('card').addEventListener('click', e => {
+  const now = performance.now();
+  if (now - last < 320) {
+    const r = fx.getBoundingClientRect();
+    play(e.clientX - r.left, e.clientY - r.top); last = 0;
+  } else last = now;
+});
+document.getElementById('replay').onclick = () => play(fx.clientWidth / 2 - 20, fx.clientHeight * .45);
+document.getElementById('reset').onclick = () => like.classList.remove('on');
+</script>
+</body>
+</html>

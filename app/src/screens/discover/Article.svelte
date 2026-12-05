@@ -57,24 +57,20 @@
     if (!card) return;
     const r = toggleListen(card.id);
     if (r === null) toast(t('discover.noSpeech'), 2200);
-    else toast(r ? t('discover.listenOn') : t('discover.listenOff'), 1500);
   }
   async function onFollow() {
     if (!card) return;
     const r = await toggleFollow(card.id);
-    toast(r === 'on' ? t('discover.followOn') : r === 'off' ? t('discover.followOff') : t('discover.followErr'), 2400);
+    if (r !== 'on' && r !== 'off') toast(t('discover.followErr'), 2400);
   }
   const srcClick = () => { if (card) logEvent(card, 'open'); };
 </script>
 
 <BottomSheet bind:open label={t('discover.articleLabel')} onclose={closeArticle}>
   {#if card}
+    <!-- titolo della notizia al posto del box "In 30 secondi" (ripeteva quasi sempre l'anteprima della scheda) -->
+    <h2 class="atitle">{card.title}</h2>
     <div class="ameta">{card.source}{#if srcs.length >= 2} · {t('discover.sources', { count: srcs.length })}{/if} · {ago}</div>
-    {#if view.tldr.length}
-      <div class="tldr"><b>{t('discover.tldr')}</b>
-        <ul>{#each view.tldr as pt}<li>{pt}</li>{/each}</ul>
-      </div>
-    {/if}
     {#each view.blocks as b, i}
       {#if b.tag === 'h3'}<h3>{b.text}</h3>{:else}<p class="t" class:tail={streaming && i === view.blocks.length - 1}>{b.text}</p>{/if}
     {/each}
@@ -133,12 +129,8 @@
 </BottomSheet>
 
 <style>
-  .ameta { font-size: 13px; color: var(--ink3); }
-  .tldr { background: var(--tile); border-radius: var(--r-md); padding: 14px 16px; margin: 14px 0 6px; }
-  .tldr b { font: 500 17px var(--serif); display: block; margin-bottom: 6px; }
-  .tldr ul { list-style: none; margin: 0; padding: 0; }
-  .tldr li { font-size: 15px; line-height: 1.5; padding-left: 18px; position: relative; margin-top: 6px; }
-  .tldr li::before { content: ''; position: absolute; left: 2px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+  .atitle { font: 600 26px/1.2 var(--serif); letter-spacing: -.01em; color: var(--ink); margin: 0 0 10px; -webkit-user-select: text; user-select: text; }
+  .ameta { font-size: 13px; color: var(--ink3); margin-bottom: 6px; }
   h3 { font: 500 21px/1.25 var(--serif); margin: 24px 0 8px; }
   p.t { font-size: 16px; line-height: 1.65; color: var(--ink); margin: 10px 0 0; }
   p.tail::after { content: ''; display: inline-block; width: 7px; height: 1em; margin-left: 3px; vertical-align: -2px; background: var(--acc); border-radius: 2px; animation: blink 1s steps(2) infinite; }

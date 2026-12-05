@@ -32,13 +32,11 @@
   let undo = $state(null);          // { msg, run } mentre "Annulla" è disponibile (5 s)
   let undoTimer = null;
   let out = $state([]);             // chiavi delle schede che stanno uscendo (animazione)
-  let burstKey = $state('');
-  let burstTimer = null;
 
   onMount(() => {
     discoverShow();
     const stop = initDiscoverEvents();
-    return () => { stop(); stopSpeech(); clearTimeout(undoTimer); clearTimeout(burstTimer); clearTimeout(readTimer); };
+    return () => { stop(); stopSpeech(); clearTimeout(undoTimer); clearTimeout(readTimer); };
   });
 
   // ── Età: "2 h fa" con Intl ──
@@ -139,7 +137,7 @@
     const id = slide.dataset.id, key = slide.dataset.key, now = Date.now(), zone = e.target.closest('.readzone');
     if (now - lastTap < 320 && lastKey === key) {
       lastTap = 0; clearTimeout(readTimer);
-      likeByDoubleTap(id); burst(key);
+      likeByDoubleTap(id); burst(slide, e);
       return;
     }
     lastTap = now; lastKey = key;
@@ -147,10 +145,42 @@
     clearTimeout(readTimer);
     if (zone) readTimer = setTimeout(() => openArticle(id), 330);
   }
-  function burst(key) {
-    burstKey = key;
-    clearTimeout(burstTimer);
-    burstTimer = setTimeout(() => { burstKey = ''; }, 900);
+  // doppio tocco = Piace: il pollice del tasto esce dal punto toccato con un rimbalzo + 10 scintille (spike/like-burst.html, opzione A)
+  const THUMB = '<path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z"/><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7"/>';
+  function burst(slide, e) {
+    const card = slide.querySelector('.card'), btn = slide.querySelector('.col .ac');
+    if (!card) return;
+    const r = card.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, still = reducedMotion();
+    const place = (el, w) => { el.style.left = (x - w / 2) + 'px'; el.style.top = (y - w / 2) + 'px'; card.appendChild(el); return el; };
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'burst'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.7');
+    svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    svg.innerHTML = THUMB;
+    place(svg, 96).animate(still
+      ? [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1, offset: .7 }, { opacity: 0 }]
+      : [
+        { transform: 'scale(.2) rotate(-25deg)', opacity: 0 },
+        { transform: 'scale(1.18) rotate(6deg)', opacity: 1, offset: .35 },
+        { transform: 'scale(1) rotate(0deg)', opacity: 1, offset: .6 },
+        { transform: 'translateY(-14px) scale(.9)', opacity: 0 },
+      ], { duration: 720, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' });
+    setTimeout(() => svg.remove(), 800);
+    if (!still) {
+      for (let i = 0; i < 10; i++) {
+        const d = document.createElement('i'), w = i % 2 ? 5 : 8;
+        d.className = 'spark'; d.style.width = d.style.height = w + 'px';
+        if (i % 3 === 0) d.style.background = 'color-mix(in srgb, var(--acc) 55%, white)';
+        const a = (i / 10) * Math.PI * 2 + (Math.random() - .5) * .4, dist = 62 + Math.random() * 24;
+        place(d, w).animate([
+          { transform: 'translate(0,0) scale(.4)', opacity: 0 },
+          { transform: `translate(${Math.cos(a) * dist * .55}px,${Math.sin(a) * dist * .55}px) scale(1)`, opacity: 1, offset: .3 },
+          { transform: `translate(${Math.cos(a) * dist}px,${Math.sin(a) * dist}px) scale(.2)`, opacity: 0 },
+        ], { duration: 620, delay: 90, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'both' });
+        setTimeout(() => d.remove(), 800);
+      }
+      btn?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)' });
+    }
   }
   function showUndo(msg, run) {
     clearTimeout(undoTimer);
@@ -160,8 +190,7 @@
   function doUndo() { const u = undo; clearTimeout(undoTimer); undo = null; u?.run(); }
 
   function onUp(it) {
-    const v = voteCard(it.id, 'up');
-    if (v === 'up') toast(t('discover.likeToast'), 2000);
+    voteCard(it.id, 'up');
   }
   function onDown(it) {
     const ids = [it.key, it.id, it.id + '~dopo'];
@@ -173,18 +202,15 @@
     }, reducedMotion() ? 0 : 300);
   }
   function onSave(it) {
-    const on = toggleSaved(it.id);
-    toast(on ? t('discover.savedToast') : t('discover.unsavedToast'), 1500);
+    toggleSaved(it.id);
   }
   function onListen(it) {
     const r = toggleListen(it.id);
     if (r === null) toast(t('discover.noSpeech'), 2200);
-    else toast(r ? t('discover.listenOn') : t('discover.listenOff'), 1500);
   }
   function onLater(it) {
-    if (it.copy) { toast(t('discover.alreadyQueued'), 1500); return; }
-    const r = postponeCard(it.id, it.copy);
-    if (r === 'added') toast(t('discover.laterToast'), 1800);
+    if (it.copy) return;
+    postponeCard(it.id, it.copy);
   }
 
   async function pick(id) {
@@ -269,28 +295,22 @@
           <div class="sumwrap"><i class="shape"></i><p class="sum readzone"></p></div>
           <button class="more-read" type="button" onclick={() => openArticle(it.id)}>{t('discover.read')}</button>
           <div class="meta"><span>{c.source}</span>{#if nsrc >= 2}<span>·</span><span class="nsrc">{t('discover.sources', { count: nsrc })}</span>{/if}<span>·</span><span>{ago(c)}</span></div>
-          {#if burstKey === it.key}<div class="burst" aria-hidden="true">👍</div>{/if}
         </article>
         <div class="col">
           <button class="ac" class:on={v === 'up'} type="button" aria-pressed={v === 'up'} aria-label={t('discover.like')} onclick={() => onUp(it)}>
             <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z" /><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7" /></svg></span>
-            <span class="lb">{t('discover.likeLb')}</span>
           </button>
           <button class="ac" type="button" aria-label={t('discover.less')} onclick={() => onDown(it)}>
             <span class="g"><svg viewBox="0 0 24 24" style="transform: scaleY(-1)" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M7 11l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7z" /><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1H7zm0 0l3.2-6.4a1.8 1.8 0 0 1 3.4 1V9h5a1.8 1.8 0 0 1 1.8 2.1l-1.1 6.4a2.4 2.4 0 0 1-2.4 2H7" /></svg></span>
-            <span class="lb">{t('discover.lessLb')}</span>
           </button>
           <button class="ac" class:on={isSaved} type="button" aria-pressed={isSaved} aria-label={t('discover.save')} onclick={() => onSave(it)}>
             <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z" /><path d="M6.5 3.5h11a1 1 0 0 1 1 1V21l-6.5-4.5L5.5 21V4.5a1 1 0 0 1 1-1z" /></svg></span>
-            <span class="lb">{isSaved ? t('discover.savedLb') : t('discover.saveLb')}</span>
           </button>
           <button class="ac" class:on={lis} type="button" aria-pressed={lis} aria-label={lis ? t('discover.listenStop') : t('discover.listen')} onclick={() => onListen(it)}>
             <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.6a7.6 7.6 0 0 1 0 10.8" /></svg></span>
-            <span class="lb">{lis ? t('discover.stopLb') : t('discover.listenLb')}</span>
           </button>
           <button class="ac" class:on={lat} type="button" aria-pressed={lat} aria-label={t('discover.later')} onclick={() => onLater(it)}>
             <span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fill" d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17z" /><path d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17zM12 7.8V12l3 1.8" /></svg></span>
-            <span class="lb">{lat ? t('discover.queuedLb') : t('discover.laterLb')}</span>
           </button>
         </div>
       </div>
@@ -370,19 +390,19 @@
   .nsrc { color: var(--ink2); font-weight: 500; }
 
   /* colonna azioni (reel): dentro ogni scheda, scorre con la notizia */
-  .col { position: absolute; right: 10px; bottom: 18px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .ac { display: flex; flex-direction: column; align-items: center; width: 52px; color: var(--ink2); font: 500 11px var(--sans); gap: 2px; padding: 0; }
+  .col { position: absolute; right: 10px; bottom: 18px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .ac { display: flex; flex-direction: column; align-items: center; width: 52px; color: var(--ink2); padding: 0; }
   .ac .g { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--tile) 78%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 4px 14px rgba(90, 45, 20, .12), inset 0 0 0 1px var(--bar-edge); transition: background .2s, color .2s, transform .15s; }
   .ac svg { width: 24px; height: 24px; }
   .ac.on { color: var(--acc); }
   .ac.on .g { background: var(--acc-soft); transform: scale(1.06); }
   .ac.on :global(svg .fill) { opacity: .55; }
   .ac :global(svg .fill) { opacity: .2; fill: currentColor; stroke: none; transition: opacity .2s; }
-  .ac .lb { height: 14px; line-height: 14px; }
 
-  /* burst del doppio tocco */
-  .burst { position: absolute; left: 50%; top: 42%; font-size: 84px; margin: -42px 0 0 -42px; pointer-events: none; z-index: 2; animation: burst .8s ease-out forwards; }
-  @keyframes burst { 0% { transform: scale(.3); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 60% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-30px) scale(1); opacity: 0; } }
+  /* doppio tocco: pollice + scintille creati da burst() (fuori dal markup → :global) */
+  .card :global(.burst) { position: absolute; width: 96px; height: 96px; color: var(--acc); pointer-events: none; z-index: 2; filter: drop-shadow(0 6px 14px rgba(180, 96, 60, .35)); }
+  .card :global(.burst .fill) { fill: currentColor; stroke: none; opacity: .85; }
+  .card :global(.spark) { position: absolute; border-radius: 50%; background: var(--acc); pointer-events: none; z-index: 2; }
 
   /* ultima slide / stati */
   .endcard { padding-bottom: 98px; align-items: center; justify-content: center; text-align: center; gap: 6px; }
