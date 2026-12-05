@@ -72,6 +72,8 @@ export default {
       event: 'Sposta «{titolo}» a {a}',
       eventAt: 'Sposta «{titolo}» a {a} alle {ora}',
       workout: 'Sposta l’allenamento «{titolo}» a {a}',
+      removeTask: 'Togli «{testo}»',
+      removeEvent: 'Togli «{titolo}» ({data})',
     },
     // perché una riga o un'azione non è stata applicata
     reason: {

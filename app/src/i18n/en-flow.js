@@ -72,6 +72,8 @@ export default {
       event: 'Move “{titolo}” to {a}',
       eventAt: 'Move “{titolo}” to {a} at {ora}',
       workout: 'Move the workout “{titolo}” to {a}',
+      removeTask: 'Remove “{testo}”',
+      removeEvent: 'Remove “{titolo}” ({data})',
     },
     // why a row or action wasn't applied
     reason: {

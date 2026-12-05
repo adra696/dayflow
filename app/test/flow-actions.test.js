@@ -273,3 +273,38 @@ test('row labels', () => {
   assert.equal(rowLabel({ op: 'compito_sposta', da: today, a: D(1), testo: 'X' }).key, 'flow.row.move');
   assert.equal(rowLabel({ op: 'abitudine_salta', nome: 'Palestra' }).params.nome, 'Palestra');
 });
+
+test('proposal rows remove a task and an event, undo puts them back', () => {
+  seedTask(today, 'Fattura'); seedTask(today, 'Spesa');
+  const ev = saveEvento(D(1), { titolo: 'Dentista', ora: '10:00', durata: 60, tuttoIlGiorno: false }).evento;
+  const beforeTasks = JSON.stringify(atd(today).compiti), beforeEv = JSON.stringify(getS().days[D(1)].eventi);
+  assert.deepEqual(checkRow({ op: 'compito_rimuovi', data: today, testo: 'nope' }), { ok: false, reason: 'gone' });
+  assert.deepEqual(checkRow({ op: 'impegno_rimuovi', data: D(1), evento_id: 'x' }), { ok: false, reason: 'gone' });
+  assert.equal(rowLabel({ op: 'compito_rimuovi', data: today, testo: 'Fattura' }).key, 'flow.row.removeTask');
+  const lbl = rowLabel({ op: 'impegno_rimuovi', data: D(1), evento_id: ev.id });
+  assert.equal(lbl.key, 'flow.row.removeEvent');
+  assert.equal(lbl.params.titolo, 'Dentista');
+  const { results, undo } = applyRows([
+    { op: 'compito_rimuovi', data: today, testo: ' fattura ' },
+    { op: 'impegno_rimuovi', data: D(1), evento_id: ev.id },
+  ]);
+  assert.ok(results.every(r => r.ok));
+  assert.ok(!atd(today).compiti.includes('Fattura'));
+  assert.ok(atd(today).compiti.includes('Spesa'));
+  assert.equal(getS().days[D(1)].eventi.length, 0);
+  assert.deepEqual(undoRows(undo), { ok: true, changed: 0 });
+  assert.equal(JSON.stringify(atd(today).compiti), beforeTasks);
+  assert.equal(JSON.stringify(getS().days[D(1)].eventi), beforeEv);
+});
+
+test('done tasks and events are not removed', () => {
+  seedTask(today, 'Fattura', true);
+  const ev = saveEvento(today, { titolo: 'Dentista', ora: '10:00', durata: 60, tuttoIlGiorno: false, completato: true }).evento;
+  const { results } = applyRows([
+    { op: 'compito_rimuovi', data: today, testo: 'Fattura' },
+    { op: 'impegno_rimuovi', data: today, evento_id: ev.id },
+  ]);
+  assert.deepEqual(results, [{ ok: false, reason: 'done' }, { ok: false, reason: 'done' }]);
+  assert.ok(atd(today).compiti.includes('Fattura'));
+  assert.equal(getS().days[today].eventi.length, 1);
+});

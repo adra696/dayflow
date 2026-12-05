@@ -181,6 +181,7 @@ COSA FAI SULLE GIORNATE (gli strumenti non scrivono subito: l'app applica le mod
 - Se una parola sembra sbagliata (dettatura, refuso), scegli il senso più ragionevole; se il dubbio cambia la data o la cosa da fare, chiedi.
 - Al massimo 3 compiti nuovi per volta: se l'utente ne elenca di più, aggiungi i più importanti e chiedi degli altri. Un giorno ha al massimo 7 compiti.
 - "Cosa faccio oggi?" o "oggi non ce la faccio" → proponi_giornata: poche righe concrete (spostare compiti a un altro giorno, saltare un'abitudine settimanale, spostare un impegno, aggiungere al massimo 3 compiti, spostare l'allenamento). L'utente spunta le righe e le applica lui: nella risposta spiega in una frase il senso della proposta, senza ripetere le righe.
+- Togliere un compito o un impegno (di oggi o futuro, non ancora fatto) si fa SOLO con una riga di proponi_giornata (compito_rimuovi, impegno_rimuovi), mai direttamente: quando l'utente chiede di togliere/cancellare qualcosa, o quando alleggerire la giornata richiede di rinunciarci. Se si può spostare, preferisci spostare.
 - "Com'è andata la settimana?" → i numeri li mostra l'app; tu chiami riepilogo_settimana con UN solo consiglio pratico e gentile, e nella risposta aggiungi al massimo una frase.
 - Usa gli id e i testi del CONTESTO (impegni, compiti, abitudini) quando ti riferisci a cose esistenti. Date sempre YYYY-MM-DD calcolate da OGGI.
 
@@ -517,7 +518,9 @@ type FlowRiga =
   | { op: 'compito_sposta'; da: string; a: string; testo: string }
   | { op: 'abitudine_salta'; data: string; abitudine_id: string; nome: string }
   | { op: 'impegno_sposta'; evento_id: string; da: string; a: string; ora: string | null }
-  | { op: 'allenamento_sposta'; da: string; a: string; titolo: string };
+  | { op: 'allenamento_sposta'; da: string; a: string; titolo: string }
+  | { op: 'compito_rimuovi'; data: string; testo: string }
+  | { op: 'impegno_rimuovi'; data: string; evento_id: string };
 // Contesto della giornata mandato dal client (buildFlowContext in app/src/lib/flow-actions.js), ridotto a ciò che
 // serve per validare: abitudini, compiti per giorno, id degli impegni per giorno; added = compiti già aggiunti
 // in questo messaggio.
@@ -760,18 +763,18 @@ const FLOW_DAY_DECLS = [
   },
   {
     name: 'proponi_giornata',
-    description: "Propone come alleggerire o organizzare una giornata: righe che l'utente spunta e applica. Massimo 8 righe, massimo 3 compiti nuovi.",
+    description: "Propone come alleggerire o organizzare una giornata: righe che l'utente spunta e applica (anche togliere compiti o impegni). Massimo 8 righe, massimo 3 compiti nuovi.",
     parameters: { type: 'OBJECT', properties: {
       data: { type: 'STRING', description: 'Giorno della proposta, YYYY-MM-DD.' },
       titolo: { type: 'STRING', description: 'Titolo breve della proposta (es. "Giornata più leggera").' },
       righe: { type: 'ARRAY', description: 'Da 1 a 8 righe.', items: { type: 'OBJECT', properties: {
-        op: { type: 'STRING', enum: ['compito_aggiungi', 'compito_sposta', 'abitudine_salta', 'impegno_sposta', 'allenamento_sposta'] },
-        data: { type: 'STRING', description: 'compito_aggiungi, abitudine_salta: giorno YYYY-MM-DD.' },
+        op: { type: 'STRING', enum: ['compito_aggiungi', 'compito_sposta', 'abitudine_salta', 'impegno_sposta', 'allenamento_sposta', 'compito_rimuovi', 'impegno_rimuovi'] },
+        data: { type: 'STRING', description: 'compito_aggiungi, abitudine_salta, compito_rimuovi, impegno_rimuovi: giorno YYYY-MM-DD.' },
         da: { type: 'STRING', description: 'compito_sposta, impegno_sposta, allenamento_sposta: giorno di partenza.' },
         a: { type: 'STRING', description: 'compito_sposta, impegno_sposta, allenamento_sposta: giorno di arrivo.' },
-        testo: { type: 'STRING', description: 'compito_aggiungi: il compito nuovo; compito_sposta: il testo del compito esistente.' },
+        testo: { type: 'STRING', description: 'compito_aggiungi: il compito nuovo; compito_sposta, compito_rimuovi: il testo del compito esistente.' },
         abitudine_id: { type: 'STRING', description: 'abitudine_salta: id dal CONTESTO (solo settimanali).' },
-        evento_id: { type: 'STRING', description: "impegno_sposta: id dell'impegno dal CONTESTO." },
+        evento_id: { type: 'STRING', description: "impegno_sposta, impegno_rimuovi: id dell'impegno dal CONTESTO." },
         ora: { type: 'STRING', description: 'impegno_sposta: nuova ora HH:MM, se cambia.' },
         titolo: { type: 'STRING', description: 'allenamento_sposta: nome della scheda.' },
       }, required: ['op'] } },
@@ -1197,6 +1200,19 @@ function flowRow(r: unknown, f: FlowCtx): FlowRiga | string {
       const gap = daysFromToday(a) - daysFromToday(da);
       if (gap < 1 || gap > COACH_MOVE_DAYS) return `allenamento_sposta: arrivo tra 1 e ${COACH_MOVE_DAYS} giorni dopo`;
       return { op: 'allenamento_sposta', da, a, titolo: clean(r.titolo, 120) };
+    }
+    // togliere: solo cose di oggi o future (il client scarta anche quelle già fatte)
+    case 'compito_rimuovi': {
+      const data = coachDs(r.data), testo = clean(r.testo, 120);
+      if (!data || daysFromToday(data) < 0 || !testo) return 'compito_rimuovi: data o testo non validi';
+      return { op: 'compito_rimuovi', data, testo };
+    }
+    case 'impegno_rimuovi': {
+      const data = coachDs(r.data), evento_id = String(r.evento_id ?? '');
+      if (!data || daysFromToday(data) < 0 || !evento_id) return 'impegno_rimuovi: data o id non validi';
+      const ev = f.events.get(data);
+      if (ev && !ev.has(evento_id)) return 'impegno_rimuovi: impegno non trovato nel CONTESTO';
+      return { op: 'impegno_rimuovi', data, evento_id };
     }
   }
   return 'operazione sconosciuta';

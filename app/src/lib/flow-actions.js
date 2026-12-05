@@ -255,6 +255,11 @@ function rowLabel(r) {
       return { key: r.ora ? 'flow.row.eventAt' : 'flow.row.event', params: { titolo: e ? e.titolo : '', da: str(r.da), a: str(r.a), ora: str(r.ora) } };
     }
     case 'allenamento_sposta': return { key: 'flow.row.workout', params: { titolo: str(r.titolo), da: str(r.da), a: str(r.a) } };
+    case 'compito_rimuovi': return { key: 'flow.row.removeTask', params: { testo: str(r.testo), data: str(r.data) } };
+    case 'impegno_rimuovi': {
+      const e = eventOf(r.data, r.evento_id);
+      return { key: 'flow.row.removeEvent', params: { titolo: e ? e.titolo : '', data: str(r.data) } };
+    }
     default: return { key: '', params: {} };
   }
 }
@@ -290,6 +295,19 @@ function checkRow(r, today = todayLocal()) {
       try { t = moveTargets(r.da, today); } catch { return fail('workout'); }
       return t.some(x => x.ds === r.a && x.ok) ? { ok: true } : fail('workout');
     }
+    // togliere: mai una cosa già fatta
+    case 'compito_rimuovi': {
+      if (!okDs(r.data)) return fail('date');
+      const i = taskIndex(r.data, r.testo);
+      if (i < 0) return fail('gone');
+      return getS().days[r.data].attivitaDelGiorno.completatiTask[i] ? fail('done') : { ok: true };
+    }
+    case 'impegno_rimuovi': {
+      if (!okDs(r.data)) return fail('date');
+      const e = eventOf(r.data, r.evento_id);
+      if (!e) return fail('gone');
+      return e.completato ? fail('done') : { ok: true };
+    }
     default: return fail('bad');
   }
 }
@@ -318,6 +336,17 @@ function applyRow(r) {
       return { ok: true, undo: { kind: 'evento_sposta', ds: r.da, to: r.a, prev, now: { id: e.id, titolo: e.titolo, ora: e.ora, durata: e.durata, tuttoIlGiorno: !!e.tuttoIlGiorno } } };
     }
     case 'allenamento_sposta': return applyAction({ tipo: 'allenamento_sposta', da: r.da, a: r.a, titolo: r.titolo });
+    case 'compito_rimuovi': {
+      const i = taskIndex(r.data, r.testo);
+      const testo = getS().days[r.data].attivitaDelGiorno.compiti[i].trim();
+      clearTask(r.data, i);
+      return { ok: true, undo: { kind: 'compito_rimuovi', ds: r.data, i, testo } };
+    }
+    case 'impegno_rimuovi': {
+      const prev = { ...eventOf(r.data, r.evento_id) };
+      if (!deleteEvento(r.data, prev.id)) return fail('gone');
+      return { ok: true, undo: { kind: 'evento_rimuovi', ds: r.data, prev } };
+    }
     default: return fail('bad');
   }
 }
@@ -346,6 +375,18 @@ function undoOne(u) {
     if (u.i < from.compiti.length && !filled(from.compiti[u.i])) setTask(u.ds, u.i, u.testo);
     else carryIn(u.ds, u.testo);
     return true;
+  }
+  // compito tolto: torna al suo posto se è libero, altrimenti in fondo (giornata piena → non torna)
+  if (u && u.kind === 'compito_rimuovi') {
+    const at = getDay(u.ds).attivitaDelGiorno;
+    if (at.compiti.some(x => filled(x) && norm(x) === norm(u.testo))) return true;
+    if (u.i < at.compiti.length && !filled(at.compiti[u.i])) { setTask(u.ds, u.i, u.testo); return true; }
+    return carryIn(u.ds, u.testo) >= 0;
+  }
+  // impegno tolto: torna uguale (stesso id); se nel frattempo ne esiste uno con quell'id, non si tocca
+  if (u && u.kind === 'evento_rimuovi') {
+    if (eventOf(u.ds, u.prev.id)) return true;
+    return saveEvento(u.ds, u.prev).ok;
   }
   if (u && u.kind === 'evento_sposta') {
     const e = eventOf(u.to, u.now.id);
