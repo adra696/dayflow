@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prova · vocale a Flow</title>
+<!-- PROVA USA E GETTA (5 dic 2026): registra un vocale dall'iPhone e lo manda a Gemini tramite la Edge Function
+     (mode 'proxy', JWT della sessione dell'app sullo stesso sito). Serve a capire se il formato audio di iPhone
+     va bene e quanto è veloce. Non è collegata all'app: si apre a mano da <sito>/prova-audio.html. -->
+<style>
+  :root { --ink: #2b211c; --ink2: #6e5a4d; --ink3: #9c8676; --paper: #fdfaf6; --tile: #f5ece2; --acc: #b4603c; --acc-soft: #f3dccd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; padding: calc(env(safe-area-inset-top) + 16px) 18px 40px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  h1 { font: 600 24px Georgia, serif; margin: 0 0 4px; }
+  .sub { color: var(--ink2); font-size: 14px; margin: 0 0 16px; }
+  .box { background: var(--tile); border-radius: 16px; padding: 12px 14px; margin: 12px 0; font-size: 14px; }
+  .box b { font-weight: 600; }
+  .mic { display: block; margin: 26px auto 10px; width: 120px; height: 120px; border-radius: 50%; border: 0; background: var(--acc); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 10px 30px rgba(180, 96, 60, .35); touch-action: none; transition: transform .15s; }
+  .mic.rec { transform: scale(1.12); background: #c0392b; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 18px rgba(192, 57, 43, .15); } }
+  .hint { text-align: center; color: var(--ink3); font-size: 13px; margin: 0 0 14px; }
+  .timer { text-align: center; font: 600 22px ui-monospace, monospace; min-height: 30px; }
+  .out { white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+  .err { color: #c0392b; }
+  .ok { color: #1e8449; }
+  button.sec { font: 500 14px system-ui; border: 0; border-radius: 999px; padding: 10px 16px; background: var(--acc-soft); color: var(--acc); margin: 4px 6px 4px 0; }
+  select { font-size: 16px; padding: 6px; border-radius: 8px; border: 1px solid #ddd; background: #fff; max-width: 100%; }
+  audio { width: 100%; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Vocale a Flow · prova</h1>
+  <p class="sub">Tieni premuto il cerchio e parla, come un vocale. Prova frasi tipo: «domani alle tre dentista, anzi no alle quattro» o «devo ricordarmi di chiamare la banca».</p>
+
+  <div class="box" id="env">Controllo…</div>
+
+  <button class="mic" id="mic" type="button">Tieni premuto</button>
+  <p class="hint">oppure tocca una volta per iniziare e una per finire</p>
+  <div class="timer" id="timer"></div>
+
+  <div class="box">
+    Modello: <select id="model">
+      <option value="">quello del server (predefinito)</option>
+      <option value="gemini-3.1-flash-lite">Flash-Lite</option>
+      <option value="gemini-flash-latest">Flash (ultimo)</option>
+      <option value="gemini-2.5-flash">2.5 Flash</option>
+    </select>
+  </div>
+
+  <div class="box out" id="res">Il risultato compare qui.</div>
+  <div id="player"></div>
+  <button class="sec" id="again" type="button" hidden>Rimanda lo stesso audio</button>
+  <button class="sec" id="copy" type="button" hidden>Copia il resoconto</button>
+
+<script>
+const SUPA_URL = 'https://iqlxjazrshqzqrltkjoz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlxbHhqYXpyc2hxenFybHRram96Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg2MTUzMzUsImV4cCI6MjA5NDE5MTMzNX0.N5F7RW3ueIHFtwwZFBXkbeTxZMam_lh8hPshy7uX1MI';
+const TOKEN_LS = 'sb-iqlxjazrshqzqrltkjoz-auth-token';
+const $ = id => document.getElementById(id);
+const log = [];
+const note = s => { log.push(s); };
+
+// ── sessione dell'app (stesso sito → stesso localStorage) ──
+async function accessToken() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(TOKEN_LS) || 'null'); } catch { }
+  if (!s || !s.access_token) return null;
+  if (s.expires_at && s.expires_at * 1000 > Date.now() + 60000) return s.access_token;
+  // scaduto: rinnovo col refresh token (come fa supabase-js)
+  const r = await fetch(SUPA_URL + '/auth/v1/token?grant_type=refresh_token', {
+    method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: s.refresh_token }),
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  localStorage.setItem(TOKEN_LS, JSON.stringify(Object.assign({}, s, j)));
+  return j.access_token;
+}
+
+// ── formato di registrazione ──
+const TYPES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/aac'];
+const support = window.MediaRecorder ? TYPES.filter(t => MediaRecorder.isTypeSupported(t)) : [];
+const MIME = support[0] || '';
+(async () => {
+  const tok = await accessToken().catch(() => null);
+  const lines = [
+    'Registrazione: ' + (window.MediaRecorder ? 'sì' : '<b class="err">no</b>') + (MIME ? ' · formato <b>' + MIME + '</b>' : ''),
+    'Formati supportati: ' + (support.join(', ') || 'nessuno'),
+    'Sessione DayFlow: ' + (tok ? '<b class="ok">trovata</b>' : '<b class="err">assente — apri prima l’app e accedi, poi torna qui</b>'),
+    'Modalità: ' + (matchMedia('(display-mode: standalone)').matches ? 'app installata' : 'browser'),
+  ];
+  $('env').innerHTML = lines.join('<br>');
+  note(lines.join('\n').replace(/<[^>]+>/g, ''));
+  note('UA: ' + navigator.userAgent);
+})();
+
+// ── registrazione: tieni premuto, oppure tocco-tocco ──
+let rec = null, chunks = [], t0 = 0, tick = 0, stream = null, downAt = 0, mode = '', lastBlob = null;
+async function start() {
+  if (rec) return;
+  try {
+    stream = stream || await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) { $('res').innerHTML = '<span class="err">Microfono negato: ' + e.message + '</span>'; return; }
+  chunks = [];
+  const r = MIME ? new MediaRecorder(stream, { mimeType: MIME }) : new MediaRecorder(stream);
+  rec = r;
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = () => { const b = new Blob(chunks, { type: r.mimeType || MIME || 'audio/mp4' }); const ms = Date.now() - t0; if (rec === r) rec = null; if (!r.discard) finish(b, ms); };
+  r.start(250);
+  t0 = Date.now();
+  $('mic').classList.add('rec'); $('mic').textContent = 'Parla…';
+  clearInterval(tick); tick = setInterval(() => { $('timer').textContent = ((Date.now() - t0) / 1000).toFixed(1) + ' s'; }, 100);
+}
+function stop() {
+  if (!rec) return;
+  clearInterval(tick);
+  $('mic').classList.remove('rec'); $('mic').textContent = 'Tieni premuto';
+  if (Date.now() - t0 < 400) { rec.discard = true; $('timer').textContent = 'troppo corto'; }
+  rec.stop();
+}
+const mic = $('mic');
+mic.addEventListener('pointerdown', e => { e.preventDefault(); if (rec) { stop(); mode = ''; return; } mode = 'hold'; downAt = Date.now(); start(); });
+// rilascio entro 350 ms = tocco: si continua a registrare fino al prossimo tocco
+mic.addEventListener('pointerup', () => { if (mode === 'hold' && Date.now() - downAt < 350) { mode = 'tap'; return; } if (mode === 'hold') stop(); mode = ''; });
+mic.addEventListener('pointercancel', () => { if (mode === 'hold') stop(); mode = ''; });
+mic.addEventListener('contextmenu', e => e.preventDefault());
+
+async function finish(blob, ms) {
+  lastBlob = { blob, ms };
+  $('player').innerHTML = '';
+  const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(blob); $('player').appendChild(a);
+  await send(blob, ms);
+}
+$('again').onclick = () => { if (lastBlob) send(lastBlob.blob, lastBlob.ms); };
+
+function b64(blob) {
+  return new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob); });
+}
+
+const SYS = () => {
+  const now = new Date();
+  const d = now.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' });
+  const h = now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+  return `Sei Flow, l'assistente di DayFlow (app per persone con ADHD: semplice, niente sensi di colpa). Oggi è ${d}, ore ${h}.
+Ricevi un messaggio vocale. Capisci cosa vuole l'utente, tenendo conto delle correzioni ("anzi no…") e delle pause.
+Rispondi SOLO con JSON: {"trascrizione": testo pulito di ciò che ha detto, "azioni": [{"tipo": "impegno"|"compito"|"altro", "data": "YYYY-MM-DD" o null, "ora": "HH:MM" o null, "titolo": breve}], "risposta": una frase breve e calda per l'utente}.`;
+};
+
+async function send(blob, recMs) {
+  $('again').hidden = true; $('copy').hidden = true;
+  const size = blob.size;
+  $('res').textContent = `Invio ${(size / 1024).toFixed(0)} KB (${(recMs / 1000).toFixed(1)} s di audio)…`;
+  const tok = await accessToken().catch(() => null);
+  if (!tok) { $('res').innerHTML = '<span class="err">Nessuna sessione: apri l’app, accedi, poi torna qui.</span>'; return; }
+  const data = await b64(blob);
+  const declared = (blob.type || MIME || 'audio/mp4').split(';')[0];
+  const model = $('model').value;
+  // prima il formato vero; se Gemini lo rifiuta (400) riprovo dichiarandolo come audio/aac
+  for (const mime of declared === 'audio/mp4' ? ['audio/mp4', 'audio/aac'] : [declared]) {
+    const req = {
+      systemInstruction: { parts: [{ text: SYS() }] },
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }] }],
+      generationConfig: { temperature: 0.3, responseMimeType: 'application/json', maxOutputTokens: 2048 },
+    };
+    const t1 = performance.now();
+    let r, txt;
+    try {
+      r = await fetch(SUPA_URL + '/functions/v1/generate-feed', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tok, apikey: SUPA_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'proxy', request: req, ...(model ? { model } : {}) }),
+      });
+      txt = await r.text();
+    } catch (e) { $('res').innerHTML = '<span class="err">Rete: ' + e.message + '</span>'; note('rete: ' + e.message); return; }
+    const ms = Math.round(performance.now() - t1);
+    const used = r.headers.get('x-dayflow-model') || '?';
+    let j = null; try { j = JSON.parse(txt); } catch { }
+    if (!r.ok) {
+      const msg = j?.error?.message || txt.slice(0, 300);
+      note(`${mime} → HTTP ${r.status} in ${ms} ms: ${msg}`);
+      if (r.status === 400 && mime === 'audio/mp4') continue;
+      $('res').innerHTML = `<span class="err">HTTP ${r.status} (${mime}, ${ms} ms)\n${String(msg).replace(/</g, '&lt;')}</span>`;
+      $('again').hidden = false; $('copy').hidden = false; return;
+    }
+    const out = (j?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+    const u = j?.usageMetadata || {};
+    const audioTok = (u.promptTokensDetails || []).find(x => x.modality === 'AUDIO')?.tokenCount;
+    let pretty = out; try { pretty = JSON.stringify(JSON.parse(out), null, 2); } catch { }
+    const head = `OK · formato ${mime} · modello ${used}\nAudio ${(recMs / 1000).toFixed(1)} s, ${(size / 1024).toFixed(0)} KB · risposta in ${(ms / 1000).toFixed(1)} s\nToken: audio ${audioTok ?? '?'} · ingresso ${u.promptTokenCount ?? '?'} · uscita ${u.candidatesTokenCount ?? '?'}${u.thoughtsTokenCount ? ' · ragionamento ' + u.thoughtsTokenCount : ''}`;
+    note(head + '\n' + pretty);
+    $('res').innerHTML = '<span class="ok">' + head.replace(/</g, '&lt;') + '</span>\n\n' + pretty.replace(/</g, '&lt;');
+    $('again').hidden = false; $('copy').hidden = false;
+    return;
+  }
+}
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(log.join('\n\n')); $('copy').textContent = 'Copiato ✓'; } catch { $('copy').textContent = 'Copia non riuscita'; }
+};
+</script>
+</body>
+</html>
