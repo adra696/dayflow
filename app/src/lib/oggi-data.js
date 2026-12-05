@@ -1,6 +1,7 @@
 // Dati della schermata Oggi: compone la vista del giorno (lib/data.js) con agenda, etichette della fascia e allenamento.
 // Nessuna logica duplicata: percentuali, azioni e dati vengono da data.js e dai moduli legacy (allenamenti-data/-sync).
 // Le funzioni "pure" (greetingKey, relDay, buildAgenda, nextEvent, …) non leggono lo stato e sono testate in test/oggi-data.test.js.
+import { EMOJI_ICON, isHabitIcon } from './habit-icons.js';
 import { S, dayView, offsetDate } from './data.js';
 import { fmtTime } from '../i18n/index.js';
 import { isOn } from './features.js';
@@ -153,6 +154,16 @@ function habitGlyph(habit, emoji) {
   if (EMOJI_RE.test(first)) return first;
   return guessEmoji(s) || first.toLocaleUpperCase();
 }
+// icona disegnata dell'abitudine (chiave di HABIT_ICONS) o null = si mostra habitGlyph.
+// Ordine: icona scelta (habit.icona) > emoji scelta > emoji all'inizio del nome > icona indovinata dal nome.
+function habitIcon(habit) {
+  if (!habit || typeof habit !== 'object') return null;
+  if (isHabitIcon(habit.icona)) return habit.icona;
+  if (validEmoji(habit.emoji)) return null;
+  const s = String(habit.nome || '').trim();
+  if (!s || EMOJI_RE.test(graphemes(s)[0])) return null;
+  return EMOJI_ICON[guessEmoji(s)] || null;
+}
 // quante volte la settimana (lun–dom) di ds l'abitudine è stata fatta
 function weeklyDone(habitId, ds) {
   const d = new Date(ds + 'T12:00:00');
@@ -191,7 +202,7 @@ function oggiView(ds, today, now = new Date()) {
   const tasks = v.tasks.filter(x => String(x.testo).trim()).map(x => ({ ...x, extra: x.i >= 3 }));
   const habitsActive = v.habits.filter(h => !h.saltato);
   const habits = v.habits.map(h => ({
-    ...h, glyph: habitGlyph(h),
+    ...h, glyph: habitGlyph(h), icon: habitIcon(h),
     week: h.settimanale ? weeklyDone(h.id, ds) : null,
     target: h.settimanale ? (S.habits.find(x => x.id === h.id)?.targetSettimanale || 0) : null,
   }));
@@ -207,5 +218,5 @@ function oggiView(ds, today, now = new Date()) {
 
 export {
   FOCUS_LS, HOLD_MS, loadFocus, saveFocus, greetingKey, dayDiff, relDay, minOf, timeLabel, buildAgenda, nextEvent,
-  habitGlyph, guessEmoji, validEmoji, GLYPH_MAP, weeklyDone, workoutInfo, oggiView,
+  habitGlyph, habitIcon, guessEmoji, validEmoji, GLYPH_MAP, weeklyDone, workoutInfo, oggiView,
 };

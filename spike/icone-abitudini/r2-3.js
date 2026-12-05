@@ -1,0 +1,9 @@
+window.HABIT_ICONS = window.HABIT_ICONS || {};
+window.HABIT_ICONS['r2-3'] = {
+  cane_1: { label: 'Cane · osso', svg: '<g transform="rotate(-45 12 12)"><path class="fill" d="M7.9 9.6H16.1A2.2 2.2 0 1 1 20.3 10.2L19.5 12L20.3 13.8A2.2 2.2 0 1 1 16.1 14.4H7.9A2.2 2.2 0 1 1 3.7 13.8L4.5 12L3.7 10.2A2.2 2.2 0 1 1 7.9 9.6Z"/><path d="M7.9 9.6H16.1A2.2 2.2 0 1 1 20.3 10.2L19.5 12L20.3 13.8A2.2 2.2 0 1 1 16.1 14.4H7.9A2.2 2.2 0 1 1 3.7 13.8L4.5 12L3.7 10.2A2.2 2.2 0 1 1 7.9 9.6Z"/></g>' },
+  cane_2: { label: 'Cane · collare e guinzaglio', svg: '<path class="fill" d="M4 8C8 11 16 11 20 8V12C16 15 8 15 4 12Z"/><path d="M4 8C8 11 16 11 20 8V12C16 15 8 15 4 12ZM12 14.3V16M20 9.5c1.5-3 .5-5.5-2-6.5"/><circle cx="12" cy="18.5" r="2.5"/>' },
+  bici_1: { label: 'Bici · casco', svg: '<path class="fill" d="M3.5 16C3.5 9.5 7.5 5.5 12 5.5S20.5 9.5 20.5 16Z"/><path d="M3.5 16C3.5 9.5 7.5 5.5 12 5.5S20.5 9.5 20.5 16ZM12 6V12M8 8.5l1 3.5M16 8.5l-1 3.5M8.5 16v1.5a3.5 3.5 0 0 0 7 0V16"/>' },
+  bici_2: { label: 'Bici · ruota e manubrio', svg: '<circle class="fill" cx="10.5" cy="14.5" r="5.5"/><circle cx="10.5" cy="14.5" r="5.5"/><path d="M10.5 14.5L14.5 5.5M12.5 5.5h6"/><circle cx="10.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>' },
+  soldi_1: { label: 'Soldi · pila di monete', svg: '<path class="fill" d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11z"/><ellipse cx="12" cy="6.5" rx="7" ry="2.5"/><path d="M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11M5 10.5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5M5 14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>' },
+  soldi_2: { label: 'Soldi · barattolo con moneta', svg: '<path class="fill" d="M7 7h10v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><rect x="6" y="3.5" width="12" height="3.5" rx="1.4"/><path d="M7 7v12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V7"/><circle cx="12" cy="15" r="2.7"/>' }
+};

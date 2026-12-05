@@ -31,6 +31,11 @@
   .full .on svg .det { stroke: var(--paper); }
   .full .on svg .solid.det { fill: var(--paper); }
 
+  .rb { width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255,255,255,.7); background: rgba(253,250,246,.95);
+        box-shadow: 0 10px 30px rgba(90,45,20,.16); color: var(--ink2); display: grid; place-items: center; cursor: pointer; }
+  .rb svg { transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+  .rb.open { color: var(--acc); }
+  .rb.open svg { transform: rotate(45deg); }
   .pair { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
   .pair div { display: flex; gap: 8px; justify-content: center; }
   .pair span { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--ink2); }
@@ -40,7 +45,11 @@
 <body>
 <h1>Barra in basso · icone</h1>
 <p class="lead">Ogni set è nella barra vera (tocca una voce per attivarla) e sotto, voce per voce, spento e acceso.</p>
-<h2 style="font-size:19px;margin:0 0 4px">Menu del tondo · Allenamento e Flow</h2>
+<h2 style="font-size:19px;margin:0 0 4px">Pulsante tondo</h2>
+<p class="lead" style="margin-bottom:12px">Chiuso e aperto: aperto l'icona ruota di 45° e diventa terracotta, come nell'app. Tocca il tondo per provarlo.</p>
+<div class="grid" id="grid-btn"></div>
+
+<h2 style="font-size:19px;margin:32px 0 4px">Menu del tondo · Allenamento e Flow</h2>
 <p class="lead" style="margin-bottom:12px">Ogni riga: spenta, accesa, e nella voce del menu. Scegli una per riga.</p>
 <div class="grid" id="grid-more"></div>
 
@@ -171,6 +180,27 @@ document.getElementById('grid-more').innerHTML = MORE.map(([what, opts]) => opts
       </div>
     </div>
   </div>`).join('')).join('');
+
+// pulsante tondo del menu "altro"
+const BTN = [
+  ['Attuale', 'Quattro quadratini: aperto diventano un rombo.',
+    `<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>`],
+  ['Più', 'Un + che aperto ruota e diventa ×: dice da solo come chiudere.',
+    `<path d="M12 5v14M5 12h14"/>`],
+  ['Quattro pallini', 'Più leggero dei quadratini, stesso significato di "altre sezioni".',
+    `<circle cx="7.5" cy="7.5" r="2.3"/><circle cx="16.5" cy="7.5" r="2.3"/><circle cx="7.5" cy="16.5" r="2.3"/><circle cx="16.5" cy="16.5" r="2.3"/>`],
+  ['Piccolo sole', 'Cerchio con quattro raggi, nello stile Alba: aperto i raggi vanno in diagonale.',
+    `<circle cx="12" cy="12" r="3.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>`],
+];
+document.getElementById('grid-btn').innerHTML = BTN.map(([name, note, icon]) => `
+  <div class="card">
+    <h2>${name}</h2>
+    <div class="note">${note}</div>
+    <div style="display:flex;gap:18px;justify-content:center">
+      ${[false, true].map(open => `<button class="rb${open ? ' open' : ''}" type="button">${svg(icon, 24, 1.7)}</button>`).join('')}
+    </div>
+  </div>`).join('');
+document.addEventListener('click', e => { const b = e.target.closest('.rb'); if (b) b.classList.toggle('open'); });
 
 // tocca una voce per attivarla (spessore 2 sull'attiva, 1.7 sulle altre, come nell'app)
 document.addEventListener('click', e => {

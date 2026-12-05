@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DayFlow — icone abitudini</title>
+<style>
+  :root { --bg: #fbf6f0; --card: #fff; --text: #2b211c; --muted: #8a7a70; --acc: #b4603c; --line: #eee3d8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 14px 60px; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 18px; color: var(--muted); font-size: 13px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; }
+  .tabs button.on { background: var(--acc); color: #fff; border-color: var(--acc); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; max-width: 760px; background: var(--card); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fdf9f4; }
+  td.k { font-size: 13px; color: var(--muted); width: 110px; }
+  td.emo { font-size: 22px; width: 50px; text-align: center; }
+  .pair { display: flex; gap: 8px; align-items: center; }
+  .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--text); background: #f6eee6; }
+  .ic.on { color: var(--acc); background: #f8e6da; }
+  .ic.on svg .fill { opacity: .22; }
+  svg .fill { fill: currentColor; stroke: none; opacity: 0; }
+  .miss { font-size: 12px; color: #c44; }
+  .demo { max-width: 760px; margin-top: 8px; background: var(--card); border-radius: 16px; padding: 6px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .hrow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .hrow:last-child { border-bottom: 0; }
+  .hrow .ic { width: 36px; height: 36px; }
+  .hrow.done .nm { color: var(--muted); text-decoration: line-through; }
+  h2 { font-size: 16px; margin: 26px 0 4px; }
+</style>
+</head>
+<body>
+<h1>Icone delle abitudini</h1>
+<p class="sub">Al posto delle emoji di iOS. Per ogni icona: spenta e fatta (tinta 22% sulla parte piena). Stesso brief, due modelli.</p>
+<div class="tabs" id="tabs"></div>
+<table>
+  <thead><tr><th>Abitudine</th><th>Ora</th><th>Sonnet</th><th>Haiku</th><th>Opus</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<h2>Come sembrano in Oggi</h2>
+<p class="sub">Tocca una riga per segnarla fatta. Modello: <b id="demo-src">Sonnet</b> (pulsanti "Demo" in alto).</p>
+<div class="demo" id="demo"></div>
+
+<script>window.HABIT_ICONS = {};</script>
+<script src="sonnet-a.js"></script><script src="sonnet-b.js"></script><script src="sonnet-c.js"></script>
+<script src="haiku-a.js"></script><script src="haiku-b.js"></script><script src="haiku-c.js"></script><script src="opus-a.js"></script>
+<script>
+const GROUPS = {
+  A: [['denti','🪥'],['viso','🧴'],['integratori','💊'],['acqua','💧'],['palestra','🏋️'],['corsa','🏃'],['camminata','🚶'],['stretching','🤸'],['meditazione','🧘'],['diario','📓'],['lettura','📖']],
+  B: [['studio','📚'],['lingue','🗣️'],['telefono','📵'],['frutta','🥗'],['pasti','🍽️'],['caffe','☕'],['stop','🚫'],['sonno','😴'],['sole','☀️'],['doccia','🚿'],['cane','🐕']],
+  C: [['gatto','🐈'],['pulizia','🧹'],['spesa','🛒'],['musica','🎵'],['disegno','🎨'],['bici','🚴'],['nuoto','🏊'],['piante','🪴'],['soldi','💰'],['mail','📧'],['chiamata','📞']],
+};
+const DEMO = [['Lavare i denti','denti','A'],["Bere 2 litri d'acqua",'acqua','A'],['Corsa','corsa','A'],['Leggere 20 pagine','lettura','A'],['Meditazione','meditazione','A'],['Studiare inglese','lingue','B'],['Meno telefono','telefono','B'],['A letto entro le 23','sonno','B'],['Portare fuori il cane','cane','B'],['Annaffiare le piante','piante','C'],['Chiamare i genitori','chiamata','C']];
+const H = window.HABIT_ICONS;
+const svg = inner => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const get = (model, g, k) => { const set = H[`${model}-${g.toLowerCase()}`]; return set && set[k]; };
+const cell = (model, g, k) => {
+  const it = get(model, g, k);
+  if (!it) return `<span class="miss">${H[`${model}-${g.toLowerCase()}`] ? 'manca' : 'in arrivo…'}</span>`;
+  return `<div class="pair" title="${it.label || k}"><div class="ic">${svg(it.svg)}</div><div class="ic on">${svg(it.svg)}</div></div>`;
+};
+let filtro = 'tutti', demoModel = 'sonnet';
+function render() {
+  document.getElementById('tabs').innerHTML = ['tutti','A','B','C'].map(t => `<button data-t="${t}" class="${t===filtro?'on':''}">${t==='tutti'?'Tutti':'Gruppo '+t}</button>`).join('')
+    + ['sonnet','haiku','opus'].map(m => `<button data-m="${m}" class="${m===demoModel?'on':''}">Demo: ${m[0].toUpperCase()+m.slice(1)}</button>`).join('');
+  document.getElementById('rows').innerHTML = Object.entries(GROUPS).filter(([g]) => filtro==='tutti' || g===filtro)
+    .flatMap(([g, list]) => list.map(([k, e]) => `<tr><td class="k">${k}</td><td class="emo">${e}</td><td>${cell('sonnet', g, k)}</td><td>${cell('haiku', g, k)}</td><td>${g==='A'?cell('opus', g, k):''}</td></tr>`)).join('');
+  document.getElementById('demo-src').textContent = demoModel[0].toUpperCase() + demoModel.slice(1);
+  document.getElementById('demo').innerHTML = DEMO.map(([nome, k, g], i) => {
+    const it = get(demoModel, g, k);
+    return `<div class="hrow" data-i="${i}"><div class="ic">${it ? svg(it.svg) : '·'}</div><span class="nm">${nome}</span></div>`;
+  }).join('');
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-t]'); if (t) { filtro = t.dataset.t; render(); return; }
+  const m = e.target.closest('[data-m]'); if (m) { demoModel = m.dataset.m; render(); return; }
+  const r = e.target.closest('.hrow'); if (r) { r.classList.toggle('done'); r.querySelector('.ic').classList.toggle('on'); }
+});
+render();
+</script>
+</body>
+</html>

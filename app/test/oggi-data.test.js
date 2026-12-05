@@ -3,10 +3,11 @@ import { FAKE } from './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  greetingKey, relDay, dayDiff, minOf, buildAgenda, nextEvent, habitGlyph, GLYPH_MAP, oggiView, loadFocus, saveFocus, FOCUS_LS, HOLD_MS,
+  greetingKey, relDay, dayDiff, minOf, buildAgenda, nextEvent, habitGlyph, habitIcon, GLYPH_MAP, oggiView, loadFocus, saveFocus, FOCUS_LS, HOLD_MS,
 } from '../src/lib/oggi-data.js';
-import { S, todayStr, getDay, toggleHabit, toggleTask, setTaskText } from '../src/lib/data.js';
+import { S, todayStr, getDay, toggleHabit, toggleTask, setTaskText, setHabitIcon, setHabitEmoji } from '../src/lib/data.js';
 import { t, has } from '../src/i18n/index.js';
+import { HABIT_ICONS, EMOJI_ICON, PROVVISORIE, isHabitIcon } from '../src/lib/habit-icons.js';
 
 test('saluto in base all\'ora', () => {
   assert.equal(greetingKey(299), 'oggi.hello.night');
@@ -103,6 +104,42 @@ test('abitudine: emoji indovinata dal nome (accenti e maiuscole ininfluenti)', (
   };
   for (const [nome, e] of Object.entries(cases)) assert.equal(habitGlyph(nome), e, nome);
   assert.ok(GLYPH_MAP.length >= 30);
+});
+
+test('icone disegnate: ogni emoji indovinata ha la sua icona, ogni icona ha il suo nome', () => {
+  for (const [, e] of GLYPH_MAP) assert.ok(isHabitIcon(EMOJI_ICON[e]), e);
+  for (const k of Object.keys(HABIT_ICONS)) {
+    assert.ok(has('impostazioni.abitudini.iconNames.' + k), k);
+    assert.ok(!/<script|on\w+=/i.test(HABIT_ICONS[k]), k); // solo markup SVG statico (va in {@html})
+  }
+  assert.ok(PROVVISORIE.every(isHabitIcon));
+  assert.equal(isHabitIcon('toString'), false);
+});
+
+test('icona: scelta > emoji scelta o nel nome (niente icona) > indovinata dal nome > null', () => {
+  assert.equal(habitIcon({ nome: 'Correre' }), 'corsa');
+  assert.equal(habitIcon({ nome: 'Bere acqua', icona: 'caffe' }), 'caffe');
+  assert.equal(habitIcon({ nome: 'Correre', icona: 'boh' }), 'corsa'); // chiave sconosciuta: ignorata
+  assert.equal(habitIcon({ nome: 'Correre', emoji: '🔥' }), null);
+  assert.equal(habitIcon({ nome: '🧘 Correre' }), null);
+  assert.equal(habitIcon({ nome: 'Lavoro' }), null);
+  assert.equal(habitIcon({ nome: '' }), null);
+  assert.equal(habitIcon(null), null);
+});
+
+test('setHabitIcon / setHabitEmoji: si escludono a vicenda, chiave sconosciuta rifiutata', () => {
+  const prev = S.habits;
+  S.habits = [{ id: 'hx', nome: 'Correre', frequenza: 'giornaliera', attiva: true, emoji: '🔥' }];
+  assert.equal(setHabitIcon('hx', 'boh'), false);
+  assert.equal(S.habits[0].emoji, '🔥');
+  assert.equal(setHabitIcon('hx', 'nuoto'), true);
+  assert.equal(S.habits[0].icona, 'nuoto');
+  assert.equal(S.habits[0].emoji, undefined);
+  assert.equal(setHabitEmoji('hx', '⭐'), true);
+  assert.equal(S.habits[0].icona, undefined);
+  setHabitIcon('hx', 'nuoto'); setHabitEmoji('hx', null); // "Automatica"
+  assert.deepEqual([S.habits[0].icona, S.habits[0].emoji], [undefined, undefined]);
+  S.habits = prev;
 });
 
 test('focus: salvato in localStorage dayflow_focus_nuova', () => {

@@ -25,6 +25,8 @@
 // Azioni (ognuna = mutazione di S + scheduleSync(ds) (che fa anche persist()) + bump):
 //   toggleHabit(ds, id, value?)       completa/annulla (no-op se saltata) → bool fatto
 //   toggleHabitSkip(ds, id, value?)   salta/ripristina, solo abitudini settimanali (saltata → non completata) → bool
+//   setHabitEmoji(id, emoji|null)    emoji scelta (null = automatica); toglie l'icona scelta → bool
+//   setHabitIcon(id, key)            icona disegnata scelta (lib/habit-icons.js), toglie l'emoji scelta → bool
 //   setTaskText(ds, i, text)          testo del compito i (salvataggio mentre si scrive, come Pianifica)
 //   toggleTask(ds, i, value?)         compito i fatto/non fatto → bool
 //   toggleImpegno(ds, id, value?)     impegno ricorrente fatto/non fatto → bool
@@ -55,6 +57,7 @@ import {
 import { normalizeEvento, ensureEventi } from '@legacy/eventi.js';
 import { WK, setWkSyncHooks, initWorkoutSync, wkInitUser, wkLogoutData, wkFlushAll, wkLoadAll, wkPctFor, wkPending } from '@legacy/allenamenti-sync.js';
 import { isOn } from './features.js';
+import { isHabitIcon } from './habit-icons.js';
 
 const COACH_MSGS_LS = 'dayflow_coach_msgs'; // cronologia del Coach (coach.js): via al logout come coachOnLogout
 
@@ -295,7 +298,7 @@ function dayView(ds) {
   if (day) getDay(ds); // normalizza (ensureSlotArrays) senza toccare il timestamp
   const rec = id => (day && day.abitudini[id]) || {};
   const habits = activeHabits().map(h => ({
-    id: h.id, nome: h.nome, emoji: h.emoji, frequenza: h.frequenza, settimanale: h.frequenza === 'settimanale',
+    id: h.id, nome: h.nome, emoji: h.emoji, icona: h.icona, frequenza: h.frequenza, settimanale: h.frequenza === 'settimanale',
     fatto: !!rec(h.id).completato && !rec(h.id).saltato, saltato: !!rec(h.id).saltato,
   }));
   const atd = day ? day.attivitaDelGiorno : null;
@@ -385,6 +388,18 @@ function setHabitEmoji(id, emoji) {
   if (!h) return false;
   const e = emoji == null ? '' : String(emoji).trim();
   if (e) h.emoji = e; else delete h.emoji;
+  delete h.icona; // emoji scelta o "Automatica": niente icona disegnata scelta
+  persist();
+  sbSaveHabits();
+  bump();
+  return true;
+}
+// icona disegnata scelta (chiave di lib/habit-icons.js); toglie l'emoji scelta. Campo extra come emoji: la vecchia app lo conserva.
+function setHabitIcon(id, key) {
+  const h = S.habits.find(x => x.id === id);
+  if (!h || !isHabitIcon(key)) return false;
+  h.icona = key;
+  delete h.emoji;
   persist();
   sbSaveHabits();
   bump();
@@ -419,6 +434,6 @@ export {
   // lettura
   S, getDay, dayView, calcPct, activeHabits, getImpegniDelGiorno, todayStr, offsetDate, APP_VERSION,
   // azioni
-  toggleHabit, toggleHabitSkip, setHabitEmoji, setTaskText, toggleTask, toggleImpegno, saveEvento, deleteEvento,
+  toggleHabit, toggleHabitSkip, setHabitEmoji, setHabitIcon, setTaskText, toggleTask, toggleImpegno, saveEvento, deleteEvento,
   setSelectedDate, goToday, syncNow, hasUnsyncedChanges,
 };

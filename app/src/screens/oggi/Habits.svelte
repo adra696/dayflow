@@ -3,6 +3,7 @@
   // e un "Salta" (giorno di riposo: non pesa sulla percentuale). In Focus restano solo quelle da fare.
   import { t } from '../../i18n/index.js';
   import { hold } from './hold.js';
+  import HabitGlyph from '../../components/HabitGlyph.svelte';
 
   let { view, focus = false, onmark, onskip } = $props();
 
@@ -16,7 +17,7 @@
       <div class="hab" class:done={h.fatto} class:skipped={h.saltato}>
         <button type="button" class="hb" aria-pressed={h.fatto} aria-describedby="oggi-hold-hint" disabled={h.saltato}
           use:hold={node => onmark(node, 'habit', h)}>
-          <span class="c">{h.glyph}</span>
+          <span class="c"><HabitGlyph icon={h.icon} glyph={h.glyph} size={26} /></span>
           <span class="n">{h.nome}</span>
         </button>
         {#if h.settimanale}
@@ -46,6 +47,7 @@
   :global(.pressing) .c::after { transform: scaleY(1); transition: transform .28s linear; }
   .n { max-width: 100%; overflow-wrap: anywhere; line-height: 1.3; }
   .done .c, :global(.exiting) .c { background: var(--paper); border-color: var(--acc); box-shadow: 0 0 0 4px var(--tile); color: var(--acc); }
+  .done .c :global(svg .fill) { opacity: .22; }
   .done .n { color: var(--ink); font-weight: 600; }
   .skipped .c { background: transparent; border: 2px dashed var(--ink3); color: var(--ink3); }
   .skipped .n { color: var(--ink3); }

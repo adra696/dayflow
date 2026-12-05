@@ -23,7 +23,7 @@ import { S, getDay, dayView, offsetDate, bump, refreshSync } from './data.js';
 import { scheduleSync } from '@legacy/sync.js';
 import { isOn } from './features.js';
 import { WK } from '@legacy/allenamenti-sync.js';
-import { buildAgenda, habitGlyph, weeklyDone } from './oggi-data.js';
+import { buildAgenda, habitGlyph, habitIcon, weeklyDone } from './oggi-data.js';
 import { dayInfo, moveTargets, moveTo, undoMoveDay } from './allenamento-data.js';
 
 const MAX_TASKS = 7;      // le tre cose + quattro "in più"
@@ -113,7 +113,7 @@ function planView(ds, today, now = new Date()) {
   const v = dayView(ds);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const habits = v.habits.map(h => ({
-    ...h, glyph: habitGlyph(h),
+    ...h, glyph: habitGlyph(h), icon: habitIcon(h),
     week: h.settimanale ? weeklyDone(h.id, ds) : null,
     target: h.settimanale ? (S.habits.find(x => x.id === h.id)?.targetSettimanale || 0) : null,
   }));

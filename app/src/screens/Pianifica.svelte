@@ -5,6 +5,7 @@
   // Giorno = $selectedDate (condiviso con Oggi e Calendario). Dopo le 18, aprendo su oggi propone domani ("Prepara
   // domani"); se l'utente non sceglie un altro giorno, uscendo il giorno torna a oggi. Giorni passati: solo riepilogo.
   // Dati e azioni: lib/pianifica-data.js (compiti fino a 7, "pianificato") + lib/data.js (abitudini saltate).
+  import HabitGlyph from '../components/HabitGlyph.svelte';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { get } from 'svelte/store';
   import { cubicOut } from 'svelte/easing';
@@ -483,7 +484,7 @@
               <div class="habs">
                 {#each view.habits as h (h.id)}
                   <button class="hab" class:skip={h.saltato} class:daily={!h.settimanale} type="button" aria-pressed={h.settimanale ? h.saltato : undefined} onclick={() => onHabit(h)}>
-                    <span class="c" aria-hidden="true">{h.glyph}</span>{h.nome}
+                    <span class="c" aria-hidden="true"><HabitGlyph icon={h.icon} glyph={h.glyph} size={26} /></span>{h.nome}
                     {#if h.settimanale}<small>{t('pianifica.habits.week', { done: h.week, total: h.target })}</small>{/if}
                     <small class="sk">{t('pianifica.habits.skipped')}</small>
                   </button>
