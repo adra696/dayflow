@@ -25,6 +25,9 @@
   // schermate con la fascia alba in cima: il rimbalzo iOS verso l'alto mostra il colore dell'alba (in fondo resta la carta)
   const DAWN_TOP = ['oggi', 'pianifica', 'impostazioni', 'allenamento', 'prova'];
   try { history.scrollRestoration = 'manual'; } catch {}
+  // schermata vicina montata durante lo swipe fra schermate (lib/screen-swipe.js), null = nessuna
+  let peek = $state(null);
+  const swipeOpts = { route: () => $route, peek: id => { peek = id; } };
   $effect(() => {
     $route;
     window.scrollTo(0, 0);
@@ -37,31 +40,39 @@
   {:else if $session.status === 'out'}
     <Accesso />
   {:else}
-  <div class="app" use:screenSwipe={() => $route}>
+  {#snippet screen(id)}
+    {#if id === 'impostazioni'}
+      <Impostazioni />
+    {:else if id === 'oggi'}
+      <Oggi />
+    {:else if id === 'calendario'}
+      <Calendario />
+    {:else if id === 'flow'}
+      <Flow />
+    {:else if id === 'allenamento'}
+      <Allenamento />
+    {:else if id === 'pianifica'}
+      <Pianifica />
+    {:else if id === 'discover'}
+      <Discover />
+    {:else if id === 'prova'}
+      <Prova />
+    {:else}
+      <Placeholder {id} />
+    {/if}
+  {/snippet}
+  <div class="app" use:screenSwipe={swipeOpts}>
     {#if DAWN_TOP.includes($route)}<div class="over-dawn" aria-hidden="true"></div>{/if}
     {#key $route}
-    <div class="route">
-      {#if $route === 'impostazioni'}
-        <Impostazioni />
-      {:else if $route === 'oggi'}
-        <Oggi />
-      {:else if $route === 'calendario'}
-        <Calendario />
-      {:else if $route === 'flow'}
-        <Flow />
-      {:else if $route === 'allenamento'}
-        <Allenamento />
-      {:else if $route === 'pianifica'}
-        <Pianifica />
-      {:else if $route === 'discover'}
-        <Discover />
-      {:else if $route === 'prova'}
-        <Prova />
-      {:else}
-        <Placeholder id={$route} />
-      {/if}
-    </div>
+    <div class="route">{@render screen($route)}</div>
     {/key}
+    {#if peek}
+      <!-- schermata vicina durante lo swipe: fissa, fuori dallo schermo, la sposta lib/screen-swipe.js -->
+      <div class="peek" aria-hidden="true" inert>
+        {#if DAWN_TOP.includes(peek)}<div class="over-dawn" aria-hidden="true"></div>{/if}
+        <div class="route">{@render screen(peek)}</div>
+      </div>
+    {/if}
   </div>
   <TabBar current={$route} />
   {/if}
@@ -78,10 +89,10 @@
   /* dissolvenza fra schermate (spike/prototipo.html: 180ms) */
   .route { flex: 1 0 auto; display: flex; flex-direction: column; animation: route-in .18s ease; }
   @keyframes route-in { from { opacity: 0; } to { opacity: 1; } }
-  /* dopo uno swipe fra schermate la nuova entra dal lato da cui arriva (lib/screen-swipe.js) */
-  .app[data-enter='right'] > .route { animation: route-r .14s cubic-bezier(.2,.8,.2,1); }
-  .app[data-enter='left'] > .route { animation: route-l .14s cubic-bezier(.2,.8,.2,1); }
-  @keyframes route-r { from { opacity: .4; transform: translateX(18%); } to { opacity: 1; transform: none; } }
-  @keyframes route-l { from { opacity: .4; transform: translateX(-18%); } to { opacity: 1; transform: none; } }
+  /* swipe fra schermate: la schermata vera sostituisce la sua copia in .peek senza animazione d'entrata */
+  .app:global([data-enter='swipe']) > .route { animation: none; }
+  .peek { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: var(--paper); display: flex; flex-direction: column;
+    transform: translate3d(100%,0,0); pointer-events: none; }
+  .peek > .route { animation: none; min-height: 100%; }
   .boot { background: var(--sky); }
 </style>
