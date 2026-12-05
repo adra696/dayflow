@@ -20,7 +20,7 @@
     <a class="write" href={href('pianifica')}><span aria-hidden="true">✎</span> {t('oggi.write')}</a>
   </div>
 {:else if shown.length}
-  <h3>{t('oggi.tasks')} <small>{t('oggi.countOf', { done: view.tasksDone, total: view.tasks.length })}</small></h3>
+  <h3>{t('oggi.tasks')}</h3>
   <div class="tasks">
     {#each main as x (x.i)}
       <button type="button" class="task" class:done={x.fatto} aria-pressed={x.fatto} aria-describedby="oggi-hold-hint"
@@ -41,8 +41,7 @@
 {/if}
 
 <style>
-  h3 { font: 500 22px var(--serif); margin: 32px 0 12px; display: flex; align-items: baseline; gap: 10px; }
-  h3 small { font: 500 12px var(--sans); color: var(--ink3); }
+  h3 { font: 500 22px var(--serif); margin: 12px 0 12px; display: flex; align-items: baseline; gap: 10px; }
 
   .task {
     display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 0; font-size: 16px; min-height: 52px;

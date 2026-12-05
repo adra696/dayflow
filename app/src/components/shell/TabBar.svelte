@@ -225,6 +225,8 @@
 
   .more-wrap { position: relative; flex: none; }
   .tb-more { width: var(--tabbar-h); height: var(--tabbar-h); border-radius: 50%; color: var(--ink2); display: grid; place-items: center; }
+  .tb-more :global(svg) { transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .tb-more[aria-expanded='true'] :global(svg) { transform: rotate(45deg); }
   .tb-more.cur { color: var(--acc); }
   .tb-more[aria-expanded='true'] { color: var(--acc); }
 

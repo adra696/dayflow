@@ -21,6 +21,7 @@
   } from '../lib/pianifica-data.js';
   import Icon from '../components/Icon.svelte';
   import EventoSheet from './calendario/EventoSheet.svelte';
+  import { fromEdge } from '../lib/screen-swipe.js';
 
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -170,7 +171,6 @@
     await tick();
     const d = weekEl && weekEl.querySelector(`.wd[data-ds="${ds}"] .dot`);
     if (d && !reducedMotion()) d.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.4)', offset: .45 }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' });
-    toast(t('pianifica.sum.toast'));
     await swap(true);
     busy = false;
   }
@@ -314,13 +314,13 @@
   // gesto sulla fascia: verticale = apre/chiude il mese (il dito lo segue), orizzontale = settimana o mese
   let g = null;
   function skyDown(e) {
-    if (wkBusy || mBusy || e.button > 0) return;
+    if (wkBusy || mBusy || e.button > 0 || fromEdge(e)) return;
     g = { x: e.clientX, y: e.clientY, lock: null, dx: 0, p0: prog, s: [[performance.now(), e.clientY]],
       tgt: e.target.closest('.wkvp') ? 'w' : e.target.closest('.mg') ? 'm' : null };
   }
   // swipe orizzontale tra i passi
   let sw = null, tdx = $state(null), swallow = false;
-  function vpDown(e) { if (e.button <= 0 && !removing) sw = { x: e.clientX, y: e.clientY, dx: 0, lock: null }; }
+  function vpDown(e) { if (e.button <= 0 && !removing && !fromEdge(e)) sw = { x: e.clientX, y: e.clientY, dx: 0, lock: null }; }
   function winMove(e) {
     if (g) {
       const dx = e.clientX - g.x, dy = e.clientY - g.y;
@@ -391,7 +391,7 @@
 <div class="pf">
   <div class="sbar" style:opacity={sbarP} aria-hidden="true"></div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header class="sky" onpointerdown={skyDown} onclickcapture={guardSky}>
+  <header class="sky" data-hswipe onpointerdown={skyDown} onclickcapture={guardSky}>
     <a class="gear" href={href('impostazioni')} aria-label={t('nav.settings')}><Icon name="gear" size={22} /></a>
     <button class="mlabel" type="button" aria-expanded={expanded} onclick={() => setExpanded(!expanded)}>
       <span>{labelText}</span><svg class="chev" style:transform={`rotate(${prog * 180}deg)`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -432,7 +432,7 @@
         <div class="plabel" aria-live="polite">{t('pianifica.stepOf', { n: step + 1, total: 3, name: t('pianifica.steps.' + STEP_KEYS[step]) })}</div>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="vp" class:still class:removing style:height={vpH + 'px'} onpointerdown={vpDown} onclickcapture={guardVp}>
+      <div class="vp" data-hswipe class:still class:removing style:height={vpH + 'px'} onpointerdown={vpDown} onclickcapture={guardVp}>
         <div class="track" class:drag={tdx !== null} class:still style:transform={tdx !== null ? `translateX(calc(${-step * 100}% + ${tdx}px))` : `translateX(${-step * 100}%)`}>
           <!-- passo 1: le tre cose -->
           <section class="panel" inert={step !== 0} aria-hidden={step !== 0} bind:clientHeight={ph[0]}>

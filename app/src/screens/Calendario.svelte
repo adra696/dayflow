@@ -11,6 +11,7 @@
   import { weekOf, monthGrid, firstOfMonth, addMonths, hasEvents, dayItems, layoutItems, hhmm } from '../lib/calendario-data.js';
   import Icon from '../components/Icon.svelte';
   import EventoSheet from './calendario/EventoSheet.svelte';
+  import { fromEdge } from '../lib/screen-swipe.js';
 
   const HH = 56, PAD = 12;          // px per ora, margine in alto della griglia
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -100,7 +101,7 @@
   // ── gesto sulla fascia: verticale = mese, orizzontale = settimana o mese ──
   let g = null;
   function skyDown(e) {
-    if (wkBusy || mBusy || e.button > 0) return;
+    if (wkBusy || mBusy || e.button > 0 || fromEdge(e)) return;
     g = { x: e.clientX, y: e.clientY, lock: null, dx: 0, p0: prog, s: [[performance.now(), e.clientY]],
       tgt: e.target.closest('.wkvp') ? 'w' : e.target.closest('.mg') ? 'm' : null };
   }
@@ -134,7 +135,7 @@
 
   // ── swipe orizzontale sulla timeline = giorno prima/dopo ──
   let t2 = null;
-  function tlDown(e) { if (!dBusy && e.button <= 0) t2 = { x: e.clientX, y: e.clientY, lock: null, dx: 0 }; }
+  function tlDown(e) { if (!dBusy && e.button <= 0 && !fromEdge(e)) t2 = { x: e.clientX, y: e.clientY, lock: null, dx: 0 }; }
   function endT() {
     if (!t2) return;
     const s = t2; t2 = null;
@@ -203,7 +204,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="cal" onclickcapture={guard}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header class="sky" onpointerdown={skyDown}>
+  <header class="sky" data-hswipe onpointerdown={skyDown}>
     <a class="gear" href={href('impostazioni')} aria-label={t('nav.settings')}><Icon name="gear" size={22} /></a>
     <button class="mlabel" type="button" aria-expanded={expanded} onclick={() => setExpanded(!expanded)}>
       <span>{labelText}</span><svg class="chev" style:transform={`rotate(${prog * 180}deg)`} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -249,7 +250,7 @@
       </div>
     {/if}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="tl" bind:this={tl} onpointerdown={tlDown} role="region" aria-label={t('calendario.timeline')}>
+    <div class="tl" data-hswipe bind:this={tl} onpointerdown={tlDown} role="region" aria-label={t('calendario.timeline')}>
       <!-- toccare uno spazio vuoto crea un evento: da tastiera c'è il pulsante + -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="cv" bind:this={cv} style:height={canvasH + 'px'} onclick={slotClick}>

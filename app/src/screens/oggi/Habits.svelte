@@ -10,7 +10,7 @@
 </script>
 
 {#if view.habits.length && shown.length}
-  <h3>{t('oggi.habits')} <small>{t('oggi.countOf', { done: view.habitsDone, total: view.habitsTotal })}</small></h3>
+  <h3>{t('oggi.habits')}</h3>
   <div class="habs">
     {#each shown as h (h.id)}
       <div class="hab" class:done={h.fatto} class:skipped={h.saltato}>
@@ -32,7 +32,6 @@
 
 <style>
   h3 { font: 500 22px var(--serif); margin: 32px 0 12px; display: flex; align-items: baseline; gap: 10px; }
-  h3 small { font: 500 12px var(--sans); color: var(--ink3); }
 
   .habs { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 16px; }
   .hab { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--ink2); text-align: center; min-width: 0; }

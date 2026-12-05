@@ -19,6 +19,7 @@
   import Discover from './screens/Discover.svelte';
   import ScrollDebug from './components/ScrollDebug.svelte';
   import { scrollDebug } from './lib/scroll-debug.js';
+  import { screenSwipe } from './lib/screen-swipe.js';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
   // schermate con la fascia alba in cima: il rimbalzo iOS verso l'alto mostra il colore dell'alba (in fondo resta la carta)
@@ -36,7 +37,7 @@
   {:else if $session.status === 'out'}
     <Accesso />
   {:else}
-  <div class="app">
+  <div class="app" use:screenSwipe={() => $route}>
     {#if DAWN_TOP.includes($route)}<div class="over-dawn" aria-hidden="true"></div>{/if}
     {#key $route}
     <div class="route">
@@ -77,5 +78,10 @@
   /* dissolvenza fra schermate (spike/prototipo.html: 180ms) */
   .route { flex: 1 0 auto; display: flex; flex-direction: column; animation: route-in .18s ease; }
   @keyframes route-in { from { opacity: 0; } to { opacity: 1; } }
+  /* dopo uno swipe fra schermate la nuova entra dal lato da cui arriva (lib/screen-swipe.js) */
+  .app[data-enter='right'] > .route { animation: route-r .2s cubic-bezier(.2,.8,.2,1); }
+  .app[data-enter='left'] > .route { animation: route-l .2s cubic-bezier(.2,.8,.2,1); }
+  @keyframes route-r { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: none; } }
+  @keyframes route-l { from { opacity: 0; transform: translateX(-40%); } to { opacity: 1; transform: none; } }
   .boot { background: var(--sky); }
 </style>

@@ -60,7 +60,7 @@
 </div>
 
 <style>
-  .pills { display: flex; gap: 8px; margin-top: 20px; flex-wrap: nowrap; overflow: hidden; }
+  .pills { display: flex; gap: 8px; margin-top: 10px; flex-wrap: nowrap; overflow: hidden; }
   .pill {
     position: relative; white-space: nowrap; flex: none; background: var(--glass); border-radius: var(--r-full);
     padding: 8px 12px; font-size: 13px; font-weight: 500; color: var(--ink);

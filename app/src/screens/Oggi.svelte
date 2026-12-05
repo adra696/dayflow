@@ -18,6 +18,7 @@
   import Habits from './oggi/Habits.svelte';
   import Agenda from './oggi/Agenda.svelte';
   import { exitAway } from './oggi/hold.js';
+  import { fromEdge } from '../lib/screen-swipe.js';
 
   let now = $state(new Date());
   let liveNow = $state(Date.now());
@@ -80,7 +81,7 @@
   let band = $state();
   let sw = null;
   function swDown(e) {
-    if (sw || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('a, button')) return;
+    if (sw || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('a, button') || fromEdge(e)) return;
     const inner = band.querySelector('.skyin');
     if (!inner) return;
     sw = { x: e.clientX, y: e.clientY, dx: 0, lock: null, inner };
@@ -138,7 +139,7 @@
 </script>
 
 <!-- la fascia si trascina in orizzontale: il resto della pagina continua a scorrere in verticale -->
-<div class="band" bind:this={band} onpointerdown={swDown} role="presentation">
+<div class="band" data-hswipe bind:this={band} onpointerdown={swDown} role="presentation">
   <DawnBand kicker={dateLabel} {title} {capsule}>
     <Pills {view} {focus} {liveNow} onfocus={toggleFocus} />
   </DawnBand>
@@ -157,6 +158,8 @@
   .band { touch-action: pan-y; cursor: grab; }
   .band :global(.sky) { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .band :global(.skyin) { will-change: transform; }
+  /* fascia di Oggi più bassa sotto le pillole (il default di DawnBand è 36px + raggio) */
+  .band :global(.sky.sky) { padding-bottom: calc(16px + var(--r-lg)); }
   .alldone { margin-top: 48px; text-align: center; font: 400 19px var(--serif); color: var(--ink2); }
 
   /* tendina del Focus: lo schermo nuovo si scopre dall'alto in 0,4 s */

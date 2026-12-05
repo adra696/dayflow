@@ -11,7 +11,7 @@ export default {
     labelRel: '{date} · {rel}',
     ariaTomorrow: 'domani',
     ariaPlanned: 'pianificato',
-    steps: { tasks: 'Le tre cose', habits: 'Abitudini', agenda: 'Impegni' },
+    steps: { tasks: 'Priorità', habits: 'Abitudini', agenda: 'Impegni' },
     stepOf: '{n} di {total} · {name}',
     back: 'Indietro',
     next: 'Avanti →',
@@ -75,7 +75,7 @@ export default {
     sum: {
       ready: 'Giornata pronta',
       past: 'Giornata passata',
-      tasks: 'Le tre cose',
+      tasks: 'Priorità',
       none: 'Nessuna scritta',
       habits: 'Abitudini',
       habitsN: { one: '{count} abitudine', other: '{count} abitudini' },
@@ -83,7 +83,6 @@ export default {
       agenda: 'Impegni',
       go: 'Vai alla giornata →',
       backToday: 'Torna a oggi',
-      toast: 'Giornata pronta',
     },
   },
 };
