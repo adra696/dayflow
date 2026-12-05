@@ -1808,7 +1808,7 @@ function flowAudioOf(raw: unknown): FlowAudio | null | 'bad' {
 const FLOW_TRANSCRIPT_DECL = {
   name: 'trascrizione',
   description: "Messaggio vocale: chiamalo per primo, una volta sola, con le parole esatte che l'utente ha detto (corrette solo nella punteggiatura). Diventa il testo del messaggio nella chat.",
-  parameters: { type: 'OBJECT', properties: { testo: { type: 'STRING', description: 'Quello che ha detto l'utente, nella sua lingua' } }, required: ['testo'] },
+  parameters: { type: 'OBJECT', properties: { testo: { type: 'STRING', description: "Quello che ha detto l'utente, nella sua lingua" } }, required: ['testo'] },
 };
 const FLOW_AUDIO_PROMPT = `MESSAGGIO VOCALE: l'ultimo messaggio dell'utente è un audio. Prima chiama \`trascrizione\` con quello che ha detto, poi rispondi e usa gli strumenti come per un messaggio scritto. Se l'audio è vuoto o non si capisce, trascrivi quello che riesci (anche "") e chiedi di ripetere. Parole che suonano simili ("scena"/"cena") vanno lette nel senso della frase; un'ora non detta resta senza ora.`;
 
@@ -1823,9 +1823,7 @@ function flowChat(admin: SupabaseClient, userId: string, token: string, body: Bo
   if (audio) (tools[0].functionDeclarations as any[]).push(FLOW_TRANSCRIPT_DECL);
   return agentChat(admin, userId, token, body, {
     kind: 'flow', conv, tools, flow: flowCtxOf(body.contesto), audio,
-    system: notes => flowSystem(notes, body, allenamenti) + (audio ? '
-
-' + FLOW_AUDIO_PROMPT : ''), runTool: flowRunTool,
+    system: notes => flowSystem(notes, body, allenamenti) + (audio ? '\n\n' + FLOW_AUDIO_PROMPT : ''), runTool: flowRunTool,
   });
 }
 
