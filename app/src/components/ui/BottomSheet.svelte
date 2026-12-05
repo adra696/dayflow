@@ -50,17 +50,20 @@
   let gy = null;
   function gripDown(e) {
     if (e.target.closest('button')) return;
-    gy = e.clientY; dy = 0; drag = true;
+    gy = e.clientY; dy = 0; drag = true; gv = 0; gl = 0; gt = performance.now();
     e.currentTarget.setPointerCapture(e.pointerId);
   }
+  let gv = 0, gt = 0, gl = 0;
   function gripMove(e) {
     if (gy === null) return;
-    dy = Math.max(0, e.clientY - gy);
+    const now = performance.now(), nd = Math.max(0, e.clientY - gy);
+    if (now > gt) gv = 0.7 * ((nd - gl) / (now - gt)) + 0.3 * gv;
+    gt = now; gl = nd; dy = nd;
   }
   function gripEnd() {
     if (gy === null) return;
     gy = null; drag = false;
-    if (dy > CLOSE_PX) close(); else dy = 0;
+    if (dy > CLOSE_PX || (dy > 20 && gv > 0.5)) close(); else dy = 0;
   }
 
   // ── contenuto: scroll nativo; si aggancia solo se è in cima e il dito va in giù ──

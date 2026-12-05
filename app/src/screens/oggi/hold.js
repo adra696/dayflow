@@ -23,7 +23,6 @@ function hold(node, onhold) {
     timer = setTimeout(() => {
       timer = null;
       node.classList.remove('pressing');
-      if (globalThis.navigator && navigator.vibrate) navigator.vibrate(12);
       fn(node);
     }, HOLD_MS);
   };

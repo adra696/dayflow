@@ -21,6 +21,8 @@
   import { scrollDebug } from './lib/scroll-debug.js';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
+  // schermate con la fascia alba in cima: il rimbalzo iOS verso l'alto mostra il colore dell'alba (in fondo resta la carta)
+  const DAWN_TOP = ['oggi', 'pianifica', 'impostazioni', 'allenamento', 'prova'];
   try { history.scrollRestoration = 'manual'; } catch {}
   $effect(() => {
     $route;
@@ -35,7 +37,9 @@
     <Accesso />
   {:else}
   <div class="app">
+    {#if DAWN_TOP.includes($route)}<div class="over-dawn" aria-hidden="true"></div>{/if}
     {#key $route}
+    <div class="route">
       {#if $route === 'impostazioni'}
         <Impostazioni />
       {:else if $route === 'oggi'}
@@ -55,6 +59,7 @@
       {:else}
         <Placeholder id={$route} />
       {/if}
+    </div>
     {/key}
   </div>
   <TabBar current={$route} />
@@ -66,5 +71,12 @@
 <style>
   /* colonna flex alta quanto lo schermo: il foglio (PageSheet) prende lo spazio che resta, la pagina scorre solo se il contenuto non ci sta */
   .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); }
+  .app { position: relative; }
+  /* striscia sopra l'origine della pagina: si vede solo nel rimbalzo verso l'alto */
+  .over-dawn { position: absolute; left: 0; right: 0; top: -100vh; height: 100vh; background: rgb(var(--sky-band-rgb)); pointer-events: none; }
+  /* dissolvenza fra schermate (spike/prototipo.html: 180ms) */
+  .route { flex: 1 0 auto; display: flex; flex-direction: column; animation: route-in .18s ease; }
+  @keyframes route-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .route { animation: none; } }
   .boot { background: var(--sky); }
 </style>

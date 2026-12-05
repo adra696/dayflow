@@ -243,7 +243,7 @@
     const to = d.dx < 0 ? pi + 1 : pi - 1;
     if (d.lock && Math.abs(d.dx) > 60 && to >= 0 && to < n) go(to);
     else if (pageEl) pageEl.style.transform = '';
-    setTimeout(() => { moved = false; }, 60);
+    setTimeout(() => { moved = false; }, 350);
   }
   function swallow(ev) { if (moved) { ev.stopPropagation(); ev.preventDefault(); moved = false; } }
 

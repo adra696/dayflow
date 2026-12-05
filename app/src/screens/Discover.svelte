@@ -9,7 +9,7 @@
   import { toast } from '../lib/toast.js';
   import {
     disc, viewItems, topicOf, cardAge, discoverShow, loadFeed, loadMore, selectTopic, nearEnd, voteCard, likeByDoubleTap,
-    dismissCard, postponeCard, toggleSaved, trackView, initDiscoverEvents, openArticle, toggleListen, stopSpeech,
+    dismissCard, postponeCard, loadFeed as reloadFeed, toggleSaved, trackView, initDiscoverEvents, openArticle, toggleListen, stopSpeech,
     ttsSupported, feedCardSources,
   } from '../lib/discover-data.js';
   import Icon from '../components/Icon.svelte';
@@ -90,6 +90,45 @@
     return { destroy() { o?.unobserve(sl); if (sl.dataset.id) trackView(sl.dataset.id, false); } };
   }
   $effect(() => () => { io?.disconnect(); io = null; });
+
+  // ── Pull-to-refresh (D8): tirando giù oltre la prima card (feed in cima, solo touch) compare l'indicatore;
+  // rilasciando oltre PTR_PX il pool si ricarica. Blocco direzione a 6px, preventDefault solo dopo il blocco. ──
+  const PTR_PX = 70;
+  let ptr = $state({ y: 0, on: false, busy: false });
+  const ptrS = { y0: null, on: false };
+  function ptrStart(e) {
+    if (e.touches.length !== 1 || ptr.busy || feedEl.scrollTop > 0 || $disc.status === 'loading') { ptrS.y0 = null; return; }
+    ptrS.y0 = e.touches[0].clientY; ptrS.x0 = e.touches[0].clientX; ptrS.on = false;
+  }
+  function ptrMove(e) {
+    if (ptrS.y0 === null) return;
+    const d = e.touches[0].clientY - ptrS.y0;
+    if (!ptrS.on) {
+      if (Math.abs(d) < 6 && Math.abs(e.touches[0].clientX - ptrS.x0) < 6) return;
+      if (d > 0 && feedEl.scrollTop <= 0 && d > Math.abs(e.touches[0].clientX - ptrS.x0)) { ptrS.on = true; ptrS.y0 = e.touches[0].clientY - 6; }
+      else { ptrS.y0 = null; return; }
+    }
+    e.preventDefault();
+    ptr = { ...ptr, on: true, y: Math.min(110, Math.max(0, (e.touches[0].clientY - ptrS.y0) * 0.55)) };
+  }
+  async function ptrEnd() {
+    const go = ptrS.on && ptr.y >= PTR_PX * 0.55;
+    ptrS.y0 = null; ptrS.on = false;
+    if (!go) { ptr = { y: 0, on: false, busy: false }; return; }
+    ptr = { y: 44, on: false, busy: true };
+    try { await reloadFeed(); } finally { ptr = { y: 0, on: false, busy: false }; }
+    if (feedEl) feedEl.scrollTop = 0;
+  }
+  function ptrBind(node) {
+    node.addEventListener('touchstart', ptrStart, { passive: true });
+    node.addEventListener('touchmove', ptrMove, { passive: false });
+    node.addEventListener('touchend', ptrEnd);
+    node.addEventListener('touchcancel', ptrEnd);
+    return { destroy() {
+      node.removeEventListener('touchstart', ptrStart); node.removeEventListener('touchmove', ptrMove);
+      node.removeEventListener('touchend', ptrEnd); node.removeEventListener('touchcancel', ptrEnd);
+    } };
+  }
 
   // ── Tocchi ──
   let lastTap = 0, lastKey = '', readTimer = 0;
@@ -186,7 +225,11 @@
 </div>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_no_noninteractive_element_interactions -->
-<div class="feed" bind:this={feedEl} onclick={onFeedClick} role="feed" aria-label={t('discover.feedLabel')} aria-busy={$disc.status === 'loading'}>
+<div class="ptr" class:drag={ptr.on} style:transform={`translate(-50%, ${ptr.y}px)`} style:opacity={Math.min(1, ptr.y / 30)} role="status" aria-live="polite">
+  {#if ptr.busy || ptr.on}<span>{ptr.busy ? t('discover.ptrBusy') : ptr.y >= PTR_PX * 0.55 ? t('discover.ptrRelease') : t('discover.ptrPull')}</span>{/if}
+</div>
+
+<div class="feed" bind:this={feedEl} use:ptrBind onclick={onFeedClick} role="feed" aria-label={t('discover.feedLabel')} aria-busy={$disc.status === 'loading'}>
   <div class="feedpad"></div>
   {#if $disc.status === 'loading' || $disc.status === 'idle'}
     <div class="slide"><div class="card endcard">
@@ -296,6 +339,9 @@
     --fade: linear-gradient(to bottom, transparent var(--sb), rgba(0, 0, 0, .1) calc(var(--sb) + 16px), rgba(0, 0, 0, .35) calc(var(--sb) + 31px), rgba(0, 0, 0, .7) calc(var(--sb) + 46px), #000 calc(var(--sb) + 66px),
       #000 calc(100% - var(--bt) - 14px), rgba(0, 0, 0, .7) calc(100% - var(--bt) - 6px), rgba(0, 0, 0, .35) calc(100% - var(--bt) + 4px), rgba(0, 0, 0, .1) calc(100% - var(--bt) + 16px), transparent calc(100% - var(--bt) + 28px));
     -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  .ptr { position: fixed; top: calc(var(--sb) + 40px); left: 50%; z-index: 40; margin-top: -40px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--tile); color: var(--ink2); font: 500 12px/32px var(--sans); white-space: nowrap; pointer-events: none; opacity: 0; transition: transform .3s var(--ease-out), opacity .3s; --sb: max(var(--safe-top), 24px); }
+  .ptr.drag { transition: none; }
+  .ptr:empty { visibility: hidden; }
   .feed::-webkit-scrollbar { display: none; }
   .feedpad { height: var(--pad); }
   .slide { height: calc(100% - var(--pad) - var(--bt) + 6px); scroll-snap-align: start; scroll-snap-stop: always; padding: 18px 0 48px; position: relative; }
@@ -343,5 +389,5 @@
   .utoast { position: fixed; left: 50%; z-index: 121; bottom: calc(var(--bt) + 18px); transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 6px 10px 16px; border-radius: 999px; font-size: 13px; display: flex; align-items: center; white-space: nowrap; max-width: calc(100vw - 24px); }
   .utoast button { height: 44px; margin: -10px 0 -10px 4px; padding: 0 12px; color: var(--acc-soft); font: 600 13px var(--sans); }
 
-  @media (prefers-reduced-motion: reduce) { .slide.out { transition: none; } .burst { animation-duration: .01ms; } }
+  @media (prefers-reduced-motion: reduce) { .ptr { transition: none; } .slide.out { transition: none; } .burst { animation-duration: .01ms; } }
 </style>
