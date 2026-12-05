@@ -95,16 +95,10 @@ function screenSwipe(node, getRoute) {
       setTimeout(() => reset(el), 240);
       return;
     }
-    const rest = st.w - Math.abs(st.dx);
-    const ms = Math.max(90, Math.min(200, rest / Math.max(Math.abs(vel), 1.2)));
-    el.style.transition = `transform ${ms}ms ease-in, opacity ${ms}ms`;
-    el.style.transform = `translate3d(${-dir * st.w * 0.5}px,0,0)`;
-    el.style.opacity = '0';
-    setTimeout(() => {
-      node.dataset.enter = dir > 0 ? 'right' : 'left';
-      go(MAIN_ROUTES[to]);
-      setTimeout(() => { delete node.dataset.enter; }, 400);
-    }, ms);
+    // cambio subito, senza aspettare un'animazione di uscita: la nuova schermata entra con uno scatto breve
+    node.dataset.enter = dir > 0 ? 'right' : 'left';
+    go(MAIN_ROUTES[to]);
+    setTimeout(() => { delete node.dataset.enter; }, 300);
   }
 
   function cancel() {

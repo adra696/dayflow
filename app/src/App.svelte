@@ -79,9 +79,9 @@
   .route { flex: 1 0 auto; display: flex; flex-direction: column; animation: route-in .18s ease; }
   @keyframes route-in { from { opacity: 0; } to { opacity: 1; } }
   /* dopo uno swipe fra schermate la nuova entra dal lato da cui arriva (lib/screen-swipe.js) */
-  .app[data-enter='right'] > .route { animation: route-r .2s cubic-bezier(.2,.8,.2,1); }
-  .app[data-enter='left'] > .route { animation: route-l .2s cubic-bezier(.2,.8,.2,1); }
-  @keyframes route-r { from { opacity: 0; transform: translateX(40%); } to { opacity: 1; transform: none; } }
-  @keyframes route-l { from { opacity: 0; transform: translateX(-40%); } to { opacity: 1; transform: none; } }
+  .app[data-enter='right'] > .route { animation: route-r .14s cubic-bezier(.2,.8,.2,1); }
+  .app[data-enter='left'] > .route { animation: route-l .14s cubic-bezier(.2,.8,.2,1); }
+  @keyframes route-r { from { opacity: .4; transform: translateX(18%); } to { opacity: 1; transform: none; } }
+  @keyframes route-l { from { opacity: .4; transform: translateX(-18%); } to { opacity: 1; transform: none; } }
   .boot { background: var(--sky); }
 </style>
