@@ -21,4 +21,15 @@ const app = mount(App, { target: document.getElementById('app') });
 mount(NuovaPassword, { target: document.body });
 bootData(); // dati locali + sessione Supabase (lib/data.js): la schermata segue lo store session
 
+// splash di avvio: resta almeno 900ms dall'inizio della navigazione, poi dissolve e si rimuove
+const splash = document.getElementById('splash');
+if (splash) {
+  const rimuovi = () => splash.remove();
+  setTimeout(() => {
+    splash.addEventListener('transitionend', rimuovi, { once: true });
+    setTimeout(rimuovi, 400);
+    splash.classList.add('out');
+  }, Math.max(0, 900 - performance.now()));
+}
+
 export default app;

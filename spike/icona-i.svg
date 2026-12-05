@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icona DayFlow "I": sorgente dei PNG in icons/ (180/192/512). Quadrata e opaca: gli angoli li arrotonda iOS. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dfbf"/><stop offset="0.6" stop-color="#f3c4a2"/><stop offset="1" stop-color="#eaa985"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#df7a46"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3e2" stop-opacity="0.75"/><stop offset="1" stop-color="#fff3e2" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="256" cy="320" r="230" fill="url(#glow)"/>
+  <g fill="none" stroke="#b4603c" stroke-width="30" stroke-linecap="round">
+    <!-- caselle del tachimetro: 3 accese, 2 spente -->
+    <path d="M95.0 272.0 A168 168 0 0 1 113.8 230.5"/>
+    <path d="M146.7 192.4 A168 168 0 0 1 185.0 167.8"/>
+    <path d="M233.2 153.5 A168 168 0 0 1 278.8 153.5"/>
+    <path d="M327.0 167.8 A168 168 0 0 1 365.3 192.4" stroke-opacity="0.2"/>
+    <path d="M398.2 230.5 A168 168 0 0 1 417.0 272.0" stroke-opacity="0.2"/>
+  </g>
+  <path d="M144 320 A112 112 0 0 1 368 320 Z" fill="url(#sun)"/>
+  <line x1="92" y1="320" x2="420" y2="320" stroke="#b4603c" stroke-width="30" stroke-linecap="round"/>
+  <line x1="160" y1="384" x2="352" y2="384" stroke="#b4603c" stroke-opacity="0.4" stroke-width="30" stroke-linecap="round"/>
+</svg>

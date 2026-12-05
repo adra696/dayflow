@@ -11,8 +11,39 @@
   <link rel="icon" href="icons/icon-180.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>DayFlow</title>
+  <style>
+    /* Splash di avvio a freddo: vive qui perché deve funzionare prima del bundle JS */
+    #splash{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#f8dfbf 0%,#f3c4a2 60%,#eaa985 100%);pointer-events:none;animation:sp-fail 300ms 4s forwards}
+    #splash.out{opacity:0;transition:opacity 220ms ease-out}
+    #splash svg{width:min(46vw,220px);height:auto;overflow:visible}
+    #splash .sp-c{stroke-opacity:.2;animation:sp-on 160ms ease-out forwards;animation-delay:calc(150ms + var(--i) * 110ms)}
+    #splash .sp-sun{transform:translateY(28px);animation:sp-rise 600ms cubic-bezier(.2,.8,.2,1) 80ms forwards}
+    @keyframes sp-on{to{stroke-opacity:1}}
+    @keyframes sp-rise{to{transform:translateY(0)}}
+    @keyframes sp-fail{to{opacity:0;visibility:hidden}}
+  </style>
 </head>
 <body>
+  <div id="splash" aria-hidden="true">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <defs>
+        <linearGradient id="sp-sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#df7a46"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+        <radialGradient id="sp-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3e2" stop-opacity="0.75"/><stop offset="1" stop-color="#fff3e2" stop-opacity="0"/></radialGradient>
+        <clipPath id="sp-clip"><rect x="0" y="0" width="512" height="320"/></clipPath>
+      </defs>
+      <circle cx="256" cy="320" r="230" fill="url(#sp-glow)"/>
+      <g fill="none" stroke="#b4603c" stroke-width="30" stroke-linecap="round">
+        <path class="sp-c" style="--i:0" d="M95.0 272.0 A168 168 0 0 1 113.8 230.5"/>
+        <path class="sp-c" style="--i:1" d="M146.7 192.4 A168 168 0 0 1 185.0 167.8"/>
+        <path class="sp-c" style="--i:2" d="M233.2 153.5 A168 168 0 0 1 278.8 153.5"/>
+        <path class="sp-c" style="--i:3" d="M327.0 167.8 A168 168 0 0 1 365.3 192.4"/>
+        <path class="sp-c" style="--i:4" d="M398.2 230.5 A168 168 0 0 1 417.0 272.0"/>
+      </g>
+      <g clip-path="url(#sp-clip)"><g class="sp-sun"><path d="M144 320 A112 112 0 0 1 368 320 Z" fill="url(#sp-sun)"/></g></g>
+      <line x1="92" y1="320" x2="420" y2="320" stroke="#b4603c" stroke-width="30" stroke-linecap="round"/>
+      <line x1="160" y1="384" x2="352" y2="384" stroke="#b4603c" stroke-opacity="0.4" stroke-width="30" stroke-linecap="round"/>
+    </svg>
+  </div>
   <div id="app"></div>
   <script type="module" src="/src/main.js"></script>
 </body>

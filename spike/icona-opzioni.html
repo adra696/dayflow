@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DayFlow — opzioni icona</title>
+<style>
+  :root { --ink:#2b211c; --ink2:#6e5a4d; --paper:#fdfaf6; --line:#efe4d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--paper); color: var(--ink); padding: 24px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { color: var(--ink2); margin: 0 0 24px; max-width: 720px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 16px; }
+  .card h2 { font-size: 17px; margin: 0; }
+  .card .note { color: var(--ink2); font-size: 13px; margin: 2px 0 14px; min-height: 38px; }
+  .big { display: flex; justify-content: center; margin-bottom: 14px; }
+  .ico { border-radius: 22.37%; overflow: hidden; display: block; }
+  .ico svg { display: block; width: 100%; height: 100%; }
+  .big .ico { width: 168px; height: 168px; box-shadow: 0 8px 24px rgba(60,30,10,.15); }
+  .homes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .home { border-radius: 14px; padding: 14px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .home .ico { width: 60px; height: 60px; }
+  .home span { font-size: 11px; }
+  .home.light { background: linear-gradient(160deg, #dfe8f1, #c9d6e4); color: #1c1c1e; }
+  .home.dark { background: linear-gradient(160deg, #1c1c1e, #0a0a0c); color: #f2f2f7; }
+  .home.tint { background: linear-gradient(160deg, #141414, #050505); color: #f2f2f7; }
+  .home.tint .ico { filter: url(#tinted); background: #000; }
+  .home .lbl { font-size: 10px; opacity: .6; }
+  .small { display: flex; gap: 10px; align-items: end; margin-top: 12px; justify-content: center; }
+  .small .ico { width: 29px; height: 29px; }
+  .small .ico.s40 { width: 40px; height: 40px; }
+  h2.sec { font-size: 19px; margin: 32px 0 4px; }
+  .seg { transition: opacity .18s ease-out; }
+</style>
+</head>
+<body>
+<h1>Icona DayFlow · opzioni</h1>
+<p class="lead">Ogni opzione è mostrata grande, su una Home chiara, su una scura e in modalità "Colorata" (simulazione approssimata di quella di iOS), più le misure piccole (Spotlight, Impostazioni).</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="tinted" color-interpolation-filters="sRGB">
+    <!-- luminanza -> monocromo ambra, approssima la modalità colorata di iOS -->
+    <feColorMatrix type="matrix" values="
+      .2126 .7152 .0722 0 0
+      .2126 .7152 .0722 0 0
+      .2126 .7152 .0722 0 0
+      0 0 0 1 0"/>
+    <feComponentTransfer>
+      <feFuncR type="linear" slope="1.0"/>
+      <feFuncG type="linear" slope=".72"/>
+      <feFuncB type="linear" slope=".38"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+
+<h2 class="sec">Variazioni di I · colori e sfumature</h2>
+<div class="grid" id="grid3"></div>
+
+<h2 class="sec">Combinazioni · raggi come caselle di un tachimetro</h2>
+<div class="grid" id="grid2"></div>
+
+<h2 class="sec">Prima tornata</h2>
+<div class="grid" id="grid"></div>
+
+<script>
+const rays = (cx, cy, r0, r1, angles, w, color) => angles.map(a => {
+  const t = a * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+  return `<line x1="${cx + c*r0}" y1="${cy + s*r0}" x2="${cx + c*r1}" y2="${cy + s*r1}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+}).join('');
+
+const V = [
+  {
+    id: 'A', name: 'A · Attuale', note: 'Riferimento: com\'è oggi.',
+    svg: `
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dab8"/><stop offset="1" stop-color="#efb99c"/></linearGradient></defs>
+      <rect width="512" height="512" fill="url(#sky)"/>
+      <circle cx="256" cy="302" r="100" fill="#c8643a"/>
+      ${rays(256, 302, 112, 140, [-90], 22, '#c8643a')}
+      <line x1="146" y1="212" x2="166" y2="232" stroke="#c8643a" stroke-width="22" stroke-linecap="round"/>
+      <line x1="366" y1="212" x2="346" y2="232" stroke="#c8643a" stroke-width="22" stroke-linecap="round"/>
+      <path d="M0 330 Q256 270 512 330 V512 H0Z" fill="#fcf8f3"/>`
+  },
+  {
+    id: 'B', name: 'B · Rifinita', note: 'Stessa idea, più calda: sole più grande e sfumato, 5 raggi regolari, alone, collina più morbida e più bassa.',
+    svg: `
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dfbf"/><stop offset=".6" stop-color="#f3c4a2"/><stop offset="1" stop-color="#eaa985"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#df7a46"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#fff3e2" stop-opacity=".75"/><stop offset="1" stop-color="#fff3e2" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#sky)"/>
+      <circle cx="256" cy="330" r="210" fill="url(#glow)"/>
+      ${rays(256, 330, 150, 192, [-162, -126, -90, -54, -18], 20, '#c86a40')}
+      <circle cx="256" cy="330" r="118" fill="url(#sun)"/>
+      <path d="M0 352 C150 318 362 318 512 352 V512 H0Z" fill="#fdfaf6"/>`
+  },
+  {
+    id: 'C', name: 'C · Essenziale', note: 'Niente raggi: solo un sole grande che sorge. Più pulita, si legge meglio a 29 px.',
+    svg: `
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8e0c2"/><stop offset="1" stop-color="#eeb08c"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3814c"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#fff5e8" stop-opacity=".8"/><stop offset="1" stop-color="#fff5e8" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#sky)"/>
+      <circle cx="256" cy="330" r="230" fill="url(#glow)"/>
+      <circle cx="256" cy="330" r="142" fill="url(#sun)"/>
+      <path d="M0 340 C160 324 352 324 512 340 V512 H0Z" fill="#fdfaf6"/>`
+  },
+  {
+    id: 'D', name: 'D · Crepuscolo', note: 'Cielo scuro che si scalda verso l\'orizzonte, sole chiaro, terra scura. Pensata per stare bene sulla Home scura.',
+    svg: `
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b211c"/><stop offset=".55" stop-color="#7a3f2a"/><stop offset="1" stop-color="#e08f62"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1dc"/><stop offset="1" stop-color="#f7c48e"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ffb784" stop-opacity=".6"/><stop offset="1" stop-color="#ffb784" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#sky)"/>
+      <circle cx="256" cy="340" r="230" fill="url(#glow)"/>
+      ${rays(256, 340, 156, 194, [-162, -126, -90, -54, -18], 18, '#f9d6a8')}
+      <circle cx="256" cy="340" r="120" fill="url(#sun)"/>
+      <path d="M0 356 C150 326 362 326 512 356 V512 H0Z" fill="#2b211c"/>`
+  },
+  {
+    id: 'E', name: 'E · Sole che si riempie', note: 'I raggi diventano un arco di progresso attorno al sole: richiama la percentuale della giornata.',
+    svg: `
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dfbf"/><stop offset="1" stop-color="#eeb18d"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#df7a46"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#sky)"/>
+      <path d="M86 340 A170 170 0 0 1 426 340" fill="none" stroke="#fdfaf6" stroke-opacity=".55" stroke-width="26" stroke-linecap="round"/>
+      <path d="M86 340 A170 170 0 0 1 376 220" fill="none" stroke="#c86a40" stroke-width="26" stroke-linecap="round"/>
+      <circle cx="256" cy="340" r="112" fill="url(#sun)"/>
+      <rect x="0" y="340" width="512" height="172" fill="#fdfaf6"/>`
+  },
+  {
+    id: 'F', name: 'F · Tratto', note: 'Fondo carta, disegno a linea terracotta. La più sobria; in modalità colorata resta nitida.',
+    svg: `
+      <rect width="512" height="512" fill="#fdfaf6"/>
+      <path d="M156 318 A100 100 0 0 1 356 318" fill="none" stroke="#b4603c" stroke-width="30" stroke-linecap="round"/>
+      ${rays(256, 318, 150, 186, [-150, -90, -30], 30, '#b4603c')}
+      <line x1="110" y1="318" x2="402" y2="318" stroke="#b4603c" stroke-width="30" stroke-linecap="round"/>
+      <line x1="170" y1="380" x2="342" y2="380" stroke="#e3b096" stroke-width="30" stroke-linecap="round"/>`
+  },
+  {
+    id: 'G', name: 'G · Terracotta piena', note: 'Fondo terracotta, sole e terra color carta. Colore pieno: si riconosce subito tra le altre app.',
+    svg: `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d47a4c"/><stop offset="1" stop-color="#a9552f"/></linearGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#bg)"/>
+      ${rays(256, 336, 150, 190, [-162, -126, -90, -54, -18], 20, '#fdfaf6')}
+      <circle cx="256" cy="336" r="116" fill="#fdfaf6"/>
+      <path d="M0 350 C150 318 362 318 512 350 V512 H0Z" fill="#f5ece2"/>
+      <path d="M0 350 C150 318 362 318 512 350" fill="none" stroke="#a9552f" stroke-opacity=".25" stroke-width="6"/>`
+  },
+];
+
+// ogni copia ha id di gradiente unici, altrimenti gli SVG nella pagina si rubano i <defs>
+let n = 0;
+const ico = (v, cls = '') => {
+  const k = '_' + (++n);
+  const s = v.svg.replace(/id="([^"]+)"/g, `id="$1${k}"`).replace(/url\(#([^)]+)\)/g, `url(#$1${k})`);
+  return `<span class="ico ${cls}"><svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">${s}</svg></span>`;
+};
+
+// --- tachimetro: n caselle ad arco sopra l'orizzonte; le prime `on` accese ---
+const pt = (cx, cy, r, a) => { const t = a * Math.PI / 180; return `${(cx + Math.cos(t) * r).toFixed(1)} ${(cy + Math.sin(t) * r).toFixed(1)}`; };
+function gauge({ cx = 256, cy, r, w, n, on, from = -172, to = -8, gap = 7, color, offColor = color, offOpacity = .25 }) {
+  const step = (to - from) / n;
+  const capDeg = (w / 2) / r * 180 / Math.PI;          // il cappuccio tondo allunga la casella
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const a1 = from + i * step + gap / 2 + capDeg, a2 = from + (i + 1) * step - gap / 2 - capDeg;
+    const d = `M${pt(cx, cy, r, a1)} A${r} ${r} 0 0 1 ${pt(cx, cy, r, a2)}`;
+    s += `<path d="${d}" fill="none" stroke="${offColor}" stroke-opacity="${offOpacity}" stroke-width="${w}" stroke-linecap="round"/>`;
+    s += `<path class="seg" data-i="${i}" d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${i < on ? 1 : 0}"/>`;
+  }
+  return s;
+}
+const halfSun = (cx, cy, r, fill) => `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="${fill}"/>`;
+
+const V2 = [
+  {
+    id: 'H', name: 'H · B + G · 5 caselle', n: 5, note: 'Fondo terracotta di G, sole sfumato e alone di B. Sole più caldo della terra, così si staccano.',
+    svg: () => `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8804f"/><stop offset="1" stop-color="#a9552f"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3e0"/><stop offset="1" stop-color="#f7c08c"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ffe2c2" stop-opacity=".45"/><stop offset="1" stop-color="#ffe2c2" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#bg)"/>
+      <circle cx="256" cy="344" r="220" fill="url(#glow)"/>
+      ${gauge({ cy: 344, r: 172, w: 30, n: 5, on: 3, color: '#fdfaf6', offOpacity: .22 })}
+      <circle cx="256" cy="344" r="114" fill="url(#sun)"/>
+      <path d="M0 358 C150 328 362 328 512 358 V512 H0Z" fill="#fdfaf6"/>`
+  },
+  {
+    id: 'H2', name: 'H2 · B + G · 9 caselle', n: 9, note: 'Come H, caselle più fitte: si legge di più come quadrante.',
+    svg: () => `
+      <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8804f"/><stop offset="1" stop-color="#a9552f"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3e0"/><stop offset="1" stop-color="#f7c08c"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ffe2c2" stop-opacity=".45"/><stop offset="1" stop-color="#ffe2c2" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#bg)"/>
+      <circle cx="256" cy="344" r="220" fill="url(#glow)"/>
+      ${gauge({ cy: 344, r: 170, w: 24, n: 9, on: 6, gap: 6, color: '#fdfaf6', offOpacity: .22 })}
+      <circle cx="256" cy="344" r="114" fill="url(#sun)"/>
+      <path d="M0 358 C150 328 362 328 512 358 V512 H0Z" fill="#fdfaf6"/>`
+  },
+  {
+    id: 'I', name: 'I · B + F · cielo', n: 5, note: 'Cielo e sole pieno di B, orizzonte a linee di F al posto della collina.',
+    svg: () => `
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dfbf"/><stop offset=".6" stop-color="#f3c4a2"/><stop offset="1" stop-color="#eaa985"/></linearGradient>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#df7a46"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#fff3e2" stop-opacity=".75"/><stop offset="1" stop-color="#fff3e2" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="url(#sky)"/>
+      <circle cx="256" cy="320" r="210" fill="url(#glow)"/>
+      ${gauge({ cy: 320, r: 168, w: 30, n: 5, on: 3, color: '#b4603c', offOpacity: .2 })}
+      ${halfSun(256, 320, 112, 'url(#sun)')}
+      <line x1="92" y1="320" x2="420" y2="320" stroke="#b4603c" stroke-width="30" stroke-linecap="round"/>
+      <line x1="160" y1="384" x2="352" y2="384" stroke="#b4603c" stroke-opacity=".4" stroke-width="30" stroke-linecap="round"/>`
+  },
+  {
+    id: 'I2', name: 'I2 · B + F · carta', n: 7, note: 'Fondo carta di F, sole sfumato di B, 7 caselle. La più pulita: funziona anche in modalità colorata.',
+    svg: () => `
+      <defs>
+        <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4834e"/><stop offset="1" stop-color="#b4603c"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#f6c9a6" stop-opacity=".55"/><stop offset="1" stop-color="#f6c9a6" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="512" height="512" fill="#fdfaf6"/>
+      <circle cx="256" cy="320" r="200" fill="url(#glow)"/>
+      ${gauge({ cy: 320, r: 168, w: 28, n: 7, on: 4, gap: 7, color: '#b4603c', offColor: '#b4603c', offOpacity: .16 })}
+      ${halfSun(256, 320, 110, 'url(#sun)')}
+      <line x1="92" y1="320" x2="420" y2="320" stroke="#b4603c" stroke-width="28" stroke-linecap="round"/>
+      <line x1="160" y1="382" x2="352" y2="382" stroke="#e3b096" stroke-width="28" stroke-linecap="round"/>`
+  },
+];
+
+// --- variazioni di I: stessa geometria, cambiano cielo, sole, caselle, linee ---
+function iIcon(o) {
+  const cy = 320;
+  const sunFill = o.sunRadial
+    ? `<radialGradient id="sun" cx=".5" cy="1" r="1"><stop offset="0" stop-color="${o.sun[0]}"/><stop offset="1" stop-color="${o.sun[1]}"/></radialGradient>`
+    : `<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.sun[0]}"/><stop offset="1" stop-color="${o.sun[1]}"/></linearGradient>`;
+  return `
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">${o.sky.map(([off, c]) => `<stop offset="${off}" stop-color="${c}"/>`).join('')}</linearGradient>
+      ${sunFill}
+      <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${o.glow}" stop-opacity="${o.glowA}"/><stop offset="1" stop-color="${o.glow}" stop-opacity="0"/></radialGradient>
+      <linearGradient id="cells" gradientUnits="userSpaceOnUse" x1="88" y1="0" x2="424" y2="0"><stop offset="0" stop-color="${o.cells[0]}"/><stop offset="1" stop-color="${o.cells[1]}"/></linearGradient>
+      ${o.ground ? `<linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${o.ground[0]}"/><stop offset="1" stop-color="${o.ground[1]}"/></linearGradient>` : ''}
+    </defs>
+    <rect width="512" height="512" fill="url(#sky)"/>
+    ${o.ground ? `<rect y="${cy}" width="512" height="${512 - cy}" fill="url(#ground)"/>` : ''}
+    <circle cx="256" cy="${cy}" r="230" fill="url(#glow)"/>
+    ${gauge({ cy, r: 168, w: 30, n: 5, on: 3, color: 'url(#cells)', offColor: o.off[0], offOpacity: o.off[1] })}
+    ${halfSun(256, cy, 112, 'url(#sun)')}
+    <line x1="92" y1="${cy}" x2="420" y2="${cy}" stroke="${o.line}" stroke-width="30" stroke-linecap="round"/>
+    <line x1="160" y1="384" x2="352" y2="384" stroke="${o.line2[0]}" stroke-opacity="${o.line2[1]}" stroke-width="30" stroke-linecap="round"/>`;
+}
+
+const V3 = [
+  { id: 'I0', name: 'I · di partenza', note: 'Riferimento.',
+    o: { sky: [[0, '#f8dfbf'], [.6, '#f3c4a2'], [1, '#eaa985']], sun: ['#df7a46', '#b4603c'], glow: '#fff3e2', glowA: .75,
+         cells: ['#b4603c', '#b4603c'], off: ['#b4603c', .2], line: '#b4603c', line2: ['#b4603c', .4] } },
+  { id: 'I1', name: 'I1 · Luce dal basso', note: 'Il cielo è più chiaro vicino all\'orizzonte, come all\'alba vera; sole con luce dal centro; caselle spente bianche.',
+    o: { sky: [[0, '#f1c3a6'], [.55, '#f7d6b6'], [1, '#fbe8cf']], sun: ['#f09a5c', '#bf5b34'], sunRadial: true, glow: '#fff6e6', glowA: .9,
+         cells: ['#c96a3e', '#b0532f'], off: ['#ffffff', .55], line: '#b0532f', line2: ['#b0532f', .3] } },
+  { id: 'I2', name: 'I2 · Caselle che si scaldano', note: 'Le caselle passano da ambra a terracotta mentre si caricano; il resto come I.',
+    o: { sky: [[0, '#f8dfbf'], [.6, '#f3c4a2'], [1, '#eaa985']], sun: ['#e5874f', '#b4603c'], glow: '#fff3e2', glowA: .8,
+         cells: ['#eba25e', '#b4603c'], off: ['#ffffff', .5], line: '#b4603c', line2: ['#b4603c', .35] } },
+  { id: 'I3', name: 'I3 · Terra sotto l\'orizzonte', note: 'Sotto la linea il fondo si fa più scuro e caldo: separa cielo e terra senza la collina.',
+    o: { sky: [[0, '#f9e2c4'], [1, '#f2bc98']], ground: ['#e9a684', '#de9572'], sun: ['#e5874f', '#b4603c'], glow: '#fff3e2', glowA: .75,
+         cells: ['#c66a3f', '#b4603c'], off: ['#ffffff', .5], line: '#a9552f', line2: ['#fbe3cf', .9] } },
+  { id: 'I4', name: 'I4 · Rosa', note: 'Cielo più rosato in alto, sole corallo. Più morbida, meno "arancione".',
+    o: { sky: [[0, '#f5d3cc'], [.6, '#f6cdb4'], [1, '#efb39a']], sun: ['#ea8a66', '#c0583f'], sunRadial: true, glow: '#fff1ea', glowA: .8,
+         cells: ['#d0785a', '#b5523c'], off: ['#ffffff', .5], line: '#b5523c', line2: ['#b5523c', .3] } },
+  { id: 'I5', name: 'I5 · Ambra', note: 'Cielo dorato, sole arancio acceso. La più luminosa e solare.',
+    o: { sky: [[0, '#fbe6b8'], [.6, '#f8cf92'], [1, '#f2b57a']], sun: ['#f5a04f', '#d0652f'], sunRadial: true, glow: '#fff8e4', glowA: .85,
+         cells: ['#e08a3e', '#c25a2c'], off: ['#ffffff', .55], line: '#b9552a', line2: ['#b9552a', .3] } },
+  { id: 'I6', name: 'I6 · Prima dell\'alba', note: 'In alto ancora notte, verso l\'orizzonte si accende. Caselle chiare sul cielo scuro; regge la Home scura.',
+    o: { sky: [[0, '#3a2a28'], [.45, '#8a4a36'], [.8, '#e39a6c'], [1, '#f4c49a']], sun: ['#ffe2b8', '#f0a066'], sunRadial: true, glow: '#ffc896', glowA: .6,
+         cells: ['#ffe9cc', '#ffd2a0'], off: ['#ffe9cc', .22], line: '#2f2320', line2: ['#2f2320', .45] } },
+];
+
+document.getElementById('grid3').innerHTML = V3.map(v => {
+  const w = { id: v.id, svg: iIcon(v.o) };
+  return `
+  <div class="card">
+    <h2>${v.name}</h2>
+    <div class="note">${v.note}</div>
+    <div class="big">${ico(w)}</div>
+    <div class="homes">
+      <div class="home light">${ico(w)}<span>DayFlow</span><span class="lbl">Home chiara</span></div>
+      <div class="home dark">${ico(w)}<span>DayFlow</span><span class="lbl">Home scura</span></div>
+      <div class="home tint">${ico(w)}<span>DayFlow</span><span class="lbl">Colorata ≈</span></div>
+    </div>
+    <div class="small">${ico(w, 's40')}${ico(w)}</div>
+  </div>`;
+}).join('');
+
+document.getElementById('grid2').innerHTML = V2.map(v => {
+  const w = { ...v, svg: v.svg() };
+  return `
+  <div class="card">
+    <h2>${v.name}</h2>
+    <div class="note">${v.note}</div>
+    <div class="big" data-n="${v.n}">${ico(w)}</div>
+    <div class="homes">
+      <div class="home light">${ico(w)}<span>DayFlow</span><span class="lbl">Home chiara</span></div>
+      <div class="home dark">${ico(w)}<span>DayFlow</span><span class="lbl">Home scura</span></div>
+      <div class="home tint">${ico(w)}<span>DayFlow</span><span class="lbl">Colorata ≈</span></div>
+    </div>
+    <div class="small">${ico(w, 's40')}${ico(w)}</div>
+  </div>`;
+}).join('');
+
+document.getElementById('grid').innerHTML = V.map(v => `
+  <div class="card">
+    <h2>${v.name}</h2>
+    <div class="note">${v.note}</div>
+    <div class="big">${ico(v)}</div>
+    <div class="homes">
+      <div class="home light">${ico(v)}<span>DayFlow</span><span class="lbl">Home chiara</span></div>
+      <div class="home dark">${ico(v)}<span>DayFlow</span><span class="lbl">Home scura</span></div>
+      <div class="home tint">${ico(v)}<span>DayFlow</span><span class="lbl">Colorata ≈</span></div>
+    </div>
+    <div class="small">${ico(v, 's40')}${ico(v)}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>

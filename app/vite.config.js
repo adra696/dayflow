@@ -108,7 +108,7 @@ export default defineConfig(({ mode }) => {
           scope: './',
           display: 'standalone',
           orientation: 'portrait',
-          background_color: '#fdfaf6',
+          background_color: '#f8dfbf',
           theme_color: '#f3c7a6',
           icons: ICONS.map(f => ({ src: 'icons/' + f, sizes: f.match(/(\d+)/)[1] + 'x' + f.match(/(\d+)/)[1], type: 'image/png', purpose: 'any' })),
         },
