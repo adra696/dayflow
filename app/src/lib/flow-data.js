@@ -96,6 +96,12 @@ const isNoConv = err => {
 function normalizeMessage(r) {
   const m = normalizeCoachMessage(r);
   if (m && m.ruolo === 'coach') m.azioni = normalizeFlowActions(r.azioni);
+  // vocale: riga salvata dal server con azioni [{ tipo: 'vocale', ms }], o riga della cache già normalizzata (vocale = ms)
+  if (m && m.ruolo === 'utente') {
+    const v = Number.isFinite(r.vocale) ? r.vocale
+      : (Array.isArray(r.azioni) ? r.azioni.find(a => a && a.tipo === 'vocale') : null)?.ms;
+    if (v != null) m.vocale = Math.max(0, Number(v) || 0);
+  }
   return m;
 }
 function mergeHistory(cache, remote, { keepIds = null, max = COACH_MSGS_MAX } = {}) {
@@ -286,14 +292,15 @@ function recoverPending(uid) {
   const at = Number(p.at) || 0;
   if (Date.now() - at > PENDING_TTL_MS) { dropLS(PENDING_LS); return; }
   const msgs = st.msgs;
-  const i = msgs.findLastIndex(m => m.ruolo === 'utente' && m.testo === p.text && Date.parse(m.created_at) >= at - PENDING_SLACK_MS);
+  // vocale: il testo non si conosceva all'invio, vale il primo messaggio vocale arrivato dopo
+  const i = msgs.findLastIndex(m => m.ruolo === 'utente' && (p.audio ? m.vocale != null : m.testo === p.text) && Date.parse(m.created_at) >= at - PENDING_SLACK_MS);
   if (i < 0) return;
   const reply = msgs.slice(i + 1).find(m => m.ruolo === 'coach');
   if (!reply) return;
   applyLive(uid, reply.azioni, false);
   dropLS(PENDING_LS);
   // l'errore di quell'invio (rete caduta in background) non vale più: niente "Riprova" che rimanderebbe il messaggio
-  if (st.error && st.error.text === p.text) patch({ error: null });
+  if (st.error && (p.audio ? st.error.audio : st.error.text === p.text)) patch({ error: null });
 }
 function undoLive(id) {
   const rec = st.live[id];
@@ -342,14 +349,16 @@ async function newConversation() {
 }
 
 // ── Invio ──
-async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
-  const text = String(raw || '').trim();
-  if (!text) return { ok: false, reason: 'empty' };
+// audio = messaggio vocale { mime, data (base64), ms } (lib/flow-voice.js): va al posto del testo, il server lo passa a
+// Gemini e restituisce la trascrizione come testo del messaggio utente
+async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS, audio = null } = {}) {
+  const text = audio ? '' : String(raw || '').trim();
+  if (!text && !audio) return { ok: false, reason: 'empty' };
   if (!st.uid) return { ok: false, reason: 'out' };
   if (st.sending) return { ok: false, reason: 'busy' };
   if (text.length > COACH_TEXT_MAX) return { ok: false, reason: 'tooLong', max: COACH_TEXT_MAX };
   if (!online()) {
-    patch({ error: { ...flowError({ code: 'network' }, { online: false }), text } });
+    patch({ error: { ...flowError({ code: 'network' }, { online: false }), text, audio } });
     return { ok: false, reason: 'error' };
   }
   const gen = F.gen;
@@ -357,7 +366,7 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
   F.abort = ctrl;
-  patch({ sending: true, pending: { testo: text }, error: null });
+  patch({ sending: true, pending: { testo: text, ...(audio ? { vocale: audio.ms } : {}) }, error: null });
   let azioni = [];
   try {
     // prima le modifiche di Allenamenti in sospeso: un upload successivo non sovrascrive quello che scrive il server
@@ -367,9 +376,9 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
     const oggi = todayStr();
     const contesto = buildFlowContext(oggi, { allenamenti: isOn('allenamenti') });
     const conv = st.convOff ? null : st.conv;
-    writeLS(PENDING_LS, { uid: st.uid, conv, text, at: Date.now() });
+    writeLS(PENDING_LS, { uid: st.uid, conv, text, at: Date.now(), ...(audio ? { audio: true } : {}) });
     const res = await flowFetch({
-      mode: 'flow', text, ...(model ? { model } : {}), lang: get(uiLang), oggi, allenamenti: contesto.allenamenti,
+      mode: 'flow', ...(audio ? { audio: { mime: audio.mime, data: audio.data, ms: audio.ms } } : { text }), ...(model ? { model } : {}), lang: get(uiLang), oggi, allenamenti: contesto.allenamenti,
       ...(conv ? { conversazione: conv } : {}), contesto,
     }, ctrl.signal);
     if (!res.ok) { dropLS(PENDING_LS); throw await httpError(res); }
@@ -385,7 +394,9 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
     if (!rows.some(m => m.ruolo === 'coach')) {
       const now = new Date().toISOString();
       rows = [
-        { id: null, ruolo: 'utente', testo: text, azioni: [], created_at: now },
+        audio
+          ? { id: null, ruolo: 'utente', testo: j.trascrizione || '🎤', azioni: [], vocale: audio.ms, created_at: now }
+          : { id: null, ruolo: 'utente', testo: text, azioni: [], created_at: now },
         { id: null, ruolo: 'coach', testo: j.testo, azioni: j.azioni, created_at: now },
       ].map(normalizeMessage);
     }
@@ -403,7 +414,7 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS } = {}) {
     patch({
       sending: false, pending: null,
       off: st.off || (err && err.detail === 'dayflow-coach-off'),
-      error: { ...flowError(err, { online: online() }), text },
+      error: { ...flowError(err, { online: online() }), text, audio },
     });
     return { ok: false, reason: 'error' };
   } finally {

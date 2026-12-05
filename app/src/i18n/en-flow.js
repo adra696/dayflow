@@ -1,6 +1,24 @@
 // English catalog for the Flow agent (screens/Flow.svelte, components/flow/*). Merged in en.js.
 export default {
   flow: {
+    // voice notes (lib/flow-voice.js): home = veil over the screen while holding the circle, Flow = mic in the field
+    voice: {
+      mic: 'Press and hold to talk',
+      rec: 'Recording',
+      cancel: 'Discard the voice note',
+      lock: 'Keep recording hands-free',
+      sendNow: 'Send the voice note',
+      slide: 'slide to cancel',
+      ready: 'Microphone ready: press and hold, then talk.',
+      short: 'Keep holding while you talk.',
+      denied: 'The microphone is blocked: allow it in the browser settings.',
+      unsupported: 'This browser can’t record audio.',
+      error: 'Can’t open the microphone.',
+      max: 'One minute max: sent.',
+      sent: 'Voice note',
+      open: 'Open Flow',
+      close: 'Close',
+    },
     name: 'Flow',
     back: 'Back to Today',
     newChat: 'New conversation',

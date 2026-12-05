@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spike · vocale tenendo premuto Flow</title>
+<style>
+  :root {
+    --ink: #2b211c; --ink2: #6e5a4d; --ink3: #a8968a;
+    --paper: #fdfaf6; --tile: #f5ece2; --line: #efe4d8;
+    --acc: #b4603c; --acc-soft: #f3dccd; --on-acc: #fdfaf6; --red: #d1453b;
+    --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+    --bar-bg: rgba(253, 250, 246, .78); --bar-edge: rgba(255, 255, 255, .7); --bar-shadow: 0 10px 30px rgba(90, 45, 20, .16);
+    --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --spring: cubic-bezier(.34, 1.45, .5, 1); --out: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: var(--sans); background: #e9dfd5; color: var(--ink); padding: 24px; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  .sub { color: var(--ink2); font-size: 14px; margin-bottom: 22px; max-width: 1000px; line-height: 1.45; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .opt { width: 340px; }
+  .opt h2 { font-size: 16px; margin-bottom: 4px; }
+  .opt p { font-size: 13px; color: var(--ink2); line-height: 1.45; margin-bottom: 10px; min-height: 94px; }
+  .phone {
+    width: 340px; height: 700px; border-radius: 44px; background: var(--paper); position: relative; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(60, 30, 10, .22), 0 0 0 8px #2b211c;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+
+  /* ── home finta (Oggi) ── */
+  .screen { position: absolute; inset: 0; transition: filter .35s var(--out), transform .35s var(--out); }
+  .band { background: var(--sky); padding: 54px 22px 26px; }
+  .band small { font-size: 12px; color: var(--ink2); }
+  .band b { display: block; font-size: 30px; font-weight: 600; letter-spacing: -.02em; margin-top: 2px; font-family: Georgia, serif; }
+  .band .pct { display: inline-block; margin-top: 10px; background: rgba(255,255,255,.6); border-radius: 99px; padding: 5px 11px; font-size: 12px; }
+  .sheet { background: var(--paper); border-radius: 26px 26px 0 0; margin-top: -14px; padding: 20px 22px; position: relative; }
+  .sheet h3 { font: 600 19px Georgia, serif; margin: 4px 0 10px; }
+  .task { display: flex; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .task i { width: 24px; height: 24px; border-radius: 50%; background: var(--tile); color: var(--ink3); font: 600 12px var(--sans); display: grid; place-items: center; font-style: normal; }
+  .task.done span { color: var(--ink3); text-decoration: line-through; }
+  .habits { display: flex; gap: 14px; margin-top: 6px; }
+  .habits div { width: 52px; height: 52px; border-radius: 50%; background: var(--tile); }
+  .habits div.on { background: var(--acc-soft); box-shadow: inset 0 0 0 2px var(--acc); }
+
+  /* ── barra ── */
+  .bar { position: absolute; left: 12px; right: 12px; bottom: 22px; height: 64px; z-index: 20; }
+  .pill {
+    position: absolute; inset: 0; border-radius: 32px; display: flex; align-items: center; justify-content: space-around; padding: 0 5px;
+    background: var(--bar-bg); box-shadow: var(--bar-shadow), inset 0 0 0 1px var(--bar-edge);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+    transition: background .3s, box-shadow .3s;
+  }
+  .ti { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font: 500 10.5px var(--sans); color: var(--ink3); height: 54px; justify-content: center; border-radius: 27px; transition: opacity .2s, transform .3s var(--out); }
+  .ti.cur { color: var(--acc); background: var(--acc-soft); }
+  .slot { width: 74px; flex: none; }
+  .fab {
+    position: absolute; left: 50%; top: -20px; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; z-index: 3; border: 0; padding: 0;
+    display: grid; place-items: center; color: var(--on-acc); cursor: pointer; touch-action: none;
+    background: radial-gradient(120% 120% at 30% 20%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 50%, rgba(0,0,0,.18) 100%), var(--acc);
+    box-shadow: 0 10px 24px rgba(180, 96, 60, .4), 0 0 0 4px var(--paper), inset 0 1px 1px rgba(255,255,255,.35);
+    transition: transform .3s var(--spring), background .25s, box-shadow .25s;
+  }
+  .fab .lbl { position: absolute; top: calc(100% + 4px); font: 600 10.5px var(--sans); color: var(--acc); transition: opacity .2s; }
+  .ico { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .2s, transform .3s var(--spring); }
+  .ico.mic, .ico.send { opacity: 0; transform: scale(.4); }
+  [data-hold]:active { transform: scale(.95); }
+  /* anello di carica: si riempie nei 180 ms della pressione lunga */
+  .charge { position: absolute; inset: -7px; border-radius: 50%; pointer-events: none; opacity: 0;
+    background: conic-gradient(var(--acc) var(--p, 0%), transparent 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3px)); }
+  .charging .charge { opacity: .55; }
+
+  .rec .fab .ico.flow, .rec .fab .lbl { opacity: 0; }
+  .rec .fab .ico.flow { transform: scale(.4); }
+  .rec .fab .ico.mic { opacity: 1; transform: none; }
+  .locked .fab .ico.mic { opacity: 0; transform: scale(.4); }
+  .locked .fab .ico.send { opacity: 1; transform: none; }
+
+  .toast { position: absolute; left: 50%; top: 56px; transform: translate(-50%, -20px); opacity: 0; z-index: 40; background: var(--ink); color: var(--paper); font-size: 12.5px; padding: 8px 13px; border-radius: 12px; white-space: nowrap; transition: opacity .25s, transform .35s var(--spring); pointer-events: none; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* risposta di Flow dopo l'invio dalla home */
+  .reply { position: absolute; left: 14px; right: 14px; bottom: 104px; z-index: 15; background: #fff; border-radius: 20px; padding: 14px 16px;
+    box-shadow: 0 14px 36px rgba(90, 45, 20, .2); transform: translateY(30px) scale(.96); opacity: 0; transition: transform .45s var(--spring), opacity .25s; pointer-events: none; }
+  .reply.on { transform: none; opacity: 1; pointer-events: auto; }
+  .reply .k { font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--acc); display: flex; gap: 6px; align-items: center; }
+  .reply .q { font-size: 13px; color: var(--ink3); margin: 6px 0 8px; font-style: italic; }
+  .reply .a { font-size: 14.5px; line-height: 1.4; }
+  .dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); margin-right: 4px; animation: dot 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+  .acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .acts span { font-size: 12.5px; background: var(--tile); border-radius: 99px; padding: 6px 10px; }
+
+  .recdot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: blink 1s infinite; flex: none; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .tm { font: 600 14px ui-monospace, 'SF Mono', Menlo, monospace; min-width: 38px; }
+  .slide { color: var(--ink3); font-size: 13.5px; white-space: nowrap; }
+  .slide b { display: inline-block; animation: nudge 1.2s infinite; font-weight: 400; }
+  @keyframes nudge { 50% { transform: translateX(-4px); } }
+  .lockbtns button, .lockbar button { border: 0; background: var(--tile); border-radius: 99px; padding: 8px 12px; font: 500 13px var(--sans); color: var(--ink2); cursor: pointer; }
+  @keyframes up { 50% { transform: translateY(-4px); } }
+
+  /* ══ A · Bolla (stile WhatsApp) ══ */
+  [data-o=a].rec .fab { transform: scale(1.32); box-shadow: 0 14px 34px rgba(180, 96, 60, .5), 0 0 0 4px var(--paper); }
+  .ring { position: absolute; left: 50%; top: 12px; width: 64px; height: 64px; margin: 0 0 0 -32px; border-radius: 50%; background: var(--acc); opacity: 0; z-index: 2; pointer-events: none; transition: opacity .2s; }
+  .rec .ring { opacity: .16; }
+  [data-o=a] .capsule {
+    position: absolute; left: 12px; right: 12px; bottom: 22px; height: 64px; border-radius: 32px; z-index: 19;
+    background: #fff; box-shadow: var(--bar-shadow); display: flex; align-items: center; padding: 0 22px; gap: 10px;
+    clip-path: inset(0 50% 0 50% round 32px); transition: clip-path .35s var(--out); font-size: 14px;
+  }
+  [data-o=a].rec .capsule { clip-path: inset(0 0 0 0 round 32px); }
+  [data-o=a].rec .pill .ti { opacity: 0; }
+  .trash { position: absolute; left: 22px; top: 50%; margin-top: -12px; color: var(--red); opacity: 0; transform: scale(.5); transition: opacity .15s, transform .25s var(--spring); }
+  .cancel-armed .trash { opacity: 1; transform: none; }
+  .cancel-armed .capsule .recdot, .cancel-armed .capsule .tm { opacity: 0; }
+  .lockt {
+    position: absolute; left: 50%; bottom: 112px; width: 44px; margin-left: -22px; height: 92px; border-radius: 22px; z-index: 18;
+    background: #fff; box-shadow: var(--bar-shadow); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 12px; gap: 8px; color: var(--ink2);
+    transform: translateY(40px) scale(.6); opacity: 0; transition: transform .35s var(--spring), opacity .2s; pointer-events: none;
+  }
+  .rec .lockt { transform: none; opacity: 1; }
+  .locked .lockt { opacity: 0; transform: translateY(-20px) scale(.6); }
+  .lockt .ar { animation: up 1.2s infinite; color: var(--ink3); }
+  [data-o=a] .lockbtns { position: absolute; right: 96px; display: none; gap: 6px; }
+  .locked .slide { display: none; }
+  [data-o=a].locked .lockbtns { display: flex; }
+
+  /* ══ B · La barra diventa il registratore ══ */
+  [data-o=b].rec .pill .ti:nth-child(-n+2) { opacity: 0; transform: translateX(-18px); }
+  [data-o=b].rec .pill .ti:nth-last-child(-n+4) { opacity: 0; transform: translateX(18px); }
+  [data-o=b].rec .pill { background: #fff; }
+  [data-o=b].rec .fab { transform: scale(1.12); }
+  [data-o=b] .halo { position: absolute; left: 50%; top: -20px; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; z-index: 2; pointer-events: none; transition: box-shadow .08s linear; }
+  [data-o=b] .recL, [data-o=b] .recR { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; opacity: 0; transition: opacity .2s .08s; pointer-events: none; }
+  [data-o=b] .recL { left: 14px; right: calc(50% + 40px); }
+  [data-o=b] .recR { right: 14px; left: calc(50% + 40px); justify-content: flex-end; font-size: 12.5px; color: var(--ink3); }
+  [data-o=b].rec .recL, [data-o=b].rec .recR { opacity: 1; }
+  .wave { flex: 1; height: 34px; display: flex; align-items: center; gap: 2px; overflow: hidden; justify-content: flex-end; }
+  .wave i { width: 3px; border-radius: 2px; background: var(--acc); flex: none; min-height: 3px; }
+  [data-o=b].cancel-armed .pill { background: #fbe3df; }
+  .cancel-armed .wave i { background: var(--red); }
+  [data-o=b] .x { width: 28px; height: 28px; border-radius: 50%; background: var(--tile); display: grid; place-items: center; color: var(--ink2); flex: none; transition: background .2s, color .2s, transform .25s var(--spring); }
+  [data-o=b].cancel-armed .x { background: var(--red); color: #fff; transform: scale(1.15); }
+  [data-o=b] .recL .tm { font-size: 12.5px; min-width: 32px; }
+  [data-o=b] .recR .lk { display: flex; flex-direction: column; align-items: center; line-height: 1.15; text-align: center; }
+  [data-o=b].locked .recR .lk { display: none; }
+  [data-o=b] .recR .done { display: none; }
+  [data-o=b].locked .recR .done { display: inline-block; background: var(--acc-soft); color: var(--acc); border-radius: 99px; padding: 6px 10px; font-weight: 600; pointer-events: auto; cursor: pointer; }
+  [data-o=b].locked .recR { pointer-events: auto; }
+
+  /* ══ C · Velo che ascolta ══ */
+  [data-o=c] .veil { position: absolute; inset: 0; z-index: 12; pointer-events: none; opacity: 0; transition: opacity .35s var(--out);
+    background: rgba(253, 250, 246, .55); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
+  [data-o=c].rec .veil { opacity: 1; }
+  [data-o=c].rec .screen { transform: scale(.96); }
+  [data-o=c].rec .pill .ti { opacity: 0; }
+  [data-o=c].rec .pill { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  [data-o=c] .aura { position: absolute; left: 50%; bottom: -160px; width: 520px; height: 420px; margin-left: -260px; z-index: 13; pointer-events: none; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(207, 122, 82, .55), rgba(234, 185, 160, .35) 55%, rgba(253, 250, 246, 0) 100%);
+    transform: scale(.2); opacity: 0; transition: transform .5s var(--out), opacity .35s; filter: blur(6px); }
+  [data-o=c].rec .aura { opacity: 1; }
+  .listen { position: absolute; left: 28px; right: 28px; top: 150px; z-index: 14; opacity: 0; transform: translateY(14px); transition: opacity .3s .05s, transform .45s var(--out); pointer-events: none; }
+  .rec .listen { opacity: 1; transform: none; }
+  .listen small { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink2); }
+  .listen .txt { font: 500 25px/1.3 Georgia, serif; letter-spacing: -.01em; margin-top: 12px; color: var(--ink); min-height: 140px; }
+  .listen .txt .ph { color: var(--ink3); }
+  .listen .txt .w { animation: win .3s var(--out); display: inline; }
+  @keyframes win { from { opacity: 0; filter: blur(4px); } }
+  [data-o=c] .targets { position: absolute; left: 0; right: 0; bottom: 120px; z-index: 14; display: flex; justify-content: space-between; padding: 0 30px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  [data-o=c].rec .targets { opacity: 1; }
+  .tg { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); transition: transform .25s var(--spring), color .2s; }
+  .tg div { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.8); display: grid; place-items: center; box-shadow: 0 4px 14px rgba(90,45,20,.12); transition: background .2s, color .2s; }
+  .cancel-armed .tg.cn { transform: scale(1.15); color: var(--red); }
+  .cancel-armed .tg.cn div { background: var(--red); color: #fff; }
+  .lock-armed .tg.lk { transform: scale(1.15); color: var(--acc); }
+  .lock-armed .tg.lk div { background: var(--acc); color: #fff; }
+  .locked .tg { opacity: 0; }
+  [data-o=c].rec .fab { transform: scale(1.18); box-shadow: 0 16px 40px rgba(180, 96, 60, .55), 0 0 0 4px rgba(255,255,255,.7); }
+  [data-o=c] .lockbar { position: absolute; left: 0; right: 0; bottom: 120px; z-index: 14; display: none; justify-content: center; gap: 10px; }
+  [data-o=c].locked .lockbar { display: flex; }
+  [data-o=c] .lockbar button { background: rgba(255,255,255,.9); padding: 10px 16px; font-size: 14px; box-shadow: 0 4px 14px rgba(90,45,20,.12); }
+  [data-o=c].fly .listen { transform: translateY(260px) scale(.55); opacity: 0; transition: transform .45s cubic-bezier(.5,0,.75,0), opacity .4s .1s; }
+
+  /* ══ F · Schermata Flow: microfono nel campo ══ */
+  .fl-top { position: absolute; left: 0; right: 0; top: 0; padding: 50px 16px 12px; display: flex; align-items: center; gap: 10px; background: var(--paper); z-index: 5; border-bottom: 1px solid var(--line); }
+  .fl-top b { font: 600 18px Georgia, serif; flex: 1; }
+  .fl-top span { color: var(--ink2); font-size: 22px; width: 32px; }
+  .fl-log { position: absolute; left: 0; right: 0; top: 96px; bottom: 92px; overflow: hidden; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; justify-content: flex-end; }
+  .bub { max-width: 82%; padding: 10px 13px; border-radius: 18px; font-size: 14.5px; line-height: 1.4; animation: bin .35s var(--spring); }
+  @keyframes bin { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+  .bub.me { align-self: flex-end; background: var(--acc); color: var(--on-acc); border-bottom-right-radius: 6px; }
+  .bub.fl { align-self: flex-start; background: var(--tile); border-bottom-left-radius: 6px; }
+  .bub .vn { display: flex; align-items: center; gap: 8px; }
+  .bub .vn .wave { height: 22px; justify-content: flex-start; }
+  .bub .vn .wave i { background: rgba(253,250,246,.85); }
+  .bub .tr { font-size: 12.5px; opacity: .85; margin-top: 6px; font-style: italic; }
+  .fl-comp { position: absolute; left: 12px; right: 12px; bottom: 24px; height: 52px; display: flex; gap: 8px; align-items: center; z-index: 6; }
+  .fl-field { flex: 1; height: 48px; border-radius: 24px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; padding: 0 16px; color: var(--ink3); font-size: 15px; position: relative; overflow: hidden; }
+  .fl-field .ph2 { transition: opacity .15s, transform .25s var(--out); }
+  .fl-field .recrow { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; opacity: 0; transform: translateX(30px); transition: opacity .2s, transform .3s var(--out); color: var(--ink); pointer-events: none; }
+  .fl-field .recrow .wave { height: 26px; }
+  .rec .fl-field .ph2 { opacity: 0; transform: translateX(-20px); }
+  .rec .fl-field .recrow { opacity: 1; transform: none; }
+  .locked .fl-field .recrow { pointer-events: auto; }
+  .fl-field .recrow .slide { font-size: 12.5px; }
+  .fl-field .lockbtns { display: none; margin-left: auto; }
+  [data-o=f].locked .fl-field .lockbtns { display: flex; }
+  [data-o=f].locked .fl-field .recrow .wave { flex: 1; }
+  .cancel-armed .fl-field { background: #fbe3df; }
+  .micb { position: relative; width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0; flex: none; background: var(--acc); color: var(--on-acc); cursor: pointer; touch-action: none; z-index: 7;
+    box-shadow: 0 6px 16px rgba(180, 96, 60, .35); transition: transform .3s var(--spring); }
+  .micb .ico.mic { opacity: 1; transform: none; }
+  .locked .micb .ico.mic { opacity: 0; transform: scale(.4); }
+  .locked .micb .ico.send { opacity: 1; transform: none; }
+  [data-o=f] .ring { top: 0; left: 24px; width: 48px; height: 48px; margin-left: -24px; z-index: 6; }
+  [data-o=f] .ringwrap { position: absolute; right: 0; top: 2px; width: 48px; height: 48px; pointer-events: none; }
+  [data-o=f] .lockt { left: auto; right: 14px; margin-left: 0; bottom: 92px; }
+
+  .controls { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .controls button { border: 0; background: #fff; border-radius: 10px; padding: 7px 11px; font: 500 12.5px var(--sans); color: var(--ink2); cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .note { margin-top: 26px; max-width: 1000px; font-size: 13.5px; color: var(--ink2); line-height: 1.5; }
+  .note b { color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<h1>Vocale tenendo premuto Flow · 3 animazioni per la home + la schermata Flow</h1>
+<p class="sub"><b>Prova davvero:</b> tieni premuto il cerchio di Flow (o il microfono nella schermata Flow), col mouse o col dito. Dopo ~180 ms parte la registrazione (finta: niente microfono).
+Rilascia = invia · trascina a <b>sinistra</b> = annulla · trascina in <b>alto</b> = blocca (mani libere; in C a destra). Un tocco veloce sul cerchio = apre Flow, come oggi. Oppure usa i pulsanti “Demo”.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-oggi" viewBox="0 0 24 24"><path d="M6.5 15a5.5 5.5 0 0 1 11 0M3 15h18M8 19h8M12 4.5v1.5M5.6 7.6l1.1 1.1M18.4 7.6l-1.1 1.1"/></symbol>
+    <symbol id="i-pianifica" viewBox="0 0 24 24"><rect x="4.5" y="3" width="15" height="18" rx="3.5"/><path d="M8 8.6l1.3 1.3 2.4-2.6M14 8.8h2M8 13.5h8M8 17h5"/></symbol>
+    <symbol id="i-discover" viewBox="0 0 24 24"><path d="M4.5 9.5h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM15.5 10.5h1.3a2.6 2.6 0 0 1 0 5.2h-1.6M8 3.5c-.9 1 .9 2 0 3M12 3.5c-.9 1 .9 2 0 3M3.5 21h13"/></symbol>
+    <symbol id="i-allenamento" viewBox="0 0 24 24"><rect x="4" y="7" width="4" height="10" rx="2"/><rect x="16" y="7" width="4" height="10" rx="2"/><path d="M8 12h8M2 10.5v3M22 10.5v3"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><path d="M3 8c3-2.5 6-2.5 9 0s6 2.5 9 0M3 13c3-2.5 6-2.5 9 0s6 2.5 9 0M3 18c3-2.5 6-2.5 9 0s6 2.5 9 0"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 14l5-5 5 5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
+
+<div class="row" id="row"></div>
+
+<p class="note"><b>Cosa cambia fra le tre della home.</b> <b>A</b> = il gesto che tutti conoscono (WhatsApp): poco spazio occupato, la home resta visibile; il testo detto non si vede finché non arriva la risposta.
+<b>B</b> = la barra stessa diventa il registratore: il più sobrio, niente sopra il contenuto, onda della voce dentro la capsula; annulla trascinando verso la ✕ a sinistra.
+<b>C</b> = momento dedicato: la home si sfoca, un’alba sale dal cerchio e respira con la voce, le parole compaiono grandi mentre parli (trascrizione dal vivo: su iPhone servirebbe mandare l’audio a pezzi; più semplice mostrare il testo solo alla fine); bersagli grandi per annullare e bloccare.
+<br><b>F · schermata Flow.</b> Accanto al campo un microfono (quando scrivi diventa la freccia di invio): tieni premuto → il campo diventa la riga di registrazione con l’onda, stessi gesti di A (sinistra annulla, su blocca). Il vocale entra in chat come bolla con l’onda e sotto la trascrizione, poi la risposta. Lo stile si allinea a quello che scegli per la home.
+<br><br><b>Comune a tutte.</b> La prima volta iOS chiede il permesso del microfono. La pressione lunga sul cerchio oggi apre Flow con il campo a fuoco: diventerebbe il vocale; per scrivere resta il tocco.</p>
+
+<script>
+  const ic = (n, s = 22, w = 1.7) => `<svg width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><use href="#i-${n}"/></svg>`;
+  const SPOKEN = 'Domani niente palestra, spostala a giovedì e ricordami di chiamare la banca alle dieci';
+  const ANSWER = 'Fatto: Push A spostata a giovedì 10, e domani alle 10:00 hai “Chiamare la banca”.';
+  const ACTS = '<span>↪︎ Push A · gio 10</span><span>📅 Banca · 10:00</span><span style="background:none;color:var(--acc)">Apri ›</span>';
+
+  const OPTS = [
+    { id: 'a', name: 'A · Bolla (stile WhatsApp)', desc: 'Il cerchio cresce e pulsa con la voce, la capsula si apre dal centro con timer e “‹ Scorri per annullare”; sopra il cerchio la torretta col lucchetto. Annulla = cestino; bloccato = il cerchio diventa “invia” + Annulla.' },
+    { id: 'b', name: 'B · La barra registra', desc: 'Le voci della barra scivolano via ai lati, la capsula diventa bianca con l’onda della voce a sinistra e “↑ blocca” a destra; il cerchio ha un alone che segue il volume. Trascinando verso la ✕ la barra diventa rossa.' },
+    { id: 'c', name: 'C · Velo che ascolta', desc: 'La home si sfoca e rimpicciolisce, un’alba calda sale dal cerchio e respira con la voce, le parole compaiono grandi mentre parli. Due bersagli: ✕ Annulla a sinistra, 🔒 Mani libere a destra. Al rilascio il testo vola nella risposta.' },
+    { id: 'f', name: 'F · Schermata Flow (microfono)', desc: 'Il microfono accanto al campo, come in Messaggi/WhatsApp. Tieni premuto: il campo diventa la riga di registrazione, il tasto cresce e pulsa, sopra c’è il lucchetto. Rilascia: il vocale entra in chat con la trascrizione, poi risponde Flow.' },
+  ];
+
+  function homeHTML(o) {
+    const tab = (n, l, cur) => `<div class="ti${cur ? ' cur' : ''}">${ic(n)}<span>${l}</span></div>`;
+    let extra = '';
+    if (o.id === 'a') extra = `
+      <div class="capsule"><span class="recdot"></span><span class="tm">0:00</span><span class="slide"><b>‹</b> Scorri per annullare</span>
+        <span class="lockbtns"><button data-act="cancel">Annulla</button></span><span class="trash">${ic('trash', 24, 1.8)}</span></div>
+      <div class="lockt">${ic('lock', 20)}<span class="ar">${ic('up', 18)}</span></div>`;
+    if (o.id === 'c') extra = `
+      <div class="veil"></div><div class="aura"></div>
+      <div class="listen"><small><span class="recdot"></span><span class="tm">0:00</span> · Ti ascolto</small><div class="txt"><span class="ph">Parla pure…</span></div></div>
+      <div class="targets"><div class="tg cn"><div>${ic('x', 22, 2)}</div>Annulla</div><div class="tg lk"><div>${ic('lock', 22)}</div>Mani libere</div></div>
+      <div class="lockbar"><button data-act="cancel">Annulla</button><button data-act="send" style="color:var(--acc);font-weight:600">Invia a Flow</button></div>`;
+    const barExtra = o.id === 'a' ? '<div class="ring"></div>'
+      : o.id === 'b' ? `<div class="halo"></div><div class="recL"><span class="x">${ic('x', 15, 2.2)}</span><span class="tm">0:00</span><div class="wave"></div></div><div class="recR"><span class="lk">${ic('up', 16)}blocca</span><span class="done" data-act="send">Invia</span></div>`
+      : '';
+    return `<div class="phone" data-o="${o.id}">
+      <div class="screen">
+        <div class="band"><small>Sabato 5 dicembre</small><b>Buonasera</b><span class="pct">60% fatto</span></div>
+        <div class="sheet"><h3>Priorità</h3>
+          <div class="task"><i>1</i><span>Dieci minuti di riordino</span></div>
+          <div class="task done"><i>2</i><span>Rispondere a Luca</span></div>
+          <div class="task"><i>3</i><span>Chiamare la banca</span></div>
+          <h3 style="margin-top:18px">Abitudini</h3><div class="habits"><div class="on"></div><div></div><div class="on"></div><div></div></div>
+        </div>
+      </div>
+      ${extra}
+      <div class="reply"><div class="k">${ic('flow', 14, 2)} Flow</div><div class="q"></div><div class="a"></div><div class="acts"></div></div>
+      <div class="toast"></div>
+      <div class="bar">
+        <div class="pill">${tab('oggi', 'Oggi', true)}${tab('pianifica', 'Pianifica')}<div class="slot"></div>${tab('discover', 'Discover')}${tab('allenamento', 'Allenamento')}${barExtra}</div>
+        <button class="fab" data-hold aria-label="Flow. Tieni premuto per un vocale"><span class="charge"></span>
+          <span class="ico flow">${ic('flow', 30, 1.8)}</span><span class="ico mic">${ic('mic', 28, 1.9)}</span><span class="ico send">${ic('send', 28, 2.2)}</span><span class="lbl">Flow</span></button>
+      </div>
+    </div>`;
+  }
+
+  function flowHTML() {
+    return `<div class="phone" data-o="f">
+      <div class="fl-top"><span>‹</span><b>Flow</b><span style="text-align:right">＋</span></div>
+      <div class="fl-log">
+        <div class="bub me">Com’è messa la settimana?</div>
+        <div class="bub fl">Bene: 4 allenamenti su 5 e le abitudini al 70%. Giovedì è la giornata più piena.</div>
+      </div>
+      <div class="lockt">${ic('lock', 20)}<span class="ar">${ic('up', 18)}</span></div>
+      <div class="toast"></div>
+      <div class="fl-comp">
+        <div class="fl-field"><span class="ph2">Scrivi a Flow…</span>
+          <div class="recrow"><span class="recdot"></span><span class="tm">0:00</span><div class="wave"></div><span class="slide"><b>‹</b> annulla</span>
+            <span class="lockbtns"><button data-act="cancel">Annulla</button></span></div></div>
+        <div style="position:relative">
+          <div class="ringwrap"><div class="ring"></div></div>
+          <button class="micb" data-hold aria-label="Tieni premuto per un vocale"><span class="charge"></span><span class="ico mic">${ic('mic', 24, 1.9)}</span><span class="ico send">${ic('send', 24, 2.2)}</span></button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  const row = document.getElementById('row');
+  for (const o of OPTS) {
+    const el = document.createElement('div');
+    el.className = 'opt';
+    el.innerHTML = `<h2>${o.name}</h2><p>${o.desc}</p>${o.id === 'f' ? flowHTML() : homeHTML(o)}
+      <div class="controls"><button data-demo="send">▶ Demo invio</button><button data-demo="cancel">▶ Demo annulla</button><button data-demo="lock">▶ Demo blocca</button></div>`;
+    row.appendChild(el);
+    setup(el.querySelector('.phone'), o.id, el.querySelector('.controls'));
+  }
+
+  function setup(ph, o, controls) {
+    const btn = ph.querySelector('[data-hold]'), tms = ph.querySelectorAll('.tm'), toastEl = ph.querySelector('.toast');
+    const reply = ph.querySelector('.reply');
+    const S = { phase: 'idle', t0: 0, x0: 0, y0: 0, dx: 0, dy: 0, hold: null, raf: 0, lvl: 0, words: 0, pid: null, f: 0 };
+    const HOLD = 180, CANCEL = -90, LOCK = -70;
+    const SCALE = { a: 1.32, b: 1.12, c: 1.18, f: 1.5 }[o];
+    ph.querySelectorAll('.wave').forEach(w => { for (let i = 0; i < (o === 'f' ? 22 : 30); i++) w.appendChild(document.createElement('i')); });
+    const locked = () => ph.classList.contains('locked');
+
+    function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastEl._t); toastEl._t = setTimeout(() => toastEl.classList.remove('on'), 1600); }
+    function vib(ms) { try { navigator.vibrate && navigator.userActivation?.hasBeenActive && navigator.vibrate(ms); } catch {} }
+
+    function startRec() {
+      S.phase = 'rec'; S.t0 = performance.now(); S.words = 0;
+      reply && reply.classList.remove('on'); ph.classList.remove('charging'); ph.classList.add('rec'); vib(12);
+      if (o === 'c') ph.querySelector('.txt').innerHTML = '<span class="ph">Parla pure…</span>';
+      loop();
+    }
+    function stopRec() {
+      cancelAnimationFrame(S.raf);
+      ph.classList.remove('rec', 'locked', 'cancel-armed', 'lock-armed', 'charging');
+      btn.style.transform = '';
+      ph.querySelectorAll('.ring, .aura').forEach(x => (x.style.transform = ''));
+      const halo = ph.querySelector('.halo'); if (halo) halo.style.boxShadow = '';
+      ph.querySelectorAll('.wave i').forEach(i => (i.style.height = ''));
+      S.phase = 'idle';
+    }
+    function cancel() {
+      if (o === 'a') { ph.classList.add('cancel-armed'); setTimeout(() => { stopRec(); toast('Vocale eliminato'); }, 380); }
+      else { stopRec(); toast('Vocale annullato'); }
+      vib([8, 40, 8]);
+    }
+    function send() {
+      const secs = Math.max(1, Math.round((performance.now() - S.t0) / 1000));
+      if (o === 'c') { ph.classList.add('fly'); setTimeout(() => ph.classList.remove('fly'), 600); setTimeout(() => { stopRec(); showReply(secs); }, 380); }
+      else if (o === 'f') { stopRec(); chatReply(secs); }
+      else { stopRec(); showReply(secs); }
+      vib(10);
+    }
+    function showReply(secs) {
+      reply.querySelector('.q').textContent = `🎙 vocale · ${secs} s`;
+      reply.querySelector('.a').innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+      reply.querySelector('.acts').innerHTML = '';
+      reply.classList.add('on');
+      setTimeout(() => { reply.querySelector('.q').textContent = '“' + SPOKEN + '”'; }, 700);
+      setTimeout(() => { reply.querySelector('.a').textContent = ANSWER; reply.querySelector('.acts').innerHTML = ACTS; }, 1700);
+      clearTimeout(reply._t); reply._t = setTimeout(() => reply.classList.remove('on'), 7000);
+    }
+    function chatReply(secs) {
+      const log = ph.querySelector('.fl-log');
+      const bars = Array.from({ length: 22 }, () => `<i style="height:${4 + Math.random() * 16}px"></i>`).join('');
+      const me = document.createElement('div'); me.className = 'bub me';
+      me.innerHTML = `<div class="vn">${ic('mic', 16, 2)}<div class="wave">${bars}</div><span style="font-size:12px">0:${String(secs).padStart(2, '0')}</span></div><div class="tr"><span class="dots"><span style="background:#fff"></span><span style="background:#fff"></span><span style="background:#fff"></span></span></div>`;
+      log.appendChild(me);
+      setTimeout(() => { me.querySelector('.tr').textContent = '“' + SPOKEN + '”'; }, 800);
+      const fl = document.createElement('div'); fl.className = 'bub fl';
+      fl.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+      setTimeout(() => log.appendChild(fl), 1100);
+      setTimeout(() => { fl.innerHTML = ANSWER + '<div class="acts">' + ACTS + '</div>'; }, 2200);
+      while (log.children.length > 4) log.firstElementChild.remove();
+    }
+
+    // livello della voce finto: rumore smussato con pause fra le "parole"
+    let target = 0, nextT = 0;
+    function loop() {
+      const now = performance.now(), el = (now - S.t0) / 1000;
+      if (now > nextT) { target = Math.random() < .18 ? .05 : .3 + Math.random() * .7; nextT = now + 90 + Math.random() * 160; }
+      S.lvl += (target - S.lvl) * .25;
+      const L = S.lvl, tt = `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, '0')}`;
+      tms.forEach(t => (t.textContent = tt));
+      const bars = ph.querySelectorAll('.recL .wave i, .recrow .wave i');
+      if (bars.length && now - S.f > 70) { S.f = now; for (let i = 0; i < bars.length - 1; i++) bars[i].style.height = bars[i + 1].style.height || '3px'; bars[bars.length - 1].style.height = `${3 + L * (o === 'f' ? 22 : 30)}px`; }
+      const ring = ph.querySelector('.ring'); if (ring) ring.style.transform = `scale(${(o === 'f' ? 1.9 : 1.45) + L * .9})`;
+      const sl = ph.querySelector('.slide'); if (sl) { sl.style.opacity = String(Math.max(0, 1 + S.dx / 110)); sl.style.transform = `translateX(${Math.min(0, S.dx * .4)}px)`; }
+      const free = !locked();
+      if (o === 'a' || o === 'f') btn.style.transform = free ? `translate(${Math.max(S.dx, -140) * (S.dx < 0)}px, ${Math.max(LOCK - 10, Math.min(0, S.dy))}px) scale(${SCALE})` : '';
+      if (o === 'b') {
+        ph.querySelector('.halo').style.boxShadow = `0 0 0 ${4 + L * 16}px rgba(180, 96, 60, ${.12 + L * .18})`;
+        btn.style.transform = free ? `translate(${Math.max(-150, Math.min(0, S.dx))}px, ${Math.max(-60, Math.min(0, S.dy))}px) scale(${SCALE})` : `scale(${SCALE})`;
+      }
+      if (o === 'c') {
+        ph.querySelector('.aura').style.transform = `scale(${.85 + L * .35})`;
+        btn.style.transform = free ? `translate(${Math.max(-120, Math.min(120, S.dx))}px, ${Math.max(-80, Math.min(0, S.dy))}px) scale(${SCALE + L * .08})` : `scale(${SCALE})`;
+        const words = SPOKEN.split(' '), want = Math.min(words.length, Math.floor((el - .6) * 3.2));
+        if (want > S.words) {
+          const txt = ph.querySelector('.txt'); if (S.words === 0) txt.innerHTML = '';
+          for (let i = S.words; i < want; i++) { const s = document.createElement('span'); s.className = 'w'; s.textContent = (i ? ' ' : '') + words[i]; txt.appendChild(s); }
+          S.words = want;
+        }
+      }
+      S.raf = requestAnimationFrame(loop);
+    }
+
+    function arm() {
+      if (S.phase !== 'rec' || locked()) return;
+      const c = S.dx < CANCEL;
+      const l = o === 'c' ? S.dx > 70 : S.dy < LOCK;
+      ph.classList.toggle('cancel-armed', c && !l);
+      ph.classList.toggle('lock-armed', l && !c);
+      if (l && !c && o !== 'c') lockNow();
+    }
+    function lockNow() { ph.classList.remove('lock-armed'); ph.classList.add('locked'); btn.style.transform = o === 'b' || o === 'c' ? `scale(${SCALE})` : ''; vib(10); toast('Bloccato: parla a mani libere'); }
+
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+    btn.addEventListener('pointerdown', e => {
+      if (S.phase === 'rec' && locked()) { send(); return; }   // bloccato: il tasto = invia
+      if (S.phase !== 'idle') return;
+      e.preventDefault(); btn.setPointerCapture(e.pointerId); S.pid = e.pointerId;
+      S.x0 = e.clientX; S.y0 = e.clientY; S.dx = S.dy = 0; S.phase = 'press';
+      ph.classList.add('charging'); const t0 = performance.now();
+      const ch = () => { if (S.phase !== 'press') return; btn.style.setProperty('--p', Math.min(100, (performance.now() - t0) / HOLD * 100) + '%'); requestAnimationFrame(ch); }; ch();
+      S.hold = setTimeout(() => { if (S.phase === 'press') startRec(); }, HOLD);
+    });
+    btn.addEventListener('pointermove', e => {
+      if (e.pointerId !== S.pid) return;
+      S.dx = e.clientX - S.x0; S.dy = e.clientY - S.y0;
+      if (S.phase === 'press' && Math.hypot(S.dx, S.dy) > 10) { clearTimeout(S.hold); S.phase = 'idle'; ph.classList.remove('charging'); }
+      arm();
+    });
+    btn.addEventListener('pointerup', e => {
+      if (e.pointerId !== S.pid) return; S.pid = null;
+      clearTimeout(S.hold); ph.classList.remove('charging');
+      if (S.phase === 'press') { S.phase = 'idle'; toast(o === 'f' ? 'Tieni premuto per registrare' : 'Tocco: apre Flow (come oggi)'); return; }
+      if (S.phase !== 'rec' || locked()) return;
+      if (o === 'c' && ph.classList.contains('lock-armed')) { lockNow(); return; }
+      if (ph.classList.contains('cancel-armed')) cancel(); else send();
+    });
+    btn.addEventListener('pointercancel', () => { if (S.phase === 'rec' && !locked()) cancel(); S.pid = null; });
+    ph.addEventListener('click', e => {
+      const a = e.target.closest('[data-act]'); if (!a || S.phase !== 'rec') return;
+      a.dataset.act === 'send' ? send() : cancel();
+    });
+
+    // demo automatiche (gesto simulato)
+    controls.addEventListener('click', async e => {
+      const d = e.target.dataset.demo; if (!d || S.phase !== 'idle') return;
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      ph.classList.add('charging'); btn.style.setProperty('--p', '100%'); await wait(HOLD); S.dx = S.dy = 0; startRec();
+      await wait(2600);
+      if (d === 'cancel') { for (let i = 1; i <= 10; i++) { S.dx = -12 * i; arm(); await wait(30); } await wait(250); cancel(); return; }
+      if (d === 'lock') {
+        for (let i = 1; i <= 10; i++) { if (o === 'c') S.dx = 9 * i; else S.dy = -9 * i; arm(); await wait(30); }
+        if (o === 'c') lockNow();
+        S.dx = S.dy = 0; await wait(2400); send(); return;
+      }
+      await wait(600); send();
+    });
+  }
+</script>
+</body>
+</html>

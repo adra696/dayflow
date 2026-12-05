@@ -1,6 +1,24 @@
 // Catalogo italiano dell'agente Flow (screens/Flow.svelte, components/flow/*). Unito in it.js.
 export default {
   flow: {
+    // vocale (lib/flow-voice.js): home = velo sopra la schermata tenendo premuto il cerchio, Flow = microfono nel campo
+    voice: {
+      mic: 'Tieni premuto per parlare',
+      rec: 'Registrazione in corso',
+      cancel: 'Annulla il vocale',
+      lock: 'Continua senza tenere premuto',
+      sendNow: 'Invia il vocale',
+      slide: 'scorri per annullare',
+      ready: 'Microfono pronto: tieni premuto e parla.',
+      short: 'Tieni premuto mentre parli.',
+      denied: 'Il microfono è bloccato: permettilo nelle impostazioni del browser.',
+      unsupported: 'Questo browser non registra audio.',
+      error: 'Non riesco ad aprire il microfono.',
+      max: 'Un minuto al massimo: l’ho inviato.',
+      sent: 'Messaggio vocale',
+      open: 'Apri Flow',
+      close: 'Chiudi',
+    },
     name: 'Flow',
     back: 'Torna a Oggi',
     newChat: 'Nuova conversazione',

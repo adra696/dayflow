@@ -28,7 +28,7 @@ test('vista di Pianifica: #/calendario → Calendario, se no Calendario solo a r
   assert.equal(vistaIniziale('#/calendario', false), 'cal');
   assert.equal(vistaIniziale('#/calendario?d=2026-12-05', false), 'cal');
   assert.equal(vistaIniziale('#/pianifica', false), 'rito');
-  assert.equal(vistaIniziale('#/pianifica', true), 'cal');
+  assert.equal(vistaIniziale('#/pianifica'), 'rito'); // rito di oggi già fatto: resta Rito
   assert.equal(vistaIniziale('', false), 'rito');
   setVista('rito'); toggleVista(); assert.equal(get(vista), 'cal');
   toggleVista(); assert.equal(get(vista), 'rito');

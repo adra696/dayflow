@@ -35,7 +35,7 @@ export default {
     calendario: 'Calendar',
     allenamento: 'Workout',
     flow: 'Flow',
-    flowHold: 'Flow. Press and hold to start typing',
+    flowHold: 'Flow. Press and hold to talk',
     settings: 'Settings',
   },
   dawn: {

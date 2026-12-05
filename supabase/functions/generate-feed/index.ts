@@ -225,6 +225,8 @@ type Body = {
   mode?: string; force?: boolean; topicId?: string; model?: string; stream?: boolean; request?: any; text?: unknown; voice?: unknown;
   // mode 'flow'
   lang?: unknown; oggi?: unknown; allenamenti?: unknown; conversazione?: unknown; contesto?: unknown;
+  // mode 'flow', messaggio vocale: { mime, data (base64), ms }
+  audio?: unknown;
 };
 type Usage = { prompt: number; output: number; thinking: number; tool: number; total: number };
 
@@ -1785,13 +1787,45 @@ function coachChat(admin: SupabaseClient, userId: string, token: string, body: B
     kind: 'coach', conv: undefined, tools: COACH_TOOLS, system: notes => coachSystem(notes), runTool: coachRunTool,
   });
 }
+// ── vocale di Flow ──
+// Il client manda l'audio registrato (MediaRecorder: audio/mp4 su iPhone, webm/ogg altrove) al posto del testo; va a
+// Gemini come inlineData nella stessa richiesta del ciclo strumenti (una sola elaborazione, niente trascrizione a parte).
+// Gemini restituisce quello che ha capito con lo strumento `trascrizione`, che diventa il testo salvato del messaggio
+// utente; l'audio non si salva. Massimo ~60 s (FLOW_AUDIO_MAX_B64 ≈ 2,6 MB di base64, 60 s di mp4 su iPhone ≈ 1,5 MB).
+const FLOW_AUDIO_MIMES = ['audio/mp4', 'audio/aac', 'audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/wav', 'audio/x-m4a'];
+const FLOW_AUDIO_MAX_B64 = 3_500_000;
+const FLOW_AUDIO_MAX_MS = 75_000;
+type FlowAudio = { mime: string; data: string; ms: number };
+function flowAudioOf(raw: unknown): FlowAudio | null | 'bad' {
+  if (raw == null) return null;
+  if (!wkIsObj(raw)) return 'bad';
+  const mime = String(raw.mime ?? '').split(';')[0].trim().toLowerCase();
+  const data = typeof raw.data === 'string' ? raw.data : '';
+  const ms = Math.max(0, Math.min(FLOW_AUDIO_MAX_MS, Math.round(Number(raw.ms) || 0)));
+  if (!FLOW_AUDIO_MIMES.includes(mime) || !data || data.length > FLOW_AUDIO_MAX_B64 || !/^[A-Za-z0-9+/=]+$/.test(data.slice(0, 200))) return 'bad';
+  return { mime, data, ms };
+}
+const FLOW_TRANSCRIPT_DECL = {
+  name: 'trascrizione',
+  description: "Messaggio vocale: chiamalo per primo, una volta sola, con le parole esatte che l'utente ha detto (corrette solo nella punteggiatura). Diventa il testo del messaggio nella chat.",
+  parameters: { type: 'OBJECT', properties: { testo: { type: 'STRING', description: 'Quello che ha detto l'utente, nella sua lingua' } }, required: ['testo'] },
+};
+const FLOW_AUDIO_PROMPT = `MESSAGGIO VOCALE: l'ultimo messaggio dell'utente è un audio. Prima chiama \`trascrizione\` con quello che ha detto, poi rispondi e usa gli strumenti come per un messaggio scritto. Se l'audio è vuoto o non si capisce, trascrivi quello che riesci (anche "") e chiedi di ripetere. Parole che suonano simili ("scena"/"cena") vanno lette nel senso della frase; un'ora non detta resta senza ora.`;
+
 // Flow: conversazione = uuid valido, altrimenti null (= le righe di prima); allenamenti solo se il client li ha accesi.
 function flowChat(admin: SupabaseClient, userId: string, token: string, body: Body) {
   const conv = typeof body.conversazione === 'string' && UUID_RE.test(body.conversazione) ? body.conversazione : null;
   const allenamenti = body.allenamenti !== false;
+  const audio = flowAudioOf(body.audio);
+  if (audio === 'bad') return Promise.resolve(json({ error: { message: 'audio non valido (formato o durata)' } }, 400));
+  const tools = flowTools(allenamenti);
+  // deno-lint-ignore no-explicit-any
+  if (audio) (tools[0].functionDeclarations as any[]).push(FLOW_TRANSCRIPT_DECL);
   return agentChat(admin, userId, token, body, {
-    kind: 'flow', conv, tools: flowTools(allenamenti), flow: flowCtxOf(body.contesto),
-    system: notes => flowSystem(notes, body, allenamenti), runTool: flowRunTool,
+    kind: 'flow', conv, tools, flow: flowCtxOf(body.contesto), audio,
+    system: notes => flowSystem(notes, body, allenamenti) + (audio ? '
+
+' + FLOW_AUDIO_PROMPT : ''), runTool: flowRunTool,
   });
 }
 
@@ -1800,6 +1834,7 @@ type AgentOpts = {
   conv: string | null | undefined; // undefined = niente colonna conversazione (Coach)
   tools: unknown;
   flow?: FlowCtx;
+  audio?: FlowAudio | null;   // Flow, messaggio vocale (al posto del testo)
   system: (notes: CoachNote[]) => string;
   // deno-lint-ignore no-explicit-any
   runTool: (ctx: CoachCtx, name: string, args: Record<string, any>) => Promise<unknown>;
@@ -1809,7 +1844,8 @@ async function agentChat(admin: SupabaseClient, userId: string, token: string, b
   const t0 = Date.now();
   const arrivedAt = new Date(t0).toISOString();
   const text = typeof body.text === 'string' ? body.text.trim() : '';
-  if (!text) return json({ error: { message: 'testo mancante' } }, 400);
+  const audio = opts.audio ?? null;
+  if (!text && !audio) return json({ error: { message: 'testo mancante' } }, 400);
   if (text.length > COACH_TEXT_MAX) return json({ error: { message: `testo troppo lungo (massimo ${COACH_TEXT_MAX} caratteri)` } }, 400);
   if (!SB_ANON) return json({ error: { message: 'SUPABASE_ANON_KEY mancante nei segreti della funzione' } }, 500);
   const requested = typeof body.model === 'string' && MODEL_RE.test(body.model) ? body.model : MODEL;
@@ -1823,7 +1859,11 @@ async function agentChat(admin: SupabaseClient, userId: string, token: string, b
   }
   const ctx: CoachCtx = { db, userId, notes: ctxData.notes, azioni: [], proposals: 0, ...(opts.flow ? { flow: opts.flow } : {}) };
   const system = opts.system(ctx.notes);
-  const contents: unknown[] = [...ctxData.history, { role: 'user', parts: [{ text }] }];
+  const userParts = audio
+    ? [{ inlineData: { mimeType: audio.mime, data: audio.data } }, ...(text ? [{ text }] : [])]
+    : [{ text }];
+  const contents: unknown[] = [...ctxData.history, { role: 'user', parts: userParts }];
+  let heard: string | null = null;   // trascrizione del vocale (strumento `trascrizione`)
   const usage: Usage = { prompt: 0, output: 0, thinking: 0, tool: 0, total: 0 };
   const toolsUsed: string[] = [];
   const deadline = t0 + COACH_DEADLINE_MS;
@@ -1832,7 +1872,7 @@ async function agentChat(admin: SupabaseClient, userId: string, token: string, b
   const log = (ok: boolean, extra: Record<string, unknown>) =>
     EdgeRuntime.waitUntil(Promise.resolve(admin.from('feed_runs').insert({
       user_id: userId, kind: opts.kind, ms: Date.now() - t0, ok, inserted: 0,
-      detail: { model, ...(model !== requested ? { requested } : {}), rounds, tools: toolsUsed, usage, ...extra },
+      detail: { model, ...(model !== requested ? { requested } : {}), rounds, tools: toolsUsed, usage, ...(audio ? { audio: audio.ms } : {}), ...extra },
     })));
 
   for (;;) {
@@ -1857,7 +1897,12 @@ async function agentChat(admin: SupabaseClient, userId: string, token: string, b
     for (const p of calls) {
       const fc = p.functionCall;
       toolsUsed.push(String(fc.name));
-      const result = await opts.runTool(ctx, String(fc.name), wkIsObj(fc.args) ? fc.args : {});
+      const args = wkIsObj(fc.args) ? fc.args : {};
+      let result: unknown;
+      if (audio && fc.name === 'trascrizione') {
+        heard = clean(args.testo, COACH_TEXT_MAX);
+        result = { ok: true };
+      } else result = await opts.runTool(ctx, String(fc.name), args);
       responses.push({ functionResponse: { name: fc.name, response: { result }, ...(fc.id ? { id: fc.id } : {}) } });
     }
     contents.push({ role: 'user', parts: responses });
@@ -1867,7 +1912,11 @@ async function agentChat(admin: SupabaseClient, userId: string, token: string, b
   // Due istanti distinti: con il default now() (ora della transazione) sarebbero uguali.
   const coachAt = new Date(Math.max(Date.now(), t0 + 1)).toISOString();
   const rows: Record<string, unknown>[] = [
-    { ruolo: 'utente', testo: text, azioni: [], created_at: arrivedAt },
+    // vocale: il testo è la trascrizione (🎤 se Gemini non l'ha data); azioni [{ tipo: 'vocale', ms }] segna la bolla
+    // (la vecchia app scarta le azioni sconosciute dei messaggi utente)
+    audio
+      ? { ruolo: 'utente', testo: heard || text || '🎤', azioni: [{ tipo: 'vocale', ms: audio.ms }], created_at: arrivedAt }
+      : { ruolo: 'utente', testo: text, azioni: [], created_at: arrivedAt },
     { ruolo: 'coach', testo, azioni: ctx.azioni, created_at: coachAt },
   ];
   // Flow con la colonna (SQL 09) e una conversazione: le due righe la portano; senza colonna si salva senza.
@@ -1881,7 +1930,7 @@ async function agentChat(admin: SupabaseClient, userId: string, token: string, b
   const messaggi = saved?.length === 2 ? [...saved].sort((a: any, b: any) => (a.ruolo === 'utente' ? -1 : 1) - (b.ruolo === 'utente' ? -1 : 1))
     : rows.map(r => ({ id: null, ...r }));
   log(true, saveErr ? { saveError: saveErr.message } : {});
-  return new Response(JSON.stringify({ testo, azioni: ctx.azioni, messaggi, model }), {
+  return new Response(JSON.stringify({ testo, azioni: ctx.azioni, messaggi, model, ...(audio ? { trascrizione: heard ?? '' } : {}) }), {
     status: 200, headers: { ...CORS, 'x-dayflow-model': model, 'Content-Type': 'application/json' },
   });
 }

@@ -8,7 +8,7 @@ import { setLang } from '../src/i18n/index.js';
 import { bootData, login, logout, todayStr, offsetDate, getS } from '../src/lib/data.js';
 import {
   flow, flowInitUser, loadHistory, sendFlow, retryText, clearFlowChat, flowModel, setFlowModel, flowError, actionCard,
-  newConversation, undoLive, MSGS_LS, PENDING_LS, APPLIED_LS, CONV_LS,
+  newConversation, undoLive, normalizeMessage, clearFlowError, MSGS_LS, PENDING_LS, APPLIED_LS, CONV_LS,
 } from '../src/lib/flow-data.js';
 import { sb, SUPA_URL } from '../../js/state.js';
 
@@ -301,6 +301,31 @@ test('sends the UI language chosen in Impostazioni', async () => {
     assert.deepEqual(await sendFlow('hi'), { ok: true });
     assert.equal(calls[0].body.lang, 'en');
   } finally { setLang('it'); }
+});
+
+test('sends a voice note as audio instead of text and shows the transcription', async () => {
+  assert.deepEqual(await login(FAKE.USER.email, FAKE.password), { ok: true });
+  const audio = { mime: 'audio/mp4', data: 'AAAA', ms: 4200 };
+  // risposta senza messaggi (salvataggio fallito sul server): righe ricostruite con la trascrizione
+  reply = () => json(200, { testo: 'Fatto', azioni: [], trascrizione: 'chiama la banca' });
+  calls = [];
+  const p = sendFlow('', { audio });
+  assert.equal(get(flow).pending.vocale, 4200);
+  assert.deepEqual(await p, { ok: true });
+  assert.deepEqual(calls[0].body.audio, audio);
+  assert.equal('text' in calls[0].body, false);
+  const u = get(flow).msgs.at(-2);
+  assert.equal(u.ruolo, 'utente');
+  assert.equal(u.testo, 'chiama la banca');
+  assert.equal(u.vocale, 4200);
+  // riga salvata dal server: il vocale è segnato nelle azioni del messaggio utente
+  assert.equal(normalizeMessage({ id: 'v1', ruolo: 'utente', testo: 'ciao', azioni: [{ tipo: 'vocale', ms: 3000 }], created_at: nowIso() }).vocale, 3000);
+  assert.equal(normalizeMessage({ id: 'v2', ruolo: 'utente', testo: 'ciao', azioni: [], created_at: nowIso() }).vocale, undefined);
+  // un errore tiene l'audio per "Riprova"
+  reply = () => json(500, { error: { message: 'boom' } });
+  assert.equal((await sendFlow('', { audio })).reason, 'error');
+  assert.deepEqual(get(flow).error.audio, audio);
+  clearFlowError();
 });
 
 test('applies live immediate actions once', async () => {

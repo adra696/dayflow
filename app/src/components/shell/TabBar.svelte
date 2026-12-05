@@ -1,7 +1,11 @@
 <script>
   // Barra in basso (spike/barra-flow/index.html, opzione A): capsula in vetro con Oggi · Pianifica · [Flow] · Discover ·
   // Allenamento. Flow è un cerchio più grande color accento al centro, che sporge sopra la capsula: tocco = #/flow,
-  // pressione lunga (180 ms) = #/flow?scrivi=1 (campo già a fuoco). Il cerchio non fa parte del trascinamento della goccia.
+  // pressione lunga (180 ms) = vocale (spike/vocale-flow, opzione C: components/flow/VoiceVeil.svelte, registratore
+  // lib/flow-voice.js): rilascio = invia (la risposta arriva in VoiceReply sopra la barra), trascinando a sinistra
+  // fino alla ✕ = annulla, a destra fino al lucchetto = mani libere (poi tocco sul cerchio = invia, ✕ = annulla).
+  // Senza microfono (browser che non registra) la pressione lunga apre #/flow?scrivi=1 come prima.
+  // Il cerchio non fa parte del trascinamento della goccia.
   // Secondo tocco su Pianifica mentre si è già lì = cambia vista (Rito ↔ Calendario, lib/pianifica-vista.js).
   // Moduli spenti (lib/features.js): le loro voci non ci sono; Flow spento = niente cerchio.
   // Goccia (come la barra delle schede di iOS 26): la voce attiva è una goccia che scivola con un piccolo rimbalzo.
@@ -13,6 +17,10 @@
   import { toggleVista } from '../../lib/pianifica-vista.js';
   import { reducedMotion } from '../../lib/focus.js';
   import Icon from '../Icon.svelte';
+  import VoiceVeil from '../flow/VoiceVeil.svelte';
+  import VoiceReply from '../flow/VoiceReply.svelte';
+  import { voice, voiceSupported, startVoice, cancelVoice, sendVoice, setVoiceLocked } from '../../lib/flow-voice.js';
+  import { toast } from '../../lib/toast.js';
 
   let { current = 'oggi' } = $props();
 
@@ -111,47 +119,111 @@
     if (id === 'pianifica' && current === 'pianifica') { e.preventDefault(); toggleVista(); }
   }
 
-  // ---- cerchio di Flow: tocco = apri, pressione lunga = apri col campo a fuoco ----
+  // ---- cerchio di Flow: tocco = apri, pressione lunga = vocale ----
+  const ZONE = 70;                // px di trascinamento oltre i quali si è sulla ✕ o sul lucchetto
   let fp = null;                  // { id, x, y, timer, long }
-  let held = $state(false);
+  let held = $state(false);       // pressione lunga in corso o vocale a mani libere: velo visibile
+  let zone = $state(null);        // 'cancel' | 'lock' | null
+  let locked = $state(false);
+  let reply = $state(false);      // card della risposta sopra la barra
   let fabSwallow = false;
+  const canVoice = voiceSupported();
+  const rec = $derived((held && canVoice) || $voice.phase !== 'idle');
+
+  function endVoiceUI() { held = false; zone = null; locked = false; setVoiceLocked(false); }
+  async function beginVoice() {
+    const t0 = Date.now();
+    const r = await startVoice({ onMax: () => { toast(t('flow.voice.max')); finish(); } });
+    if (r === 'rec') return;
+    endVoiceUI();
+    // permesso chiesto durante la pressione: il dito si è alzato mentre il microfono si apriva
+    if (r === 'cancelled') toast(t(Date.now() - t0 > 600 ? 'flow.voice.ready' : 'flow.voice.short'), 2600);
+    else toast(t('flow.voice.' + (r === 'denied' ? 'denied' : r === 'unsupported' ? 'unsupported' : 'error')), 3200);
+  }
+  async function finish() {
+    endVoiceUI();
+    reply = true;
+    const r = await sendVoice();
+    if (!r.ok && (r.reason === 'short' || r.reason === 'idle')) {
+      reply = false;
+      if (r.reason === 'short') toast(t('flow.voice.short'), 2200);
+    }
+  }
+  function discard() { cancelVoice(); endVoiceUI(); }
+
   function fabDown(e) {
     e.stopPropagation();          // niente goccia partendo dal cerchio
     if (e.button > 0 || !e.isPrimary) return;
+    if (locked) return;           // a mani libere il cerchio è "invia": basta il click
     fp = { id: e.pointerId, x: e.clientX, y: e.clientY, long: false };
-    fp.timer = setTimeout(() => { if (fp) { fp.long = true; held = true; } }, 180);
+    const el = e.currentTarget;
+    fp.timer = setTimeout(() => {
+      if (!fp) return;
+      fp.long = true; held = true;
+      if (!canVoice) return;
+      try { el.setPointerCapture(fp.id); } catch {}
+      reply = false;
+      beginVoice();
+    }, 180);
   }
   function fabMove(e) {
-    if (!fp || e.pointerId !== fp.id || fp.long) return;
-    if (Math.hypot(e.clientX - fp.x, e.clientY - fp.y) > 10) { clearTimeout(fp.timer); fp = null; }
+    if (!fp || e.pointerId !== fp.id) return;
+    const dx = e.clientX - fp.x;
+    if (!fp.long) {
+      if (Math.hypot(dx, e.clientY - fp.y) > 10) { clearTimeout(fp.timer); fp = null; }
+      return;
+    }
+    if (canVoice) zone = dx < -ZONE ? 'cancel' : dx > ZONE ? 'lock' : null;
   }
   function fabUp(e) {
     if (!fp || e.pointerId !== fp.id) return;
     clearTimeout(fp.timer);
     const long = fp.long;
-    fp = null; held = false;
+    fp = null;
     if (!long) return;
     e.preventDefault();
     fabSwallow = true;
     setTimeout(() => { fabSwallow = false; }, 400);
-    location.hash = '#/flow?scrivi=1';
+    if (!canVoice) { held = false; location.hash = '#/flow?scrivi=1'; return; }
+    if (zone === 'cancel') discard();
+    else if (zone === 'lock') { locked = true; zone = null; setVoiceLocked(true); }
+    else if ($voice.phase === 'rec') finish();
+    else discard();               // microfono non ancora aperto: beginVoice dirà perché
   }
-  function fabCancel() { if (fp) clearTimeout(fp.timer); fp = null; held = false; }
-  function fabClick(e) { if (fabSwallow) { fabSwallow = false; e.preventDefault(); } }
+  // iOS annulla il gesto quando compare la richiesta del permesso del microfono
+  function fabCancel() {
+    if (fp) clearTimeout(fp.timer);
+    const long = fp?.long;
+    fp = null;
+    if (long && !locked) discard();
+    else if (!long) held = false;
+  }
+  function fabClick(e) {
+    if (fabSwallow) { fabSwallow = false; e.preventDefault(); return; }
+    if (locked) { e.preventDefault(); finish(); }
+  }
+  // cambio schermata o uscita: il vocale in corso si butta
+  onMount(() => () => { if ($voice.phase !== 'idle') cancelVoice(); });
 </script>
 
 {#snippet fab()}
   <span class="slot">
-    <a class="fab" class:held href={href('flow')} aria-label={t('nav.flowHold')} draggable="false"
+    <a class="fab" class:held class:rec class:locked href={href('flow')} aria-label={locked ? t('flow.voice.sendNow') : canVoice ? t('nav.flowHold') : t('nav.flow')} draggable="false"
       onpointerdown={fabDown} onpointermove={fabMove} onpointerup={fabUp} onpointercancel={fabCancel} onclick={fabClick}
       oncontextmenu={e => e.preventDefault()}>
-      <Icon name="flow" size={30} stroke={2} />
+      {#if locked}
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+      {:else}
+        <Icon name="flow" size={30} stroke={2} />
+      {/if}
       <small aria-hidden="true">{t('nav.flow')}</small>
     </a>
   </span>
 {/snippet}
 
-<nav class="tb" aria-label={t('nav.label')}>
+{#if rec}<VoiceVeil {zone} {locked} oncancel={discard} />{/if}
+{#if reply && !rec}<VoiceReply onclose={() => { reply = false; }} />{/if}
+<nav class="tb" class:rec aria-label={t('nav.label')}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="tb-pill" class:lifted bind:this={pill}
     onpointerdown={onDown} onpointermove={onMove} onpointerup={onUp} onpointercancel={onCancel} onclickcapture={onClickCap}
@@ -230,5 +302,9 @@
   }
   .fab:active { transform: scale(.95); }
   .fab.held { transform: scale(1.08); }
+  /* vocale: il cerchio si gonfia sopra il velo, le voci della capsula si spengono */
+  .fab.rec { transform: scale(1.22); box-shadow: 0 14px 34px color-mix(in srgb, var(--acc) 55%, transparent), 0 0 0 4px var(--paper); }
+  .fab.rec small { opacity: 0; }
+  .tb.rec .tb-i { opacity: .25; pointer-events: none; transition: opacity .25s; }
   .fab small { position: absolute; top: calc(100% + 4px); font: 600 11px var(--sans); color: var(--acc); white-space: nowrap; }
 </style>

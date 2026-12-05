@@ -8,6 +8,10 @@
   // (spuntabile solo se è l'ultima risposta di oggi), settimana → WeekCard. "Annulla" per 5 s dalla comparsa, solo per
   // le azioni applicate dal vivo su questo dispositivo (store live); dalla cronologia niente Annulla.
   // Invio = invia solo con puntatore fine (Maiusc+Invio = a capo); su touch Invio va a capo.
+  // Vocale (spike/vocale-flow, opzione F): a campo vuoto il tasto accanto è il microfono. Tenendolo premuto il campo
+  // diventa la riga di registrazione (pallino, tempo, onda, "scorri per annullare") e sopra il tasto compare il
+  // lucchetto: rilascio = invia, a sinistra = annulla, in su = mani libere (poi il tasto è "invia" e la ✕ annulla).
+  // In chat il vocale è una bolla con onda e durata, sotto la trascrizione arrivata con la risposta.
   import { onMount, onDestroy, tick } from 'svelte';
   import { t } from '../i18n/index.js';
   import { reducedMotion } from '../lib/focus.js';
@@ -25,6 +29,7 @@
   import WeekCard from '../components/flow/WeekCard.svelte';
   import { dayParts } from '../components/flow/day.js';
   import FlowIcon from '../components/flow/FlowIcon.svelte';
+  import { voice, voiceSupported, startVoice, cancelVoice, stopVoice, setVoiceLocked } from '../lib/flow-voice.js';
 
   const SUGG = ['flow.sugg1', 'flow.sugg2', 'flow.sugg3'];
   const UNDO_MS = 5000;
@@ -181,9 +186,69 @@
     send();
   }
   function retry() {
+    const a = $flow.error && $flow.error.audio;
+    if (a && !text.trim()) { clearFlowError(); P.near = true; sendFlow('', { audio: a }); return; }
     const v = retryText(text);
     clearFlowError();
     send(v);
+  }
+
+  // ── vocale (microfono nel campo)
+  const canVoice = voiceSupported();
+  const VZ = 70;                      // px: a sinistra = annulla, in su = lucchetto
+  let vp = null;                      // { id, x, y }
+  let vzone = $state(null);           // 'cancel' | 'lock' | null
+  let vlocked = $state(false);
+  const vrec = $derived($voice.phase !== 'idle');
+  const showMic = $derived(canVoice && !text.trim());
+  const p2v = n => String(n).padStart(2, '0');
+  const vtime = ms => `${Math.floor(ms / 60000)}:${p2v(Math.floor(ms / 1000) % 60)}`;
+  function vEnd() { vp = null; vzone = null; vlocked = false; setVoiceLocked(false); }
+  async function vSend() {
+    vEnd();
+    const a = await stopVoice();
+    if (!a) return;
+    if (a.short) { note = t('flow.voice.short'); return; }
+    P.near = true;
+    await sendFlow('', { audio: a });
+  }
+  function vDiscard() { cancelVoice(); vEnd(); }
+  async function micDown(e) {
+    if (e.button > 0 || !e.isPrimary || !signedIn || $flow.sending) return;
+    if (vlocked) return;                // a mani libere il tasto è "invia": basta il click
+    e.preventDefault();
+    note = '';
+    vp = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    const t0 = Date.now();
+    const r = await startVoice({ onMax: () => { note = t('flow.voice.max'); vSend(); } });
+    if (r === 'rec') return;
+    vEnd();
+    if (r === 'cancelled') note = t(Date.now() - t0 > 600 ? 'flow.voice.ready' : 'flow.voice.short');
+    else note = t('flow.voice.' + (r === 'denied' ? 'denied' : r === 'unsupported' ? 'unsupported' : 'error'));
+  }
+  function micMove(e) {
+    if (!vp || e.pointerId !== vp.id) return;
+    const dx = e.clientX - vp.x, dy = e.clientY - vp.y;
+    vzone = dx < -VZ ? 'cancel' : dy < -VZ ? 'lock' : null;
+  }
+  function micUp(e) {
+    if (!vp || e.pointerId !== vp.id) return;
+    const z = vzone;
+    vp = null; vzone = null;
+    if (z === 'cancel') vDiscard();
+    else if (z === 'lock' && $voice.phase === 'rec') { vlocked = true; setVoiceLocked(true); }
+    else if ($voice.phase === 'rec') vSend();
+    else vDiscard();
+  }
+  function micCancel() { if (vp) { vp = null; if (!vlocked) vDiscard(); } }
+  function micClick(e) { e.preventDefault(); if (vlocked) vSend(); }
+  onDestroy(() => { if ($voice.phase !== 'idle') cancelVoice(); });
+  // onda finta ma stabile per le bolle vocali della cronologia (l'audio non si salva)
+  function bars(seed, n = 26) {
+    let h = 0;
+    for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return Array.from({ length: n }, (_, i) => { h = (h * 1103515245 + 12345) >>> 0; return 0.25 + ((h >>> 16) % 100) / 133 * (0.6 + 0.4 * Math.sin(i / 3)); });
   }
 
   // ── nuova conversazione: nessuna conferma, la vecchia resta salvata (senza SQL 09 l'avviso arriva da $flow.inline)
@@ -236,7 +301,13 @@
     {/if}
 
     {#each $flow.msgs as m, i (m.id ?? 'n' + i)}
-      {#if m.ruolo === 'utente'}
+      {#if m.ruolo === 'utente' && m.vocale != null}
+        <div class="um vm selectable" use:pop={false}>
+          <span class="sr-only">{t('flow.you')} · {t('flow.voice.sent')}: </span>
+          <span class="vw" aria-hidden="true"><span class="vmic"><FlowIcon name="mic" size={15} /></span>{#each bars(m.id ?? m.created_at) as b, k (k)}<i style:height="{Math.round(b * 100)}%"></i>{/each}<em>{vtime(m.vocale)}</em></span>
+          {#if m.testo && m.testo !== '🎤'}<span class="vt">{m.testo}</span>{/if}
+        </div>
+      {:else if m.ruolo === 'utente'}
         <div class="um selectable" use:pop={m.testo === P.lastSent}><span class="sr-only">{t('flow.you')}: </span>{m.testo}</div>
       {:else}
         <div class="am" use:pop={false}>
@@ -272,7 +343,13 @@
       {/if}
     {/each}
 
-    {#if $flow.pending}
+    {#if $flow.pending && $flow.pending.vocale != null}
+      <div class="um vm" use:pop={false}>
+        <span class="sr-only">{t('flow.you')} · {t('flow.voice.sent')}</span>
+        <span class="vw" aria-hidden="true"><span class="vmic"><FlowIcon name="mic" size={15} /></span>{#each bars('pending' + $flow.pending.vocale) as b, k (k)}<i style:height="{Math.round(b * 100)}%"></i>{/each}<em>{vtime($flow.pending.vocale)}</em></span>
+      </div>
+      <div class="thk" role="status" use:pop={false}><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{t('flow.thinking')}</div>
+    {:else if $flow.pending}
       <div class="um selectable" use:pop={false}><span class="sr-only">{t('flow.you')}: </span>{$flow.pending.testo}</div>
       <div class="thk" role="status" use:pop={false}><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>{t('flow.thinking')}</div>
     {/if}
@@ -298,13 +375,45 @@
     <p class="inline" role="status">{inlineText}</p>
   {/if}
 
-  <form class="comp" {onsubmit}>
-    <div class="field">
+  <form class="comp" class:vrec {onsubmit}>
+    {#if vrec}
+      <div class="field vrow" class:cancel={vzone === 'cancel'} role="status" aria-live="polite">
+        {#if vlocked}
+          <button class="vx" type="button" aria-label={t('flow.voice.cancel')} onclick={vDiscard}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        {/if}
+        <span class="vdot" aria-hidden="true"></span>
+        <span class="vtm">{vtime($voice.ms)}</span>
+        <span class="sr-only">{t('flow.voice.rec')}</span>
+        <span class="vlive" aria-hidden="true">{#each $voice.peaks as b, k (k)}<i style:height="{Math.round(12 + Math.min(1, b) * 88)}%"></i>{/each}</span>
+        {#if !vlocked}<span class="vsl" aria-hidden="true">‹ {t('flow.voice.slide')}</span>{/if}
+      </div>
+    {/if}
+    <div class="field" hidden={vrec}>
       <textarea bind:this={ta} bind:value={text} rows="1" maxlength={COACH_TEXT_MAX + 200}
         placeholder={t('flow.placeholder')} aria-label={t('flow.inputLabel')} disabled={!signedIn}
         enterkeyhint={finePointer ? 'send' : 'enter'} autocomplete="off" onkeydown={onkey} {oninput}></textarea>
     </div>
-    <button class="send" type="submit" aria-label={t('flow.send')} disabled={!canSend}><FlowIcon name="send" size={22} /></button>
+    {#if showMic || vrec}
+      <span class="micw">
+        {#if vrec && !vlocked}
+          <span class="lockt" class:hot={vzone === 'lock'} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 7.6-1.7" /></svg>
+            <svg class="up" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6" /></svg>
+          </span>
+        {/if}
+        <button class="send mic" class:on={vrec && !vlocked} type="button" disabled={!signedIn || $flow.sending}
+          aria-label={vlocked ? t('flow.voice.sendNow') : t('flow.voice.mic')}
+          style:--lv={vrec ? Math.min(1, $voice.level) : 0}
+          onpointerdown={micDown} onpointermove={micMove} onpointerup={micUp} onpointercancel={micCancel} onclick={micClick}
+          oncontextmenu={e => e.preventDefault()}>
+          <FlowIcon name={vlocked ? 'send' : 'mic'} size={22} />
+        </button>
+      </span>
+    {:else}
+      <button class="send" type="submit" aria-label={t('flow.send')} disabled={!canSend}><FlowIcon name="send" size={22} /></button>
+    {/if}
   </form>
 </div>
 
@@ -443,5 +552,41 @@
   }
   .send:active:not(:disabled) { transform: scale(.92); }
   .send:disabled { opacity: .4; box-shadow: none; cursor: default; }
+
+  /* vocale: microfono (tieni premuto), riga di registrazione al posto del campo, lucchetto sopra il tasto */
+  .micw { position: relative; flex: none; }
+  .mic { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; z-index: 2; }
+  .mic.on { transform: scale(1.5); box-shadow: 0 0 0 calc(6px + var(--lv) * 18px) color-mix(in srgb, var(--acc) 22%, transparent), 0 10px 24px color-mix(in srgb, var(--acc) 40%, transparent); transition: transform .25s cubic-bezier(.34, 1.45, .5, 1), box-shadow .1s linear; }
+  .lockt {
+    position: absolute; left: 50%; bottom: 74px; width: 40px; margin-left: -20px; padding: 10px 0 8px; border-radius: 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink2);
+    background: var(--paper); box-shadow: 0 6px 18px rgba(90, 45, 20, .14), inset 0 0 0 1px var(--line);
+    animation: lk-in .3s cubic-bezier(.34, 1.45, .5, 1) both; transition: transform .2s, background .2s, color .2s;
+  }
+  .lockt .up { animation: lk-up 1.2s ease-in-out infinite; }
+  .lockt.hot { transform: translateY(-10px) scale(1.12); background: var(--acc); color: var(--on-acc); }
+  @keyframes lk-in { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes lk-up { 50% { transform: translateY(-3px); opacity: .5; } }
+  .vrow { gap: 10px; padding: 0 16px; overflow: hidden; }
+  .vrow.cancel { box-shadow: inset 0 0 0 1.5px rgba(229, 72, 77, .5); }
+  .vdot { width: 9px; height: 9px; border-radius: 50%; background: #e5484d; flex: none; animation: vblink 1.1s ease-in-out infinite; }
+  @keyframes vblink { 50% { opacity: .25; } }
+  .vtm { font: 500 15px var(--mono); color: var(--ink); flex: none; min-width: 38px; }
+  .vlive { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
+  .vlive i { width: 3px; flex: none; border-radius: 2px; background: var(--acc); opacity: .75; }
+  .vsl { flex: none; font: 500 13px var(--sans); color: var(--ink3); white-space: nowrap; }
+  .vrow.cancel .vsl { color: #e5484d; }
+  .vx { width: 36px; height: 36px; margin-left: -8px; border: 0; border-radius: 50%; background: none; color: var(--ink2); display: grid; place-items: center; flex: none; }
+
+  /* bolla del vocale: onda + durata, sotto la trascrizione */
+  .vm { display: flex; flex-direction: column; gap: 6px; min-width: 210px; }
+  .vw { display: flex; align-items: center; gap: 2px; height: 26px; }
+  .vw i { width: 3px; border-radius: 2px; background: var(--acc); opacity: .8; flex: none; }
+  .vw em { margin-left: 8px; font: 500 13px var(--mono); font-style: normal; color: var(--ink2); }
+  .vmic { width: 26px; height: 26px; border-radius: 50%; background: var(--acc); color: var(--on-acc); display: grid; place-items: center; margin-right: 6px; flex: none; }
+  .vt { font: 400 15px/1.4 var(--sans); color: var(--ink2); }
+  @media (prefers-reduced-motion: reduce) {
+    .vdot, .lockt, .lockt .up { animation: none; }
+  }
 
 </style>
