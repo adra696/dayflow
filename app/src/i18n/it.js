@@ -2,6 +2,7 @@ import calendario from './it-calendario.js';
 
 // Catalogo italiano. Oggetti annidati; '{nome}' = parametro; { one, other } = plurale (params.count).
 import impostazioni from './it-impostazioni.js';
+import sera from './it-sera.js';
 import itOggi from './it-oggi.js';
 import itFlow from './it-flow.js';
 import allenamento from './it-allenamento.js';
@@ -10,6 +11,7 @@ import discover from './it-discover.js';
 
 export default {
   ...itOggi,
+  ...sera,
   ...calendario,
   ...itFlow,
   ...allenamento,

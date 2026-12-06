@@ -2,6 +2,7 @@ import calendario from './en-calendario.js';
 
 // English catalog. Nested objects; '{name}' = parameter; { one, other } = plural (params.count).
 import impostazioni from './en-impostazioni.js';
+import sera from './en-sera.js';
 import itOggi from './en-oggi.js';
 import itFlow from './en-flow.js';
 import allenamento from './en-allenamento.js';
@@ -10,6 +11,7 @@ import discover from './en-discover.js';
 
 export default {
   ...itOggi,
+  ...sera,
   ...calendario,
   ...itFlow,
   ...allenamento,

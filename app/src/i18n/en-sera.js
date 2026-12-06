@@ -1,0 +1,32 @@
+// Evening recap strings (sera.* keys): card in Today and the #/sera screen.
+export default {
+  sera: {
+    title: 'How did it go',
+    back: 'Back to Today',
+    cardKicker: 'Your day',
+    cardOpen: 'Open the recap',
+    nDone: { one: 'done', other: 'done' },
+    nHabits: 'habits',
+    nOpen: { one: 'open', other: 'open' },
+    pct: '{pct}%',
+    tone: {
+      rest: 'A slow day. It happens, and that\'s fine: tomorrow starts fresh.',
+      some: { one: 'You got one thing done. It counts.', other: 'You got {count} things done.' },
+      all: 'All done. Enjoy your evening.',
+    },
+    doneTitle: 'Done today',
+    doneMore: { one: '+ one more', other: '+ {count} more' },
+    doneLess: 'Show less',
+    openTitle: 'Still open',
+    openHint: 'Pick what to bring to tomorrow. The rest can wait.',
+    toTomorrow: 'Tomorrow',
+    inTomorrow: 'In tomorrow',
+    toTomorrowA11y: 'Bring “{t}” to tomorrow',
+    full: 'Tomorrow is already full',
+    habitsOpen: 'Habits: tomorrow starts fresh.',
+    noteLabel: 'One line about your day',
+    notePh: 'Optional. Goes into the day\'s notes.',
+    tomorrow: 'Plan tomorrow',
+    empty: 'Nothing was planned today. Well-earned rest.',
+  },
+};

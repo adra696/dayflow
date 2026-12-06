@@ -1,0 +1,32 @@
+// Testi del recap della sera (chiavi sera.*): card in Oggi e schermata #/sera.
+export default {
+  sera: {
+    title: "Com'è andata",
+    back: 'Torna a Oggi',
+    cardKicker: 'La tua giornata',
+    cardOpen: 'Apri il recap',
+    nDone: { one: 'fatta', other: 'fatte' },
+    nHabits: 'abitudini',
+    nOpen: { one: 'aperta', other: 'aperte' },
+    pct: '{pct}%',
+    tone: {
+      rest: 'Giornata lenta. Capita, e va bene così: domani si riparte da zero.',
+      some: { one: 'Hai portato a casa una cosa. Conta.', other: 'Hai portato a casa {count} cose.' },
+      all: 'Tutto fatto. Goditi la serata.',
+    },
+    doneTitle: 'Fatto oggi',
+    doneMore: { one: '+ un\'altra', other: '+ altre {count}' },
+    doneLess: 'Mostra meno',
+    openTitle: 'Ancora aperto',
+    openHint: 'Scegli tu cosa portare a domani. Il resto può aspettare.',
+    toTomorrow: 'Domani',
+    inTomorrow: 'In domani',
+    toTomorrowA11y: 'Porta «{t}» a domani',
+    full: 'Domani è già pieno',
+    habitsOpen: 'Abitudini: domani si riparte da zero.',
+    noteLabel: 'Una riga sulla giornata',
+    notePh: 'Facoltativa. Finisce nelle note del giorno.',
+    tomorrow: 'Prepara domani',
+    empty: 'Oggi non c\'era niente in programma. Riposo meritato.',
+  },
+};
