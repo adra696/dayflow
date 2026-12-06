@@ -16,11 +16,15 @@
 // loadFeed()                (ri)carica il pool e prende le prime FEED_FIRST_N card
 // loadMore(topicId?)        altre card in coda (mode 'more' se il pool è quasi finito)
 // selectTopic(id)           chip: 'all' | id | 'saved'
-// addTopic(label, emoji), removeTopic(id), topicsOf()
+// addTopic(label, emoji, extra?), removeTopic(id), topicsOf(), updateTopic(id, fields) → bool, topicFromPhrase(frase) → Promise<{ ok, draft? | error? }>
 // voteCard(id, 'up'|'down') → 'up'|'down'|'' (voto attuale)   dismissCard(id) → undo() | null   postponeCard(id) → 'added'|'removed'|'queued'
 // toggleSaved(id) → bool    toggleFollow(id) → Promise<'on'|'off'|'err'>   isFollowed(id)
 // trackView(id, visible), endAllViews(), initDiscoverEvents() → cleanup   logEvent(card, kind, dwell?)
 // openArticle(id), closeArticle(), askArticle(text), toggleListen(id)
+// Impostazioni → Discover: feedSettingsView() → { area, profile, profileAt, profileManual, resetAt, prefs }, setArea(area) → bool,
+// removePref(list, v), unfollowStory(followId) → Promise<'ok'|'err'>, resetTastes() ("Ricomincia da zero": profilo,
+// più/meno, voti e interessi locali; resetAt → loadPool e il cloud ignorano gli eventi precedenti), saveProfile(text),
+// regenProfile() / listModels() → Promise<{ ok, error? | models? }>, setModel(id) → bool, poolStats(), clearViewed().
 // Il resto sono funzioni pure o interne esportate per i test.
 import { writable } from 'svelte/store';
 import { sb, SUPA_URL, SUPA_KEY, curUser } from '@legacy/state.js';
@@ -205,7 +209,7 @@ async function loadPool() {
     const items = cols => sb.from('feed_items').select(cols).eq('user_id', uid).gte('created_at', new Date(now - POOL_HOURS * 3600000).toISOString()).order('created_at', { ascending: false }).limit(400);
     let [it, ev] = await Promise.all([
       items(D.noFollowCol ? ITEM_COLS : ITEM_COLS_P4),
-      sb.from('feed_events').select('item_id,topic_id,kind').eq('user_id', uid).gte('created_at', new Date(now - EV_DAYS * 86400000).toISOString()).order('created_at', { ascending: false }).limit(5000),
+      sb.from('feed_events').select('item_id,topic_id,kind,created_at').eq('user_id', uid).gte('created_at', new Date(now - EV_DAYS * 86400000).toISOString()).order('created_at', { ascending: false }).limit(5000),
       syncSettings().catch(() => false), // preferenze aggiornate prima di ordinare (se il cloud non risponde: copia locale)
     ]);
     // SQL 04 non ancora eseguito: niente colonna follow_id
@@ -223,7 +227,9 @@ async function loadPool() {
     D.negIds = neg;
     D.oldPool = null;
     D.pool = (it.data || []).map(rowToCard);
-    D.weights = topicWeights(evQ().slice().reverse().concat(events), st.topics.map(x => x.id));
+    // dopo "Ricomincia da zero" (feed_settings.resetAt) i pesi degli argomenti ripartono: contano solo gli eventi nuovi
+    const resetAt = (setStore().s || {}).resetAt;
+    D.weights = topicWeights(eventsSince(evQ().slice().reverse().concat(events), resetAt), st.topics.map(x => x.id));
   })();
   D.poolLoading = run;
   try { await run; } finally { if (D.poolLoading === run) D.poolLoading = null; }
@@ -403,7 +409,8 @@ async function loadTopicsCloud() {
     if (list.length) { lsSet(TOPICS_LS, list); patch({ topics: list, topic: list.some(x => x.id === st.topic) || st.topic === 'all' || st.topic === 'saved' ? st.topic : 'all' }); }
   } else if (Array.isArray(lsGet(TOPICS_LS, null))) saveTopics(st.topics); // il profilo non li ha: la funzione deve conoscerli
 }
-function addTopic(label, emoji) {
+// extra: campi avanzati facoltativi { focus, exclude, area, level } (es. bozza di topicFromPhrase), salvati insieme
+function addTopic(label, emoji, extra = {}) {
   const lbl = String(label || '').trim().slice(0, 24);
   if (!lbl) return { ok: false, error: 'empty' };
   if (st.topics.length >= TOPICS_MAX) return { ok: false, error: 'max' };
@@ -411,7 +418,7 @@ function addTopic(label, emoji) {
   if (st.topics.some(x => x.id === id)) id += '-' + Math.random().toString(36).slice(2, 5);
   const used = new Set(st.topics.map(x => x.color));
   const color = PALETTE.find(c => !used.has(c)) || PALETTE[st.topics.length % PALETTE.length];
-  const list = st.topics.concat(normalizeTopic({ id, label: lbl, emoji: emoji || '✦', color }));
+  const list = st.topics.concat(normalizeTopic({ ...extra, id, label: lbl, emoji: emoji || '✦', color }));
   const saved = saveTopics(list);
   // nuovo argomento: la funzione prepara subito qualche notizia (dopo che il profilo è salvato, perché legge feed_topics)
   if (cloudOn()) Promise.resolve(saved).then(() => requestCloudMore(id)).catch(() => { });
@@ -426,6 +433,38 @@ function removeTopic(id) {
   return true;
 }
 const topicOf = id => st.topics.find(x => x.id === id) || { id, label: id, emoji: '✦', level: 'divulgativo' };
+// argomenti avanzati (solo modalità sviluppatore): nome, emoji, focus, esclusioni, zona propria (null = quella generale), livello
+function updateTopic(id, fields) {
+  const i = st.topics.findIndex(x => x.id === id);
+  if (i < 0) return false;
+  const f = fields || {};
+  const cur = st.topics[i];
+  const next = normalizeTopic({ ...cur, ...f, id: cur.id, color: cur.color, label: String(f.label ?? cur.label).trim() || cur.label }, i);
+  saveTopics(st.topics.map((x, k) => (k === i ? next : x)));
+  return true;
+}
+// "Crea da una frase" (come createFeedTopicFromPhrase della vecchia app): Gemini trasforma la frase in una bozza di argomento
+async function topicFromPhrase(phrase) {
+  const p = String(phrase || '').trim().slice(0, 300);
+  if (!p) return { ok: false, error: { key: 'discover.set.phraseEmpty', params: {} } };
+  if (st.topics.length >= TOPICS_MAX) return { ok: false, error: { key: 'discover.topicsMax', params: {} } };
+  const schema = {
+    type: 'OBJECT',
+    properties: { label: { type: 'STRING' }, emoji: { type: 'STRING' }, focus: { type: 'STRING' }, exclude: { type: 'STRING' }, level: { type: 'STRING', enum: ['divulgativo', 'tecnico'] } },
+    required: ['label', 'emoji', 'focus', 'exclude', 'level'],
+  };
+  const prompt = `Un utente di un'app di notizie descrive con una frase un argomento da seguire:\n"${p}"\n\nTrasformala in un argomento del feed:\n- "label": nome breve in italiano, 1-3 parole, massimo 24 caratteri.\n- "emoji": una sola emoji adatta.\n- "focus": cosa privilegiare, in una frase in italiano (massimo 250 caratteri).\n- "exclude": cosa escludere se l'utente lo dice, altrimenti "".\n- "level": "tecnico" se chiede dettagli per addetti ai lavori, altrimenti "divulgativo".`;
+  try {
+    const gc = { temperature: 0.3, responseMimeType: 'application/json', responseSchema: schema };
+    const tc = thinkingConfig(); if (tc) gc.thinkingConfig = tc;
+    const text = await geminiRequest({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: gc });
+    let out = null; try { out = JSON.parse(text); } catch { /* sotto */ }
+    if (!out || !String(out.label || '').trim()) throw Object.assign(new Error('parse'), { code: 'parse' });
+    return { ok: true, draft: normalizeTopic({ id: '__draft', label: out.label, emoji: out.emoji, focus: out.focus, exclude: out.exclude, level: out.level, area: null }, st.topics.length) };
+  } catch (e) {
+    return { ok: false, error: discError(e) };
+  }
+}
 
 // ── Interessi impliciti (dayflow_feed_prefs) ──
 function recordPref(card, kind) {
@@ -695,6 +734,118 @@ async function toggleFollow(id) {
   if (error || !data) return 'err';
   patch({ follows: [data, ...st.follows] });
   return 'on';
+}
+
+// ── Impostazioni → Discover (screens/impostazioni/PageDiscover.svelte) ──
+const PROFILE_MAX = 1500;
+// chiamate delle impostazioni: se il cloud non risponde finiscono con un errore di rete (niente pulsante "in corso" per sempre)
+const SET_TIMEOUT_MS = 30000;
+function withTimeout(p, ms = SET_TIMEOUT_MS) {
+  let tm;
+  const late = new Promise((_, rej) => { tm = setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'network' })), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(tm));
+}
+const isPastIso = v => { const t = Date.parse(v); return !isNaN(t) && t <= Date.now(); };
+// eventi (con created_at) dopo resetAt; resetAt assente, non valido o nel futuro → tutti
+function eventsSince(events, resetAt) {
+  if (!resetAt || !isPastIso(resetAt)) return events;
+  const t = Date.parse(resetAt);
+  return events.filter(e => { const c = Date.parse(e && e.created_at); return isNaN(c) || c >= t; });
+}
+function feedSettingsView() {
+  const s = setStore().s || {};
+  return {
+    area: AREAS.includes(s.area) ? s.area : 'misto',
+    profile: typeof s.profile === 'string' ? s.profile : '',
+    profileAt: typeof s.profileAt === 'string' ? s.profileAt : '',
+    profileManual: s.profileManual === true,
+    resetAt: typeof s.resetAt === 'string' ? s.resetAt : '',
+    prefs: feedPrefs(),
+  };
+}
+function setArea(area) {
+  if (!AREAS.includes(area)) return false;
+  changeSettings([{ k: 'area', v: area }]);
+  return true;
+}
+function removePref(list, v) {
+  if (!['moreSub', 'lessSub', 'blockedSources'].includes(list) || !String(v || '').trim()) return;
+  changeSettings([{ list, del: v }]);
+}
+async function unfollowStory(followId, { timeoutMs } = {}) {
+  if (!cloudOn()) return 'err';
+  const uid = curUser.id;
+  let error;
+  try { ({ error } = await withTimeout(Promise.resolve(sb.from('feed_follows').update({ active: false }).eq('id', followId)), timeoutMs)); } catch (e) { error = e; }
+  if (!sameUser(uid) || error) return 'err';
+  patch({ follows: st.follows.filter(x => x.id !== followId) });
+  return 'ok';
+}
+// "Ricomincia da zero": profilo e più/meno svuotati, voti e interessi locali tolti, eventi vecchi ignorati (resetAt).
+// Restano le fonti bloccate e le storie seguite.
+function resetTastes() {
+  const p = feedPrefs();
+  changeSettings([
+    { k: 'profile', v: '' }, { k: 'profileManual', v: false }, { k: 'profileAt', v: '' },
+    { k: 'resetAt', v: new Date().toISOString() },
+    ...p.moreSub.map(v => ({ list: 'moreSub', del: v })), ...p.lessSub.map(v => ({ list: 'lessSub', del: v })),
+  ]);
+  try { localStorage.removeItem(PREFS_LS); localStorage.removeItem(VOTES_LS); } catch { /* ignorato */ }
+  patch({ votes: {} });
+}
+function saveProfile(text) {
+  const v = String(text || '').trim().slice(0, PROFILE_MAX);
+  changeSettings([{ k: 'profile', v }, { k: 'profileManual', v: !!v }, { k: 'profileAt', v: new Date().toISOString() }]);
+}
+async function regenProfile({ timeoutMs } = {}) {
+  if (!cloudOn()) return { ok: false, error: { key: 'discover.err.auth', params: {} } };
+  const uid = curUser.id;
+  try {
+    const res = await withTimeout(fnFetch({ mode: 'profile' }), timeoutMs);
+    if (res.status === 422) {
+      let j = null; try { j = await res.json(); } catch { /* corpo non JSON */ }
+      return { ok: false, error: { key: 'discover.set.fewSignals', params: { signals: Number(j?.signals) || 0 } } };
+    }
+    if (!res.ok) throw await httpError(res);
+    let j = null; try { j = await res.json(); } catch { /* corpo non JSON */ }
+    if (!j || typeof j.profile !== 'string') throw Object.assign(new Error('parse'), { code: 'parse' });
+    if (!sameUser(uid)) return { ok: false, error: discError(null) };
+    // la funzione ha già scritto feed_settings: aggiorno solo la copia locale e tolgo le ops in coda sul profilo
+    const s = setStore();
+    s.s = { ...s.s, profile: j.profile, profileAt: j.profileAt || new Date().toISOString(), profileManual: false };
+    s.ops = s.ops.filter(op => !(op && ['profile', 'profileAt', 'profileManual'].includes(op.k)));
+    saveSetStore();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: discError(e) };
+  }
+}
+async function listModels({ timeoutMs } = {}) {
+  try {
+    const res = await withTimeout(fnFetch({ mode: 'models' }), timeoutMs);
+    if (!res.ok) throw await httpError(res);
+    const j = await res.json().catch(() => null);
+    const models = (Array.isArray(j?.models) ? j.models : [])
+      .filter(m => m && typeof m.name === 'string' && (!Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent')))
+      .map(m => ({ id: m.name.replace(/^models\//, ''), label: String(m.displayName || '') }))
+      .filter(m => m.id.startsWith('gemini') && GEMINI_MODEL_RE.test(m.id));
+    return { ok: true, models };
+  } catch (e) {
+    return { ok: false, error: discError(e) };
+  }
+}
+function setModel(id) {
+  const v = String(id || '').trim();
+  if (!GEMINI_MODEL_RE.test(v)) return false;
+  try { localStorage.setItem(MODEL_LS, v); } catch { return false; }
+  return true;
+}
+function poolStats() {
+  return { pool: (D.pool || []).length, left: D.pool ? poolLeft(null).length : 0, queued: evQ().length };
+}
+function clearViewed() {
+  try { localStorage.removeItem(VIEWED_LS); } catch { /* ignorato */ }
+  D.viewedIds = null;
 }
 
 // ── Gemini (solo proxy della Edge Function) ──
@@ -1032,6 +1183,9 @@ export {
   openArticle, closeArticle, retryArticle, regenArticle, subLabel, isLessSub, toggleLessSub, mainSource, isSourceBlocked, toggleBlockSource, askArticle, toggleListen, ttsSupported, feedCardSources,
   // interni esportati per i test
   rowToCard, normalizeTopic, parseArticleText, articleFromBlocks, applyFeedSettingsOps, createSSEParser, ttsArticleParts, bestVoice,
-  discError, feedModel, thinkingConfig, userChanged, syncSettings, requestCloudMore, loadPool,
+  discError, feedModel, thinkingConfig, userChanged, syncSettings, requestCloudMore, loadPool, eventsSince,
+  // Impostazioni → Discover
+  feedSettingsView, setArea, removePref, unfollowStory, resetTastes, saveProfile, regenProfile, listModels, setModel,
+  poolStats, clearViewed, loadFollows, GEMINI_DEFAULT_MODEL, updateTopic, topicFromPhrase, AREAS,
   FEED_FIRST_N, EVQ_LS, VOTES_LS, SAVED_LS, TOPICS_LS, SET_LS, VIEWED_LS, PREFS_LS, MODEL_LS,
 };

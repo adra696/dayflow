@@ -1,7 +1,7 @@
 // Test di src/lib/features.js (interruttori dei moduli).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEATURE_IDS, FEATURES, parseFeaturesOff, computeFeatures, isOn, routeEnabled } from '../src/lib/features.js';
+import { FEATURE_IDS, FEATURES, parseFeaturesOff, computeFeatures, isOn, routeEnabled, parseDevTools, DEV_TOOLS } from '../src/lib/features.js';
 
 test('parseFeaturesOff: elenco con virgole, spazi e maiuscole; sconosciuti e doppioni ignorati', () => {
   assert.deepEqual(parseFeaturesOff('allenamenti, Discover ,xyz,discover'), ['allenamenti', 'discover']);
@@ -21,4 +21,14 @@ test('in Node (niente import.meta.env) tutti i moduli sono accesi e le rotte ci 
   FEATURE_IDS.forEach(id => assert.equal(isOn(id), true));
   assert.equal(Object.isFrozen(FEATURES), true);
   for (const r of ['oggi', 'pianifica', 'discover', 'calendario', 'allenamento', 'flow', 'impostazioni']) assert.equal(routeEnabled(r), true);
+});
+
+test('parseDevTools: acceso di default, spento solo con 0/false/off; in Node DEV_TOOLS è acceso', () => {
+  assert.equal(parseDevTools(undefined), true);
+  assert.equal(parseDevTools(''), true);
+  assert.equal(parseDevTools('1'), true);
+  assert.equal(parseDevTools(' OFF '), false);
+  assert.equal(parseDevTools('0'), false);
+  assert.equal(parseDevTools('false'), false);
+  assert.equal(DEV_TOOLS, true);
 });

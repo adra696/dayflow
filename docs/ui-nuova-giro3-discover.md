@@ -11,7 +11,7 @@ Schermata `#/discover` (`app/src/screens/Discover.svelte`, `screens/discover/Art
 - `copie`/`Rimandate` e ricaricamento: dopo 30 minuti fuori dalla schermata il feed si ricarica al rientro; le card già viste non tornano.
 
 ## Cosa manca (rispetto alla vecchia app)
-- Impostazioni Discover: area generale, profilo dei gusti (testo + "Rigenera"), liste preferenze con ×, elenco delle storie seguite con "Smetti di seguire", modello AI e chiave, cache/storico, argomenti avanzati (focus, esclusioni, area, livello; "Crea da una frase"). Il foglio argomenti fa solo elenco / aggiungi / togli.
+- ~~Impostazioni Discover~~: fatte il 6 dic 2026 in Impostazioni → Discover (per tutti: zona, storie seguite, fonti nascoste, profilo in lettura, "Ricomincia da zero"; solo versione sviluppatore: profilo modificabile + Rigenera, liste Di più / Di meno, modello, numeri del pool, argomenti avanzati e "Crea da una frase"). Restano fuori la chiave Gemini locale e la cache/storico della vecchia app.
 - Voce cloud di Ascolta (Google TTS) e sue impostazioni; condividi (`navigator.share`); pull-to-refresh; "Blocca fonte" dal 👎; ordinamento "saved" per `savedAt` solo implicito (ultimo salvato prima).
 - Nessuna prova nel browser (richiesto: niente browser): provare con `npm run dev:mock` (il mock di root ha già 8 `feed_items`, proxy in streaming e `mode: 'more'` vuoto; per provare il "more" servirebbero righe in `items` della risposta).
 

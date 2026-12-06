@@ -5,6 +5,7 @@
 // - `--mode mock` (npm run dev:mock, solo dev server): '@supabase/supabase-js' diventa il mock di root
 //   (_mock-supabase.js, non in git), così l'app gira senza login né rete verso Supabase. Mai nel build.
 // - `--mode planner` (npm run build:planner): VITE_FEATURES_OFF=allenamenti,discover,flow (vedi src/lib/features.js).
+// - `--mode tester` (npm run build:tester): VITE_DEV_TOOLS=0, versione da distribuire senza opzioni da sviluppatore.
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -68,10 +69,13 @@ function mockSupabase() {
 
 export default defineConfig(({ mode }) => {
   if (mode === 'planner' && !process.env.VITE_FEATURES_OFF) process.env.VITE_FEATURES_OFF = 'allenamenti,discover,flow';
+  if (mode === 'tester' && !process.env.VITE_DEV_TOOLS) process.env.VITE_DEV_TOOLS = '0';
+  // costante letterale nel bundle: con false Rollup toglie del tutto i blocchi {#if DEV_TOOLS} (vedi src/lib/features.js)
+  const devTools = !['0', 'false', 'off'].includes(String(process.env.VITE_DEV_TOOLS ?? '').trim().toLowerCase());
   const mock = mode === 'mock';
   return {
     base,
-    define: { __BUILD__: JSON.stringify(buildId()) },
+    define: { __BUILD__: JSON.stringify(buildId()), __DEV_TOOLS__: JSON.stringify(devTools) },
     resolve: {
       alias: { '@legacy': resolve(root, 'js') },
     },

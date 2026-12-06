@@ -8,6 +8,7 @@
     "dev:mock": "vite --mode mock",
     "build": "vite build",
     "build:planner": "vite build --mode planner",
+    "build:tester": "vite build --mode tester",
     "preview": "vite preview",
     "test": "node --import ./test/register.js --test test/*.test.js"
   },

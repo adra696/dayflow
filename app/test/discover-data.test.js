@@ -142,6 +142,14 @@ test('createSSEParser: chunk spezzati a metà riga; thinkingConfig; ttsArticlePa
   assert.equal(D.bestVoice([{ name: 'Eddy', lang: 'it-IT', voiceURI: 'e' }, { name: 'Alice', lang: 'it-IT', voiceURI: 'a' }, { name: 'Zed', lang: 'en-US', voiceURI: 'z' }]).name, 'Alice');
 });
 
+test('eventsSince: resetAt vuoto, non valido o futuro → tutti; valido → solo i successivi', () => {
+  const ev = [{ id: 1, created_at: hAgo(48) }, { id: 2, created_at: hAgo(2) }];
+  assert.equal(D.eventsSince(ev, '').length, 2);
+  assert.equal(D.eventsSince(ev, 'boh').length, 2);
+  assert.equal(D.eventsSince(ev, new Date(Date.now() + 86400000).toISOString()).length, 2);
+  assert.deepEqual(D.eventsSince(ev, hAgo(24)).map(e => e.id), [2]);
+});
+
 // ───────────────────────── con l'utente loggato ─────────────────────────
 test('prima dell\'accesso lo stato è "out" e niente parte', async () => {
   await bootData();
@@ -432,6 +440,140 @@ test('niente di nuovo o generazione fallita: ripropone notizie già viste e dei 
   DB.feed_items = [row('y1', 'tech', 'Di nuovo nuove', 1), row('y2', 'sport', 'Ancora nuove', 1), row('y3', 'scienza', 'Terza nuova', 1), row('y4', 'crypto', 'Quarta nuova', 1)];
   await D.loadFeed();
   assert.equal(get(D.disc).status, 'ready');
+});
+
+test('impostazioni: zona valida salvata, sconosciuta rifiutata; vista con default misto', async () => {
+  DB.profiles[0].feed_settings = {};
+  await D.syncSettings();
+  assert.equal(D.feedSettingsView().area, 'misto');
+  assert.equal(D.setArea('europa'), true);
+  assert.equal(D.feedSettingsView().area, 'europa');
+  assert.equal(D.setArea('marte'), false);
+  await until(() => DB.profiles[0].feed_settings.area === 'europa');
+  assert.equal(DB.profiles[0].feed_settings.area, 'europa');
+});
+
+test('impostazioni: profilo scritto a mano, vuoto torna automatico, lungo tagliato a 1500', async () => {
+  D.saveProfile('  Mi piace lo spazio  ');
+  let v = D.feedSettingsView();
+  assert.equal(v.profile, 'Mi piace lo spazio'); assert.equal(v.profileManual, true);
+  D.saveProfile('x'.repeat(2000));
+  assert.equal(D.feedSettingsView().profile.length, 1500);
+  D.saveProfile('');
+  v = D.feedSettingsView();
+  assert.equal(v.profile, ''); assert.equal(v.profileManual, false);
+  await D.syncSettings();
+});
+
+test('impostazioni: Rigenera → profilo locale aggiornato; 422 → pochi segnali con il numero', async () => {
+  reply = body => body.mode === 'profile' ? json(200, { profile: 'Spazio e IA.', profileAt: '2026-12-06T10:00:00.000Z' }) : defaultReply(body);
+  let r = await D.regenProfile();
+  assert.equal(r.ok, true);
+  assert.equal(D.feedSettingsView().profile, 'Spazio e IA.');
+  assert.equal(D.feedSettingsView().profileManual, false);
+  reply = body => body.mode === 'profile' ? json(422, { error: 'dayflow-few-signals', signals: 2 }) : defaultReply(body);
+  r = await D.regenProfile();
+  assert.equal(r.ok, false);
+  assert.equal(r.error.key, 'discover.set.fewSignals');
+  assert.equal(r.error.params.signals, 2);
+  reply = defaultReply;
+});
+
+test('impostazioni: cloud che non risponde → Rigenera ed elenco modelli finiscono con un errore (niente attesa infinita)', async () => {
+  reply = body => (body.mode === 'profile' || body.mode === 'models' ? new Promise(() => { }) : defaultReply(body));
+  const r = await D.regenProfile({ timeoutMs: 30 });
+  assert.equal(r.ok, false);
+  assert.equal(r.error.key, 'discover.err.network');
+  const m = await D.listModels({ timeoutMs: 30 });
+  assert.equal(m.ok, false);
+  assert.equal(m.error.key, 'discover.err.network');
+  reply = defaultReply;
+});
+
+test('impostazioni: Ricomincia da zero svuota profilo, più/meno, voti e interessi; restano fonti bloccate', async () => {
+  D.saveProfile('vecchio profilo');
+  await D.syncSettings();
+  DB.profiles[0].feed_settings = { ...DB.profiles[0].feed_settings, prefs: { moreSub: ['tech:ia'], lessSub: ['sport:calcio'], blockedSources: ['ilgiornale.it'] } };
+  await D.syncSettings();
+  localStorage.setItem(D.VOTES_LS, JSON.stringify({ x: { v: 'up', at: Date.now() } }));
+  localStorage.setItem(D.PREFS_LS, JSON.stringify([{ id: 'x' }]));
+  D.resetTastes();
+  const v = D.feedSettingsView();
+  assert.equal(v.profile, ''); assert.equal(v.profileManual, false);
+  assert.deepEqual(v.prefs.moreSub, []); assert.deepEqual(v.prefs.lessSub, []);
+  assert.deepEqual(v.prefs.blockedSources, ['ilgiornale.it']);
+  assert.ok(!isNaN(Date.parse(v.resetAt)));
+  assert.equal(localStorage.getItem(D.VOTES_LS), null);
+  assert.equal(localStorage.getItem(D.PREFS_LS), null);
+  assert.deepEqual(get(D.disc).votes, {});
+  await until(() => DB.profiles[0].feed_settings.resetAt);
+  assert.deepEqual(DB.profiles[0].feed_settings.prefs.moreSub, []);
+  D.removePref('blockedSources', 'ilgiornale.it');
+  assert.deepEqual(D.feedSettingsView().prefs.blockedSources, []);
+  await D.syncSettings();
+});
+
+test('impostazioni: smetti di seguire per id; errore → err e la storia resta', async () => {
+  DB.feed_follows = [{ id: 'fA', user_id: UID, item_id: 'zz', topic_id: 'tech', title: 'Storia A', created_at: hAgo(1), until: new Date(Date.now() + 86400000).toISOString(), updates: 0, active: true, checked_at: null }];
+  await D.loadFollows(true);
+  assert.equal(get(D.disc).follows.length, 1);
+  failTable = 'feed_follows';
+  assert.equal(await D.unfollowStory('fA'), 'err');
+  failTable = null;
+  assert.equal(get(D.disc).follows.length, 1);
+  assert.equal(await D.unfollowStory('fA'), 'ok');
+  assert.equal(get(D.disc).follows.length, 0);
+  assert.equal(DB.feed_follows[0].active, false);
+});
+
+test('impostazioni: modelli dal cloud (solo gemini che generano), modello valido salvato', async () => {
+  reply = body => body.mode === 'models' ? json(200, { models: [
+    { name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/text-embedding-004', displayName: 'Embedding', supportedGenerationMethods: ['embedContent'] },
+    { name: 'models/gemini-3-pro', displayName: 'Gemini 3 Pro', supportedGenerationMethods: ['generateContent'] },
+  ] }) : defaultReply(body);
+  const r = await D.listModels();
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.models.map(m => m.id), ['gemini-2.5-flash', 'gemini-3-pro']);
+  assert.equal(D.setModel('gemini-3-pro'), true);
+  assert.equal(localStorage.getItem(D.MODEL_LS), 'gemini-3-pro');
+  assert.equal(D.setModel('nome strano!'), false);
+  localStorage.removeItem(D.MODEL_LS);
+  reply = defaultReply;
+  const st = D.poolStats();
+  assert.equal(typeof st.pool, 'number'); assert.equal(typeof st.left, 'number'); assert.equal(typeof st.queued, 'number');
+  D.clearViewed();
+  assert.equal(localStorage.getItem(D.VIEWED_LS), null);
+});
+
+test('argomenti avanzati: updateTopic normalizza e salva; id sconosciuto → false', async () => {
+  const id = get(D.disc).topics[0].id;
+  assert.equal(D.updateTopic(id, { focus: '  chip   e IA ', area: 'europa', level: 'tecnico', exclude: 'gossip' }), true);
+  const tp = get(D.disc).topics.find(x => x.id === id);
+  assert.equal(tp.focus, 'chip e IA'); assert.equal(tp.area, 'europa'); assert.equal(tp.level, 'tecnico'); assert.equal(tp.exclude, 'gossip');
+  assert.equal(JSON.parse(localStorage.getItem(D.TOPICS_LS)).find(x => x.id === id).focus, 'chip e IA');
+  assert.equal(D.updateTopic(id, { area: 'marte' }), true);
+  assert.equal(get(D.disc).topics.find(x => x.id === id).area, null);
+  assert.equal(D.updateTopic('nessuno', { focus: 'x' }), false);
+});
+
+test('argomenti avanzati: crea da una frase → bozza dal JSON di Gemini; frase vuota rifiutata', async () => {
+  assert.equal((await D.topicFromPhrase('  ')).error.key, 'discover.set.phraseEmpty');
+  reply = body => body.mode === 'proxy'
+    ? json(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ label: 'Auto elettriche', emoji: '🔋', focus: 'Mercato europeo', exclude: 'gossip', level: 'tecnico' }) }] }, finishReason: 'STOP' }] })
+    : defaultReply(body);
+  const r = await D.topicFromPhrase('novità sulle auto elettriche in Europa, niente gossip');
+  assert.equal(r.ok, true);
+  assert.equal(r.draft.label, 'Auto elettriche'); assert.equal(r.draft.level, 'tecnico'); assert.equal(r.draft.focus, 'Mercato europeo');
+  const last = calls[calls.length - 1].body.request;
+  assert.equal(last.generationConfig.responseMimeType, 'application/json');
+  const n = get(D.disc).topics.length;
+  const add = D.addTopic(r.draft.label, r.draft.emoji, { focus: r.draft.focus, exclude: r.draft.exclude, level: r.draft.level });
+  assert.equal(add.ok, true);
+  assert.equal(get(D.disc).topics.length, n + 1);
+  assert.equal(get(D.disc).topics.find(x => x.id === add.id).focus, 'Mercato europeo');
+  D.removeTopic(add.id);
+  reply = defaultReply;
 });
 
 test('uscita: stato azzerato (out), articolo chiuso', async () => {

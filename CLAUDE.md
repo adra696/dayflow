@@ -22,7 +22,7 @@ When you change behaviour a reference doc describes, update that doc in the same
 
 ## Run and test
 
-- **New UI** (`cd app`): `npm run dev` (port 5173, launch config `dayflow-nuova`), `npm run dev:mock` (port 5174, `dayflow-nuova-mock`: fake Supabase from the root `_mock-supabase.js`, never in the build; DB in `localStorage` `mock_db`; `window.__mock*` switches listed in the reference docs), `npm test` (`app/test/*.test.js`, `node --import ./test/register.js` + `app/test/setup.js`), `npm run build` → `app/dist` (gitignored), `npm run build:planner` = Allenamenti, Discover and Flow off.
+- **New UI** (`cd app`): `npm run dev` (port 5173, launch config `dayflow-nuova`), `npm run dev:mock` (port 5174, `dayflow-nuova-mock`: fake Supabase from the root `_mock-supabase.js`, never in the build; DB in `localStorage` `mock_db`; `window.__mock*` switches listed in the reference docs), `npm test` (`app/test/*.test.js`, `node --import ./test/register.js` + `app/test/setup.js`), `npm run build` → `app/dist` (gitignored), `npm run build:planner` = Allenamenti, Discover and Flow off, `npm run build:tester` = developer options off (`DEV_TOOLS`, `lib/features.js`; the main build keeps them on).
 - **Old app / legacy modules**: `npm test` at the root (`node --test test/*.test.js`, Node ≥ 22, only `node:test` + `node:assert/strict`; `test/setup.js` must be the first import). Static serve for the old app: launch config `dayflow-static` (port 8765).
 - Known flake: the rest-timer timing test in `app/test/allenamento-data.test.js` (`recupero` 60 vs 59); rerun before investigating.
 - Tests describe the current behaviour. A function private only for the tests is exported by adding it to the module's `export { … }` block.

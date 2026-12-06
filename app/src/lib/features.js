@@ -6,6 +6,10 @@
 //   del build, per provare senza ricostruire; si legge all'avvio, quindi dopo averlo cambiato serve ricaricare.
 // - Modulo spento: sparisce da TabBar, dal menu del tondo e dalle Impostazioni, la sua rotta rimanda a #/oggi,
 //   nessuna chiamata di rete (allenamenti spento: niente wkInitUser/wkLoadAll e niente hook workoutPct in calcPct).
+//
+// Modalità sviluppatore (DEV_TOOLS): opzioni per chi sviluppa (es. il gruppo "Sviluppatore" in Impostazioni → Discover).
+// Accesa di default (build di main = la versione dell'utente); VITE_DEV_TOOLS=0|false|off la spegne
+// (`npm run build:tester` = la versione da distribuire). È una costante: Vite toglie dal bundle i rami spenti.
 const FEATURE_IDS = ['allenamenti', 'discover', 'flow'];
 const DEV_LS = 'dayflow_features_off';
 // rotta → modulo che la possiede (le rotte non elencate sono sempre accese)
@@ -33,6 +37,15 @@ function readEnv() {
 const ENV = readEnv();
 const FEATURES = Object.freeze(computeFeatures(ENV));
 
+// '0' / 'false' / 'off' (maiuscole e spazi ignorati) → spenta; tutto il resto, anche assente → accesa
+function parseDevTools(v) {
+  return !['0', 'false', 'off'].includes(String(v ?? '').trim().toLowerCase());
+}
+// nel build __DEV_TOOLS__ è un letterale (define in vite.config.js), così il codice spento sparisce dal bundle;
+// fuori da Vite (test in Node) non esiste e vale VITE_DEV_TOOLS
+/* global __DEV_TOOLS__ */
+const DEV_TOOLS = typeof __DEV_TOOLS__ === 'boolean' ? __DEV_TOOLS__ : parseDevTools(((import.meta && import.meta.env) || {}).VITE_DEV_TOOLS);
+
 function isOn(id) { return FEATURES[id] !== false; }
 function routeEnabled(route) { const f = ROUTE_FEATURE[route]; return !f || isOn(f); }
 // true se lo spegnimento viene dal build (non modificabile dalla pagina di prova)
@@ -49,4 +62,4 @@ function setDevFeaturesOff(ids) {
   } catch { return false; }
 }
 
-export { FEATURE_IDS, DEV_LS, ROUTE_FEATURE, FEATURES, parseFeaturesOff, computeFeatures, isOn, routeEnabled, offByBuild, canOverride, setDevFeaturesOff };
+export { FEATURE_IDS, DEV_LS, ROUTE_FEATURE, FEATURES, parseFeaturesOff, computeFeatures, isOn, routeEnabled, offByBuild, canOverride, setDevFeaturesOff, parseDevTools, DEV_TOOLS };

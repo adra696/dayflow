@@ -216,6 +216,8 @@ type Prefs = { moreSub?: string[]; lessSub?: string[]; blockedSources?: string[]
 type Settings = {
   area?: string; maxAgeDays?: number; profile?: string;
   profileAt?: string; profileManual?: boolean; prefs?: Prefs;
+  // "Ricomincia da zero" della nuova UI: il profilo ignora gli eventi precedenti (solo date valide e non future)
+  resetAt?: string;
 };
 // deno-lint-ignore no-explicit-any
 type Item = Record<string, any> & { title: string; title_key: string; published_at: string | null };
@@ -2205,7 +2207,10 @@ async function checkFollows(admin: SupabaseClient, userId: string) {
 async function buildProfile(admin: SupabaseClient, userId: string):
   Promise<{ ok: true; profile: string; profileAt: string } | { ok: false; signals: number }> {
   const t0 = Date.now();
-  const since = new Date(Date.now() - PROFILE_DAYS * 86400_000).toISOString();
+  // dal più recente fra 30 giorni fa e il "Ricomincia da zero" (feed_settings.resetAt)
+  const { data: setRow } = await admin.from('profiles').select('feed_settings').eq('id', userId).maybeSingle();
+  const resetAt = readSettings(setRow?.feed_settings).resetAt;
+  const since = new Date(Math.max(Date.now() - PROFILE_DAYS * 86400_000, resetAt ? Date.parse(resetAt) : 0)).toISOString();
   const { data: evRows, error } = await admin.from('feed_events')
     .select('kind, item_id, topic_id, subtopic, tags, created_at')
     .eq('user_id', userId).in('kind', [...POS_EVENTS, ...NEG_EVENTS]).gte('created_at', since)
@@ -2432,6 +2437,7 @@ function readSettings(raw: unknown): Settings {
     profile: typeof s.profile === 'string' ? clean(s.profile, 1500) || undefined : undefined,
     profileAt: typeof s.profileAt === 'string' ? s.profileAt : undefined,
     profileManual: s.profileManual === true,
+    resetAt: typeof s.resetAt === 'string' && !isNaN(Date.parse(s.resetAt)) && Date.parse(s.resetAt) <= Date.now() ? s.resetAt : undefined,
     prefs: {
       moreSub: list(p.moreSub), lessSub: list(p.lessSub),
       blockedSources: list(p.blockedSources, true).map(b => /^\S+\.\S+$/.test(b) ? b.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[/?#].*$/, '') : b),

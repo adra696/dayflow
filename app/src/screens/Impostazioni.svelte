@@ -24,6 +24,7 @@
   import PageDati from './impostazioni/PageDati.svelte';
   import PageInfo from './impostazioni/PageInfo.svelte';
   import PageAllenamenti from './impostazioni/PageAllenamenti.svelte';
+  import PageDiscover from './impostazioni/PageDiscover.svelte';
   import PageSoon from './impostazioni/PageSoon.svelte';
   import { syncText } from './impostazioni/sync-text.js';
   import { href } from '../lib/router.js';
@@ -174,6 +175,7 @@
         {:else if shown === 'dati'}<PageDati />
         {:else if shown === 'info'}<PageInfo />
         {:else if shown === 'allenamenti'}<PageAllenamenti />
+        {:else if shown === 'discover'}<PageDiscover />
         {:else}<PageSoon />{/if}
       </Sub>
     </div>
