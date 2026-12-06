@@ -83,11 +83,11 @@ test('invio riuscito: header e corpo come feedFnFetch, messaggi del server, cach
   assert.deepEqual(await p, { ok: true });
   assert.equal(calls.length, 1);
   const c = calls[0];
-  assert.equal(c.url, SUPA_URL + '/functions/v1/generate-feed');
+  assert.equal(c.url, SUPA_URL + '/functions/v1/flow');
   assert.equal(c.init.method, 'POST');
   assert.equal(c.init.headers.Authorization, 'Bearer fake');
   assert.ok(c.init.headers.apikey);
-  assert.equal(c.body.mode, 'flow');
+  assert.equal(c.body.mode, undefined);
   assert.equal(c.body.text, 'Fammi una scheda');
   assert.equal(c.body.model, 'gemini-2.5-pro');
   assert.equal(c.body.lang, 'it');
@@ -286,7 +286,7 @@ test('sends mode flow with context and conversation', async () => {
   reply = () => json(200, { testo: 'Ok', azioni: [] });
   assert.deepEqual(await sendFlow('ciao'), { ok: true });
   const b = calls[0].body;
-  assert.equal(b.mode, 'flow');
+  assert.equal(b.mode, undefined);
   assert.equal(b.conversazione, conv);
   assert.ok(Array.isArray(b.contesto.giorni));
   assert.equal(b.contesto.oggi, today);
