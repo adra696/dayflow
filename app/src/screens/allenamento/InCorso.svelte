@@ -597,7 +597,7 @@
   .rowlast { margin-top: 12px; font: 400 14px var(--sans); color: var(--ink2); text-align: center; flex: none; }
 
   .partner {
-    width: 100%; border-radius: var(--r-md); background: var(--tile); padding: 12px 16px; display: flex; align-items: center;
+    width: 100%; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--card-edge); padding: 12px 16px; display: flex; align-items: center;
     justify-content: space-between; gap: 10px; text-align: left; min-height: 56px; margin-bottom: 14px; color: var(--ink); flex: none;
     transition: transform .15s;
   }
@@ -668,7 +668,7 @@
   .sum .hd small { font: 600 12px var(--sans); letter-spacing: 1.4px; text-transform: uppercase; color: var(--on-sky); }
   .sum .hd h2 { font: 400 44px/1.05 var(--serif); letter-spacing: -1px; margin-top: 6px; }
   .sum .grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
-  .sum .stt { background: var(--tile); border-radius: var(--r-md); padding: 16px 18px; }
+  .sum .stt { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 16px 18px; }
   .sum .stt.w { grid-column: span 2; }
   .sum .stt b { display: block; font: 500 44px/1 var(--serif); letter-spacing: -1px; white-space: nowrap; }
   .sum .stt b small { font: 400 20px var(--serif); color: var(--ink3); letter-spacing: 0; }

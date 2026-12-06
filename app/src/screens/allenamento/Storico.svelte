@@ -151,7 +151,7 @@
   .dk { font: 600 13px var(--sans); color: var(--ink3); }
   .dt { font: 500 28px/1.1 var(--serif); letter-spacing: -.6px; margin-top: 4px; overflow-wrap: anywhere; }
   .big3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
-  .big3 > div { background: var(--tile); border-radius: var(--r-md); padding: 12px 14px; }
+  .big3 > div { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 12px 14px; }
   .big3 b { display: block; font: 500 22px/1.1 var(--serif); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .big3 b small { font: 400 15px var(--serif); color: var(--ink3); }
   .big3 span { display: block; margin-top: 4px; font: 500 12px var(--sans); color: var(--ink2); }
@@ -163,7 +163,7 @@
   .sl { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font: 500 14px var(--sans); color: var(--ink2); font-variant-numeric: tabular-nums; }
   .sl .no { color: var(--ink3); text-decoration: line-through; }
   .ch { margin: 20px 0 8px; font-size: 19px; }
-  .cardio { background: var(--tile); border-radius: var(--r-md); padding: 12px 16px; }
+  .cardio { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 12px 16px; }
   .cardio + .cardio { margin-top: 8px; }
   .cardio b { display: block; font: 500 17px var(--serif); }
   .cardio span { display: block; margin-top: 2px; font: 500 12px var(--sans); color: var(--ink2); }

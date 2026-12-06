@@ -17,7 +17,7 @@
 </section>
 
 <style>
-  .eve { margin: 16px 0 8px; padding: 16px 18px 18px; border-radius: var(--r-md); background: var(--tile); color: var(--ink); }
+  .eve { margin: 16px 0 8px; padding: 16px 18px 18px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--card-edge); color: var(--ink); }
   .k { margin: 0; font: 600 12px var(--sans); letter-spacing: .6px; text-transform: uppercase; color: var(--ink2); }
   .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 14px; }
   .nums b { display: block; font: 500 32px/1 var(--serif); letter-spacing: -.8px; }

@@ -12,6 +12,9 @@
   --paper: #fdfaf6;
   --tile: #f5ece2;
   --line: #efe4d8;
+  /* schede (sezioni, gruppi, card): bianche con bordo netto nel chiaro, grigie senza bordo nello scuro (decisione 6 dic 2026) */
+  --card: #ffffff;
+  --card-edge: #eadccd;
   /* accenti disponibili (anche per i campioni in Aspetto) */
   --acc-terracotta: #b4603c;
   --acc-terracotta-soft: #f3dccd;
@@ -82,14 +85,16 @@
   --acc-soft: var(--acc-blu-soft);
 }
 
-/* ── Scuro (tema scuro e Focus), stile iOS classico: nero pieno, celle grigie, nessuna sfumatura ── */
+/* ── Scuro (tema scuro e Focus), stile iOS classico: nero pieno, schede #1C1C1E, riempimenti #2C2C2E, nessuna sfumatura ── */
 :root[data-mode="dark"] {
   --ink: #ffffff;
   --ink2: #a1a1a8;
   --ink3: #8e8e93;
   --paper: #000000;
-  --tile: #1c1c1e;
+  --tile: #2c2c2e;
   --line: #38383a;
+  --card: #1c1c1e;
+  --card-edge: transparent;
   --acc-terracotta: #e8936a;
   --acc-terracotta-soft: #3a2418;
   --acc-salvia: #9cc193;

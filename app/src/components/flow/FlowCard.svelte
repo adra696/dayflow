@@ -22,7 +22,7 @@
 
 <style>
   .fcard {
-    display: block; background: var(--tile); color: var(--ink); border-radius: var(--r-lg); padding: 16px 16px 4px;
+    display: block; background: var(--card); border: 1px solid var(--card-edge); color: var(--ink); border-radius: var(--r-lg); padding: 16px 16px 4px;
     transition: opacity .2s, transform .15s var(--ease-out);
   }
   .link { -webkit-tap-highlight-color: transparent; }

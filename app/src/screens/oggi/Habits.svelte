@@ -34,7 +34,10 @@
 <style>
   h3 { font: 500 22px var(--serif); margin: 32px 0 12px; display: flex; align-items: baseline; gap: 10px; }
 
-  .habs { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 16px; }
+  .habs {
+    display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 16px; padding: 16px 6px;
+    background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md);
+  }
   .hab { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--ink2); text-align: center; min-width: 0; }
   .hb { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; min-width: 0; transition: transform .12s; font-size: 12px; }
   .hb:global(.pressing) { transform: scale(.96); transition: transform .28s ease-out; }
