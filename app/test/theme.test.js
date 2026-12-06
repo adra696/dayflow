@@ -44,7 +44,7 @@ test('data-mode: tema scuro o Focus; data-focus solo col Focus', () => {
   assert.equal('focus' in el.dataset, false);
   assert.equal(meta.content, '#000000');
   setTheme('light');
-  assert.equal(meta.content, '#f3c7a6');
+  assert.equal(meta.content, '#f9b58f');
   setTheme('auto');
   globalThis.document = prev;
 });

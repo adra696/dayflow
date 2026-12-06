@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3c7a6">
+  <meta name="theme-color" content="#f9b58f">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,6 +13,7 @@
   <title>DayFlow</title>
   <script>
     /* tema scuro prima del bundle (stessa regola di src/lib/theme.js): niente lampo chiaro allo splash */
+    try{var ac=localStorage.getItem('dayflow_accent');if(ac==='indaco'||ac==='prugna'||ac==='lavanda')document.documentElement.setAttribute('data-accent',ac);}catch(e){}
     try{var th=localStorage.getItem('dayflow_theme');if(th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.dataset.mode='dark';document.querySelector('meta[name="theme-color"]').setAttribute('content','#000000')}}catch(e){}
   </script>
   <style>

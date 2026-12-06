@@ -12,8 +12,8 @@ import { writable } from 'svelte/store';
 const THEMES = ['auto', 'light', 'dark'];
 const DEFAULT_THEME = 'auto';
 const LS_KEY = 'dayflow_theme';
-// colore della barra di stato (meta theme-color): alba in chiaro, nero in scuro
-const BAR_COLOR = { light: '#f3c7a6', dark: '#000000' };
+// colore della barra di stato (meta theme-color): token --bar-color (tono centrale della fascia del tema in chiaro, nero in scuro)
+const BAR_FALLBACK = { light: '#f9b58f', dark: '#000000' };
 
 const FOCUS_LS = 'dayflow_focus_nuova';
 const FOCUS_AVAIL_LS = 'dayflow_focus_disponibile';
@@ -46,8 +46,18 @@ function apply() {
   const dark = focusOn || resolveTheme() === 'dark';
   if (dark) el.dataset.mode = 'dark'; else delete el.dataset.mode;
   if (focusOn) el.dataset.focus = ''; else delete el.dataset.focus;
-  const meta = doc.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', BAR_COLOR[dark ? 'dark' : 'light']);
+  refreshBarColor();
+}
+
+// meta theme-color = --bar-color del tema e della modalità attivi (chiamata anche da accent.js)
+function refreshBarColor() {
+  const doc = globalThis.document;
+  const el = doc && doc.documentElement;
+  const meta = doc && doc.querySelector && doc.querySelector('meta[name="theme-color"]');
+  if (!el || !meta) return;
+  let c = '';
+  try { c = globalThis.getComputedStyle(el).getPropertyValue('--bar-color').trim(); } catch { /* ignora */ }
+  meta.setAttribute('content', c || BAR_FALLBACK[el.dataset.mode === 'dark' ? 'dark' : 'light']);
 }
 
 function lsGet(k) { try { return globalThis.localStorage.getItem(k); } catch { return null; } }
@@ -99,5 +109,5 @@ function setFocusAvailable(v) {
 
 export {
   THEMES, DEFAULT_THEME, FOCUS_LS, FOCUS_AVAIL_LS, theme, focus, focusAvailable,
-  initTheme, setTheme, setFocus, setFocusAvailable, normalizeTheme, resolveTheme,
+  initTheme, setTheme, refreshBarColor, setFocus, setFocusAvailable, normalizeTheme, resolveTheme,
 };
