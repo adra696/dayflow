@@ -3,17 +3,17 @@
  "viso": "r2:viso_1",
  "integratori": "sonnet",
  "acqua": "opus",
- "palestra": null,
+ "palestra": "r3:palestra_2",
  "corsa": "opus",
  "camminata": "sonnet",
- "stretching": null,
+ "stretching": "r3:stretching_1",
  "meditazione": "opus",
- "diario": null,
+ "diario": "r3:diario_1",
  "lettura": "opus",
  "studio": "sonnet",
  "lingue": "sonnet",
  "telefono": "sonnet",
- "frutta": null,
+ "frutta": "r3:frutta_3",
  "pasti": "r2:pasti_1",
  "caffe": "sonnet",
  "stop": "sonnet",
@@ -26,10 +26,10 @@
  "spesa": "sonnet",
  "musica": "haiku",
  "disegno": "sonnet",
- "bici": null,
+ "bici": "r3:bici_1",
  "nuoto": "sonnet",
  "piante": "sonnet",
- "soldi": null,
+ "soldi": "r3:soldi_1",
  "mail": "haiku",
  "chiamata": "haiku",
  "_giro2": {
@@ -44,5 +44,13 @@
   "frutta": "haiku",
   "bici": "sonnet giro 2 (bici_1)",
   "soldi": "haiku"
+ },
+ "_giro3": {
+  "frutta": "frutta_3",
+  "stretching": "stretching_1",
+  "bici": "bici_1",
+  "diario": "diario_1",
+  "palestra": "palestra_2",
+  "soldi": "soldi_1"
  }
 }

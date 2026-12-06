@@ -1,4 +1,4 @@
-// set approvato (scelta alla cieca 5 dic 2026); provvisoria:true = messa a caso, DA RIFARE
+// set approvato (scelta alla cieca 5 dic 2026)
 window.HABIT_ICONS = window.HABIT_ICONS || {};
 window.HABIT_ICONS["scelto"] = {
  "denti": {
@@ -22,10 +22,9 @@ window.HABIT_ICONS["scelto"] = {
   "da": "opus"
  },
  "palestra": {
-  "label": "Palestra · disco con foro",
-  "svg": "<circle class=\"fill\" cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"2.4\"/><path d=\"M12 6.2v1.6M12 16.2v1.6M6.2 12h1.6M16.2 12h1.6\"/>",
-  "da": "sonnet giro 2 (palestra_2)",
-  "provvisoria": true
+  "label": "Palestra · manubrio orizzontale",
+  "svg": "<rect class=\"fill\" x=\"4\" y=\"6.5\" width=\"4\" height=\"11\" rx=\"1.6\"/><rect class=\"fill\" x=\"16\" y=\"6.5\" width=\"4\" height=\"11\" rx=\"1.6\"/><rect x=\"4\" y=\"6.5\" width=\"4\" height=\"11\" rx=\"1.6\"/><rect x=\"16\" y=\"6.5\" width=\"4\" height=\"11\" rx=\"1.6\"/><path d=\"M8 12h8M2 9.5v5M22 9.5v5\"/>",
+  "da": "opus giro 3 (palestra_2)"
  },
  "corsa": {
   "label": "Corsa",
@@ -38,10 +37,9 @@ window.HABIT_ICONS["scelto"] = {
   "da": "sonnet"
  },
  "stretching": {
-  "label": "Stretching · inclinazione laterale",
-  "svg": "<circle class=\"fill\" cx=\"17.5\" cy=\"7\" r=\"2\"/><circle cx=\"17.5\" cy=\"7\" r=\"2\"/><path d=\"M8 21.5l3.5-7.5 3.5 7.5M11.5 14Q12 10 15.2 8.6M13 10.5L8.5 4\"/>",
-  "da": "sonnet giro 2 (stretching_1)",
-  "provvisoria": true
+  "label": "Stretching · seduto, mani ai piedi",
+  "svg": "<circle class=\"fill\" cx=\"14\" cy=\"10\" r=\"2.2\"/><circle cx=\"14\" cy=\"10\" r=\"2.2\"/><path d=\"M3.5 19h16.5V15.5M5.5 19c0-5 2-8 6.3-8.5M10 12.5l9 4\"/>",
+  "da": "opus giro 3 (stretching_1)"
  },
  "meditazione": {
   "label": "Meditazione",
@@ -49,10 +47,9 @@ window.HABIT_ICONS["scelto"] = {
   "da": "opus"
  },
  "diario": {
-  "label": "Diario",
-  "svg": "<rect class=\"fill\" x=\"3.5\" y=\"3\" width=\"11.5\" height=\"18\" rx=\"2.5\"/><rect x=\"3.5\" y=\"3\" width=\"11.5\" height=\"18\" rx=\"2.5\"/><path d=\"M7.5 3v18M18 6a1.3 1.3 0 0 1 2.6 0v11.5l-1.3 2.5-1.3-2.5zM18 8.5h2.6\"/>",
-  "da": "opus",
-  "provvisoria": true
+  "label": "Diario · taccuino con elastico e segnalibro",
+  "svg": "<rect class=\"fill\" x=\"5\" y=\"3\" width=\"13.5\" height=\"18\" rx=\"2.5\"/><rect x=\"5\" y=\"3\" width=\"13.5\" height=\"18\" rx=\"2.5\"/><path d=\"M15.5 3v18M8.5 3v6.5l1.5-1.3 1.5 1.3V3\"/>",
+  "da": "opus giro 3 (diario_1)"
  },
  "lettura": {
   "label": "Lettura",
@@ -75,10 +72,9 @@ window.HABIT_ICONS["scelto"] = {
   "da": "sonnet"
  },
  "frutta": {
-  "label": "Frutta",
-  "svg": "<path class=\"fill\" d=\"M12 7.5C9.8 6 6 6.2 5.1 9.9c-.9 3.3.6 8.9 2.9 10.3 1.3.8 2.2.3 4 .3s2.7.5 4-.3c2.3-1.4 3.8-7 2.9-10.3C18 6.2 14.2 6 12 7.5z\"/><path d=\"M12 7.5C9.8 6 6 6.2 5.1 9.9c-.9 3.3.6 8.9 2.9 10.3 1.3.8 2.2.3 4 .3s2.7.5 4-.3c2.3-1.4 3.8-7 2.9-10.3C18 6.2 14.2 6 12 7.5z\"/><path d=\"M12 7.5V4.5M12.6 5.2c.6-2.2 2.3-3 4.4-2.7-.5 2.2-2.2 3.1-4.4 2.7z\"/>",
-  "da": "haiku",
-  "provvisoria": true
+  "label": "Frutta · mezzo avocado",
+  "svg": "<path class=\"fill\" d=\"M12 2.8c-3 0-4 3.7-5 7-1 3-2 4.5-2 6.4 0 3.2 3.1 5.3 7 5.3s7-2.1 7-5.3c0-1.9-1-3.4-2-6.4-1-3.3-2-7-5-7z\"/><path d=\"M12 2.8c-3 0-4 3.7-5 7-1 3-2 4.5-2 6.4 0 3.2 3.1 5.3 7 5.3s7-2.1 7-5.3c0-1.9-1-3.4-2-6.4-1-3.3-2-7-5-7z\"/><circle cx=\"12\" cy=\"15.5\" r=\"3\"/>",
+  "da": "opus giro 3 (frutta_3)"
  },
  "pasti": {
   "label": "Pasti · ciotola fumante",
@@ -141,10 +137,9 @@ window.HABIT_ICONS["scelto"] = {
   "da": "sonnet"
  },
  "bici": {
-  "label": "Bici · casco",
-  "svg": "<path class=\"fill\" d=\"M3.5 16C3.5 9.5 7.5 5.5 12 5.5S20.5 9.5 20.5 16Z\"/><path d=\"M3.5 16C3.5 9.5 7.5 5.5 12 5.5S20.5 9.5 20.5 16ZM12 6V12M8 8.5l1 3.5M16 8.5l-1 3.5M8.5 16v1.5a3.5 3.5 0 0 0 7 0V16\"/>",
-  "da": "sonnet giro 2 (bici_1)",
-  "provvisoria": true
+  "label": "Bici · ruote piene",
+  "svg": "<circle class=\"fill\" cx=\"6\" cy=\"16.5\" r=\"4\"/><circle class=\"fill\" cx=\"18\" cy=\"16.5\" r=\"4\"/><circle cx=\"6\" cy=\"16.5\" r=\"4\"/><circle cx=\"18\" cy=\"16.5\" r=\"4\"/><path d=\"M6 16.5h6l3.5-7H9.2zM10.5 7.5l1.5 9M15.5 9.5L18 16.5M15.5 9.5l-1-3h2.3M8.8 7.5h3.4\"/>",
+  "da": "opus giro 3 (bici_1)"
  },
  "nuoto": {
   "label": "Nuoto",
@@ -157,10 +152,9 @@ window.HABIT_ICONS["scelto"] = {
   "da": "sonnet"
  },
  "soldi": {
-  "label": "Soldi",
-  "svg": "<ellipse class=\"fill\" cx=\"11\" cy=\"13\" rx=\"8\" ry=\"6\"/><ellipse cx=\"11\" cy=\"13\" rx=\"8\" ry=\"6\"/><path d=\"M18.5 11.5h1.5a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1h-1.5M7 17.9v2.6M15 17.9v2.6M8.5 8.8h3\"/><circle cx=\"11\" cy=\"3.5\" r=\"1.5\"/><circle cx=\"15\" cy=\"11\" r=\"0.9\" fill=\"currentColor\" stroke=\"none\"/>",
-  "da": "haiku",
-  "provvisoria": true
+  "label": "Risparmio · portafoglio",
+  "svg": "<rect class=\"fill\" x=\"3\" y=\"6.5\" width=\"16\" height=\"13.5\" rx=\"2.5\"/><path d=\"M6 6.5l9-3 1.5 3\"/><path d=\"M19 11V9a2.5 2.5 0 0 0-2.5-2.5h-11A2.5 2.5 0 0 0 3 9v8.5A2.5 2.5 0 0 0 5.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-1.5\"/><rect x=\"14\" y=\"11\" width=\"7\" height=\"5\" rx=\"1.6\"/><circle cx=\"16.6\" cy=\"13.5\" r=\".9\" fill=\"currentColor\" stroke=\"none\"/>",
+  "da": "opus giro 3 (soldi_1)"
  },
  "mail": {
   "label": "Mail",
