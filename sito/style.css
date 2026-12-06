@@ -7,18 +7,18 @@
 @font-face { font-family: 'Inter'; font-weight: 600; font-display: swap; src: url(fonts/inter-latin-600-normal.woff2) format('woff2'); }
 
 :root {
-  --ink: #2b211c;
+  --ink: #2b1a14;
   --ink2: #6e5a4d;
   --ink3: #a8968a;
   --paper: #fdfaf6;
   --tile: #f5ece2;
   --line: #efe4d8;
-  --acc: #b4603c;
-  --acc-dark: #94492a;
-  --acc-soft: #f3dccd;
+  --acc: #c2552e;
+  --acc-dark: #a3431f;
+  --acc-soft: #fadbcb;
   --on-acc: #fdfaf6;
-  --on-sky: #8a5f48;
-  --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
+  --on-sky: #6f3826;
+  --sky: linear-gradient(170deg, #ffd6a8 0%, #f9b58f 45%, #ef9a86 100%);
   --dusk: #2f2530;
   --dusk2: #4a3640;
   --serif: 'Fraunces', Georgia, serif;
@@ -80,9 +80,9 @@ body::before {
 
 /* ── apertura ── */
 .hero {
-  position: relative; min-height: 100svh; background: var(--sky);
-  display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 40px;
-  padding: 110px max(20px, (100% - 1120px) / 2) 80px;
+  position: relative; background: var(--sky);
+  display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 40px;
+  padding: 84px max(20px, (100% - 1120px) / 2) 56px;
   border-radius: 0 0 44px 44px; overflow: hidden;
 }
 .hero-testo { position: relative; z-index: 4; }
@@ -92,6 +92,7 @@ body::before {
   pointer-events: none;
 }
 .occhiello { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--on-sky); margin-bottom: 18px; }
+.hero-testo { padding-top: 96px; }
 .hero h1 { font-size: clamp(48px, 7.4vw, 96px); line-height: .98; font-weight: 450; }
 .hero h1 em { font-weight: 400; }
 .hero-sotto { margin-top: 26px; font-size: 19px; color: var(--ink2); max-width: 30em; }
@@ -112,7 +113,7 @@ body::before {
 .telefono img { border-radius: 36px; width: 100%; height: 100%; object-fit: cover; }
 .palco .telefono { width: var(--pw); z-index: 2; }
 .schermo { position: relative; width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: var(--paper); }
-.schermo-vuoto { position: absolute; inset: 0; background: linear-gradient(180deg, #f3c7a6 0 18%, var(--paper) 18%); }
+.schermo-vuoto { position: absolute; inset: 0; background: linear-gradient(180deg, #f9b58f 0 18%, var(--paper) 18%); }
 .schermo-app { position: absolute; inset: 0; opacity: 0; transform: scale(1.04); transition: opacity .7s ease, transform .9s var(--ease); }
 .palco.fatto .schermo-app { opacity: 1; transform: none; }
 
@@ -223,7 +224,8 @@ body::before {
 /* ── telefono ── */
 @media (max-width: 860px) {
   body { font-size: 16px; }
-  .hero { grid-template-columns: 1fr; padding-top: 96px; padding-bottom: 40px; gap: 10px; min-height: 0; border-radius: 0 0 32px 32px; }
+  .hero-testo { padding-top: 0; }
+  .hero { grid-template-columns: 1fr; padding-top: 84px; padding-bottom: 40px; gap: 10px; min-height: 0; border-radius: 0 0 32px 32px; }
   .hero-sotto { font-size: 17px; }
   .palco { --pw: 210px; --sx: .56; height: 540px; margin-top: 10px; }
   .nota { font-size: 12px; }
