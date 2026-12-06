@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>DayFlow · Non perdere più niente</title>
+  <meta name="description" content="DayFlow è la prima app che apri al mattino. Tiene insieme compiti, impegni, abitudini e allenamenti. Pensata per chi ha l'ADHD. Cerchiamo beta tester.">
+  <meta name="theme-color" content="#f3c7a6">
+  <meta property="og:title" content="DayFlow · Non perdere più niente">
+  <meta property="og:description" content="La prima app che apri al mattino. Pensata per chi ha l'ADHD. Cerchiamo 10–20 beta tester.">
+  <meta property="og:image" content="https://adra696.github.io/dayflow/sito/img/oggi-mattino.webp">
+  <meta property="og:locale" content="it_IT">
+  <link rel="icon" type="image/png" href="img/icona.png">
+  <link rel="apple-touch-icon" href="img/icona-180.png">
+  <link rel="preload" href="fonts/fraunces-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="main.js" defer></script>
+</head>
+<body>
+  <a class="salta" href="#mattino">Vai al contenuto</a>
+
+  <header class="top">
+    <a class="logo" href="#" aria-label="DayFlow, inizio pagina"><img src="img/icona.png" alt="" width="28" height="28">DayFlow</a>
+    <a class="top-cta" href="#beta">Diventa tester</a>
+  </header>
+
+  <!-- APERTURA: note sparse che si ricompongono nell'app -->
+  <section class="hero" aria-labelledby="titolo">
+    <div class="hero-testo">
+      <p class="occhiello">Per chi ha l'ADHD</p>
+      <h1 id="titolo">Non perdere<br><em>più niente.</em></h1>
+      <p class="hero-sotto">Post-it, note vocali, chat con te stesso, promemoria sparsi. DayFlow li raccoglie in un posto solo: la prima app che apri al mattino, e che ti tiene compagnia fino a sera.</p>
+      <div class="hero-azioni">
+        <a class="btn" href="#beta">Diventa beta tester</a>
+        <a class="btn-link" href="#mattino">Guarda una giornata <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+
+    <div class="palco" id="palco" aria-hidden="true">
+      <div class="nota n-postit" style="--x:-0.95;--y:-0.5;--r:-8deg">chiamare<br>commercialista!!</div>
+      <div class="nota n-vocale" style="--x:0.95;--y:-0.72;--r:4deg"><span class="mic"></span><span class="onda"></span>0:14</div>
+      <div class="nota n-chat" style="--x:1.05;--y:-0.12;--r:-3deg">ricordati il regalo per Giulia 🎁</div>
+      <div class="nota n-carta" style="--x:-1.02;--y:0.18;--r:6deg">dentista<br>11:30??</div>
+      <div class="nota n-avviso" style="--x:0.92;--y:0.48;--r:3deg"><b>Bolletta luce</b> scade oggi</div>
+      <div class="nota n-scontrino" style="--x:-0.82;--y:-0.95;--r:-4deg">palestra mart.<br>squat 3×8</div>
+      <div class="nota n-postit2" style="--x:-0.78;--y:0.72;--r:9deg">preventivo<br>a Marco</div>
+
+      <div class="telefono">
+        <div class="schermo">
+          <div class="schermo-vuoto"></div>
+          <img class="schermo-app" src="img/oggi-mattino.webp" alt="" width="390" height="844">
+        </div>
+      </div>
+      <button class="rivedi" type="button" tabindex="-1">Rivedi</button>
+    </div>
+  </section>
+
+  <!-- LA GIORNATA -->
+  <main id="giornata">
+    <section class="momento m-mattino" id="mattino" aria-labelledby="t-mattino">
+      <div class="momento-testo">
+        <p class="ora"><span>08:15</span> Mattino</p>
+        <h2 id="t-mattino">Dici cosa hai in testa.<br>Flow lo mette in ordine.</h2>
+        <p>Apri DayFlow e parli, come un messaggio vocale. Flow capisce compiti e impegni e ti propone la giornata: cosa fare prima, cosa può aspettare domani.</p>
+        <p class="nota-piccola">Tu decidi cosa tenere. Niente cambia senza il tuo tocco.</p>
+      </div>
+      <div class="momento-foto">
+        <figure class="telefono t-piccolo"><img src="img/flow.webp" alt="Flow: una nota vocale con le cose da fare e la proposta della giornata, con i compiti da aggiungere e uno spostato a domani" width="390" height="844" loading="lazy"></figure>
+      </div>
+    </section>
+
+    <section class="momento m-giorno inverti" id="giorno" aria-labelledby="t-giorno">
+      <div class="momento-testo">
+        <p class="ora"><span>11:00</span> Durante il giorno</p>
+        <h2 id="t-giorno">Tutto in un posto.<br>Una cosa per riga.</h2>
+        <p>Le tre priorità, le abitudini, il dentista, la bolletta che scade. Spunti con un tocco e vai avanti. Se ti viene in mente altro, lo dici a Flow tenendo premuto il pulsante al centro.</p>
+        <p class="nota-piccola">Il calendario mostra la settimana, così domani non ti prende di sorpresa.</p>
+      </div>
+      <div class="momento-foto due">
+        <figure class="telefono t-piccolo"><img src="img/oggi-giorno.webp" alt="La schermata Oggi a metà giornata: un compito fatto, due abitudini fatte, gli impegni del giorno" width="390" height="844" loading="lazy"></figure>
+        <figure class="telefono t-piccolo dietro"><img src="img/calendario.webp" alt="Il calendario della settimana con il dentista alle 11:30" width="390" height="844" loading="lazy"></figure>
+      </div>
+    </section>
+
+    <section class="momento m-pomeriggio" id="pomeriggio" aria-labelledby="t-pomeriggio">
+      <div class="momento-testo">
+        <p class="ora"><span>18:30</span> Pomeriggio</p>
+        <h2 id="t-pomeriggio">Anche l'allenamento<br>sta nella tua giornata.</h2>
+        <p>La scheda di oggi è già pronta, con i pesi dell'ultima volta. Premi "Inizia" e il recupero lo conta lui.</p>
+        <p class="nota-piccola">Oggi non ce la fai? Dillo a Flow e lo sposta a domani. Nessun dramma.</p>
+      </div>
+      <div class="momento-foto">
+        <figure class="telefono t-piccolo"><img src="img/allenamento.webp" alt="L'allenamento di oggi, Forza A: squat, panca, rematore e plank con serie e pesi" width="390" height="844" loading="lazy"></figure>
+      </div>
+    </section>
+
+    <section class="momento m-sera inverti" id="sera" aria-labelledby="t-sera">
+      <div class="momento-testo">
+        <p class="ora"><span>21:10</span> Sera</p>
+        <h2 id="t-sera">Com'è andata.<br><em>Senza sensi di colpa.</em></h2>
+        <p>Vedi cosa hai fatto, non cosa ti manca. Un'abitudine saltata è saltata, non fallita: nessuna serie da perdere, nessun numero rosso.</p>
+        <p class="nota-piccola">Quello che resta lo ritrovi domani mattina, al suo posto.</p>
+      </div>
+      <div class="momento-foto">
+        <figure class="telefono t-piccolo"><img src="img/oggi-sera.webp" alt="La schermata Oggi la sera: 71% fatto, la meditazione segnata come saltata con calma" width="390" height="844" loading="lazy"></figure>
+      </div>
+    </section>
+
+    <!-- PERCHÉ PER L'ADHD -->
+    <section class="perche" aria-labelledby="t-perche">
+      <h2 id="t-perche">Fatta per una testa che va veloce</h2>
+      <ul>
+        <li>
+          <span class="perche-num">1</span>
+          <h3>Poco da leggere</h3>
+          <p>Un'informazione per riga. Il resto si apre solo se lo tocchi.</p>
+        </li>
+        <li>
+          <span class="perche-num">2</span>
+          <h3>Saltare è permesso</h3>
+          <p>Niente punizioni, niente streak spezzate. I progressi sono mostrati in modo neutro.</p>
+        </li>
+        <li>
+          <span class="perche-num">3</span>
+          <h3>Parli invece di scrivere</h3>
+          <p>Quando l'idea arriva, la dici. Ci pensa Flow a metterla al posto giusto.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- BETA -->
+    <section class="beta" id="beta" aria-labelledby="t-beta">
+      <div class="beta-carta">
+        <p class="occhiello">Beta privata</p>
+        <h2 id="t-beta">Cerchiamo 10–20 persone con ADHD</h2>
+        <ul class="beta-lista">
+          <li><b>Gratis.</b> Usi DayFlow per qualche settimana, su iPhone o Android, dal browser.</li>
+          <li><b>Nessuna installazione dallo store.</b> Si aggiunge alla schermata Home in un tocco.</li>
+          <li><b>Ci dici cosa non va.</b> Anche "questa cosa mi ha fatto venire l'ansia" è un ottimo feedback.</li>
+        </ul>
+        <a class="btn btn-grande" id="candidati" href="#beta">Candidati come tester</a>
+        <p class="beta-presto" id="beta-presto" hidden>Le candidature aprono tra pochi giorni. Ripassa presto.</p>
+        <p class="beta-privacy">Ti chiediamo solo un contatto e due righe su di te. Niente newsletter.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="piede">
+    <p><img src="img/icona.png" alt="" width="20" height="20"> DayFlow · beta 2026</p>
+    <p>Abitudini e giornata, senza sensi di colpa.</p>
+  </footer>
+</body>
+</html>
