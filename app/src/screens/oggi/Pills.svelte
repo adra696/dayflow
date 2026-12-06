@@ -71,7 +71,7 @@
   .live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--alert); margin-right: 6px; vertical-align: 1px; animation: blink 1.2s infinite; }
   .wk.st-live { background: var(--ink); color: var(--paper); }
   .wk.st-done, .wk.st-rest { color: var(--ink2); }
-  /* Focus acceso: la capsula scura con filo color alba (spike: #0c0908 · #f3c7a6) */
-  .focus-pill.on { background: #0c0908; color: #f3c7a6; box-shadow: inset 0 0 0 1px rgba(243, 199, 166, .25); }
+  /* Focus acceso: capsula nel tenue dell'accento, testo e filo d'accento */
+  .focus-pill.on { background: var(--acc-soft); color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
   @keyframes blink { 50% { opacity: .3; } }
 </style>

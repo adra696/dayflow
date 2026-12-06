@@ -37,7 +37,10 @@ export default {
     },
     aspetto: {
       group: 'Accent colour',
-      foot: 'Dark mode is coming later.',
+      foot: 'Saved on this device.',
+      themeGroup: 'Theme',
+      themeFoot: 'Automatic follows your device settings. Focus always uses the dark colours, with a frame.',
+      theme: { auto: 'Automatic', light: 'Light', dark: 'Dark' },
     },
     lingua: {
       group: 'App language',

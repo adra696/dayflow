@@ -1,5 +1,5 @@
 /* Token della nuova UI (docs/ui-nuova.md). Tema chiaro "alba" di base.
-   - [data-mode=dark] su <html>: palette scura (focus, poi dark mode) — pronta, non ancora usata.
+   - [data-mode=dark] su <html>: palette scura piatta stile iOS (tema scuro e Focus), messa da lib/theme.js.
    - [data-accent=…] su <html>: accento scelto dall'utente. Nessun attributo = terracotta (default).
    Non scrivere colori di accento o superfici a mano nei componenti: usare questi token. */
 
@@ -82,32 +82,32 @@
   --acc-soft: var(--acc-blu-soft);
 }
 
-/* ── Scuro (focus, poi dark mode): pronto, non ancora usato ── */
+/* ── Scuro (tema scuro e Focus), stile iOS classico: nero pieno, celle grigie, nessuna sfumatura ── */
 :root[data-mode="dark"] {
-  --ink: #f3e9e0;
-  --ink2: #c9b3a3;
-  --ink3: #8c786a;
-  --paper: #161211;
-  --tile: #251d19;
-  --line: #2c231f;
+  --ink: #ffffff;
+  --ink2: #a1a1a8;
+  --ink3: #8e8e93;
+  --paper: #000000;
+  --tile: #1c1c1e;
+  --line: #38383a;
   --acc-terracotta: #e8936a;
-  --acc-terracotta-soft: #3a2a22;
+  --acc-terracotta-soft: #3a2418;
   --acc-salvia: #9cc193;
-  --acc-salvia-soft: #26302a;
+  --acc-salvia-soft: #1f2b1d;
   --acc-blu: #8fb3de;
-  --acc-blu-soft: #222b37;
-  --on-acc: #161211;
-  --sky: radial-gradient(120% 60% at 80% 0%, #4a2a1c 0%, #1d1512 55%, #141010 100%);
-  --sky-band-rgb: 29, 21, 18;
-  --on-sky: #c99a7c;
-  --glass: rgba(255, 255, 255, .08);
-  --bar-bg: rgba(30, 24, 21, .72);
-  --bar-edge: rgba(255, 255, 255, .08);
+  --acc-blu-soft: #1b2636;
+  --on-acc: #000000;
+  --sky: #000000;
+  --sky-band-rgb: 0, 0, 0;
+  --on-sky: #a1a1a8;
+  --glass: rgba(118, 118, 128, .24);
+  --bar-bg: rgba(28, 28, 30, .86);
+  --bar-edge: rgba(255, 255, 255, .1);
   --bar-shadow: 0 10px 30px rgba(0, 0, 0, .5);
-  --scrim: rgba(0, 0, 0, .55);
+  --scrim: rgba(0, 0, 0, .6);
   --sheet-shadow: 0 -8px 30px rgba(0, 0, 0, .4);
   --dlg-shadow: 0 20px 50px rgba(0, 0, 0, .6);
-  --switch-off: #3a2f29;
+  --switch-off: #39393d;
   color-scheme: dark;
 }
 

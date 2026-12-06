@@ -8,6 +8,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import { mount } from 'svelte';
 import { initAccent } from './lib/accent.js';
+import { initTheme } from './lib/theme.js';
 import { initLang } from './i18n/index.js';
 import { bootData } from './lib/data.js';
 import App from './App.svelte';
@@ -15,6 +16,7 @@ import NuovaPassword from './components/NuovaPassword.svelte';
 
 initLang();     // lingua (dayflow_lang / browser / it) + attributo lang su <html>
 initAccent();   // data-accent su <html> prima del primo render
+initTheme();    // data-mode=dark su <html> se il tema (o il sistema, in Automatico) è scuro
 
 const app = mount(App, { target: document.getElementById('app') });
 // foglio "Nuova password" (link dell'email di reset): fuori da App.svelte, si accende con lo store recovery

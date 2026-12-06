@@ -2,10 +2,12 @@
   // Oggi (home), spike/home.html variante A4: fascia alba con data + saluto e le etichette, poi le tre cose,
   // le abitudini e l'agenda degli impegni. Dati veri del giorno selezionato (lib/data.js + lib/oggi-data.js);
   // si ridisegna da sola quando cambia dataVersion (azioni locali e sync remoto).
-  // Focus: tocco su "% fatto" → UI scura (data-mode=dark su <html>), tendina dall'alto, voci fatte nascoste.
+  // Focus: tocco su "% fatto" → palette scura + segnale (lib/theme.js setFocusMode: data-mode=dark e data-focus su <html>),
+  // cornice d'accento e data piena, tendina dall'alto, voci fatte nascoste.
   import { onDestroy, flushSync } from 'svelte';
   import { t, fmtDate } from '../i18n/index.js';
   import { reducedMotion } from '../lib/focus.js';
+  import { setFocusMode } from '../lib/theme.js';
   import {
     dataVersion, selectedDate, todayStr, offsetDate, setSelectedDate,
     toggleHabit, toggleHabitSkip, toggleTask, toggleImpegno,
@@ -24,9 +26,8 @@
   let liveNow = $state(Date.now());
   let focus = $state(loadFocus());
   const root = document.documentElement;
-  const applyMode = on => { if (on) root.dataset.mode = 'dark'; else delete root.dataset.mode; };
-  applyMode(focus); // prima del primo disegno: niente lampo chiaro
-  onDestroy(() => applyMode(false));
+  setFocusMode(focus); // prima del primo disegno: niente lampo chiaro
+  onDestroy(() => setFocusMode(false));
 
   const today = $derived((now, todayStr()));
   const view = $derived(($dataVersion, oggiView($selectedDate, today, now)));
@@ -55,7 +56,7 @@
   // ── Focus ──
   function toggleFocus() {
     const next = !focus;
-    const flip = () => { focus = next; saveFocus(next); applyMode(next); flushSync(); };
+    const flip = () => { focus = next; saveFocus(next); setFocusMode(next); flushSync(); };
     if (document.startViewTransition && !reducedMotion()) {
       root.classList.add('oggi-vt');
       const vt = document.startViewTransition(flip);
@@ -138,7 +139,7 @@
 </script>
 
 <!-- la fascia si trascina in orizzontale: il resto della pagina continua a scorrere in verticale -->
-<div class="band" data-hswipe bind:this={band} onpointerdown={swDown} role="presentation">
+<div class="band" class:focus data-hswipe bind:this={band} onpointerdown={swDown} role="presentation">
   <DawnBand kicker={dateLabel} {title} {titleIcon} {capsule}>
     <Pills {view} {focus} {liveNow} onfocus={toggleFocus} />
   </DawnBand>
@@ -152,6 +153,8 @@
     <p class="alldone">{t('oggi.focusAllDone')}</p>
   {/if}
 </PageSheet>
+<!-- segnale del Focus: stessa palette del tema scuro, quindi lo distingue una cornice d'accento lungo lo schermo -->
+{#if focus}<div class="focus-frame" aria-hidden="true"></div>{/if}
 
 <style>
   .band { touch-action: pan-y; cursor: grab; }
@@ -159,6 +162,15 @@
   .band :global(.skyin) { will-change: transform; }
   /* fascia di Oggi più bassa sotto le pillole (il default di DawnBand è 36px + raggio) */
   .band :global(.sky.sky) { padding-bottom: calc(16px + var(--r-lg)); }
+  /* Focus: data piena color accento e cornice sottile (mock "Dark mode stile iOS e Focus", 6 dic 2026) */
+  .band.focus :global(.date) {
+    display: inline-block; padding: 4px 11px; border-radius: var(--r-full);
+    background: var(--acc); color: var(--on-acc); font-weight: 600;
+  }
+  .focus-frame {
+    position: fixed; inset: 3px; z-index: 35; pointer-events: none;
+    border: 2px solid var(--acc); border-radius: 44px;
+  }
   .alldone { margin-top: 48px; text-align: center; font: 400 19px var(--serif); color: var(--ink2); }
 
   /* tendina del Focus: lo schermo nuovo si scopre dall'alto in 0,4 s */

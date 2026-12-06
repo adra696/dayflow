@@ -37,7 +37,10 @@ export default {
     },
     aspetto: {
       group: 'Colore d’accento',
-      foot: 'La modalità scura arriverà più avanti.',
+      foot: 'Si salva su questo dispositivo.',
+      themeGroup: 'Tema',
+      themeFoot: 'Automatico segue le impostazioni dell’iPhone. Il Focus usa sempre i colori scuri, con una cornice.',
+      theme: { auto: 'Automatico', light: 'Chiaro', dark: 'Scuro' },
     },
     lingua: {
       group: 'Lingua dell’app',
