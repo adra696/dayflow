@@ -13,6 +13,8 @@
     toggleHabit, toggleHabitSkip, toggleTask, toggleImpegno,
   } from '../lib/data.js';
   import { oggiView, relDay } from '../lib/oggi-data.js';
+  import { seraView, cardVisible } from '../lib/sera-data.js';
+  import EveningCard from './oggi/EveningCard.svelte';
   import DawnBand from '../components/shell/DawnBand.svelte';
   import PageSheet from '../components/shell/PageSheet.svelte';
   import Pills from './oggi/Pills.svelte';
