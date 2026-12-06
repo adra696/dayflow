@@ -12,6 +12,7 @@
   import Impostazioni from './screens/Impostazioni.svelte';
   import Prova from './screens/Prova.svelte';
   import Oggi from './screens/Oggi.svelte';
+  import Sera from './screens/Sera.svelte';
   import Flow from './screens/Flow.svelte';
   import Allenamento from './screens/Allenamento.svelte';
   import PianificaHome from './screens/PianificaHome.svelte';
@@ -23,7 +24,7 @@
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
   // schermate con la fascia alba in cima: il rimbalzo iOS verso l'alto mostra il colore dell'alba (in fondo resta la carta)
-  const DAWN_TOP = ['oggi', 'pianifica', 'impostazioni', 'allenamento', 'prova'];
+  const DAWN_TOP = ['oggi', 'pianifica', 'impostazioni', 'allenamento', 'prova', 'sera'];
   try { history.scrollRestoration = 'manual'; } catch {}
   // schermata vicina montata durante lo swipe fra schermate (lib/screen-swipe.js), null = nessuna
   let peek = $state(null);
@@ -45,6 +46,8 @@
       <Impostazioni />
     {:else if id === 'oggi'}
       <Oggi />
+    {:else if id === 'sera'}
+      <Sera />
     {:else if id === 'flow'}
       <Flow />
     {:else if id === 'allenamento'}

@@ -1,11 +1,11 @@
-// Routing semplice con l'hash: #/oggi, #/pianifica, #/discover, #/calendario, #/allenamento, #/flow, #/impostazioni, #/prova.
+// Routing semplice con l'hash: #/oggi, #/pianifica, #/discover, #/calendario, #/allenamento, #/flow, #/impostazioni, #/prova, #/sera (recap della sera, fuori dalla barra).
 // #/calendario non è più una schermata: apre Pianifica sulla vista Calendario (la rotta diventa 'pianifica', la vista
 // la sceglie lib/pianifica-vista.js leggendo l'hash).
 // Le rotte dei moduli spenti (features.js) non esistono: l'hash viene riscritto in #/oggi.
 import { readable } from 'svelte/store';
 import { routeEnabled } from './features.js';
 
-const ALL_ROUTES = ['oggi', 'pianifica', 'discover', 'calendario', 'allenamento', 'flow', 'impostazioni', 'prova'];
+const ALL_ROUTES = ['oggi', 'pianifica', 'discover', 'calendario', 'allenamento', 'flow', 'impostazioni', 'prova', 'sera'];
 const ROUTES = ALL_ROUTES.filter(routeEnabled);
 // Barra (docs/superpowers/specs/2026-12-05-tondo-flow-design.md): Oggi · Pianifica · [Flow] · Discover · Allenamento.
 // main = voci della capsula in quest'ordine (anche lo swipe fra schermate), flow = cerchio al centro,

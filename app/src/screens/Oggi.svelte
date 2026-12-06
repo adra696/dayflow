@@ -30,6 +30,9 @@
   const today = $derived((now, todayStr()));
   const view = $derived(($dataVersion, oggiView($selectedDate, today, now)));
   const isLive = $derived(view.workout?.st === 'live');
+  // recap della sera: card in cima dall'ora "sera" (come Pianifica), solo su oggi e fuori dal Focus
+  const sera = $derived(($dataVersion, $selectedDate === today ? seraView(today, today, now) : null));
+  const showSera = $derived(cardVisible(sera, { today, hour: now.getHours(), focus }));
 
   // orologio: ogni secondo con l'allenamento in corso (cronometro), altrimenti ogni 30 s (saluto, "tra N min", impegni passati)
   $effect(() => {
@@ -145,6 +148,7 @@
 </div>
 <PageSheet>
   <p id="oggi-hold-hint" class="sr-only">{t('oggi.holdHint')}. {t('oggi.swipeHint')}</p>
+  {#if showSera}<EveningCard view={sera} />{/if}
   <Tasks {view} {focus} {onmark} />
   <Habits {view} {focus} {onmark} {onskip} />
   <Agenda {view} {focus} {onmark} />
