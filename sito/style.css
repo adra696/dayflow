@@ -274,3 +274,17 @@ body::before {
   .schermo-app { opacity: 1; transform: none; }
   .js .momento-testo > *, .js .momento-foto, .js .perche li { opacity: 1; transform: none; }
 }
+
+/* ── pagina privacy ── */
+.doc { background: linear-gradient(180deg, transparent 0 120px, var(--paper) 320px) no-repeat top / 100% 320px, var(--sky) no-repeat top / 100% 320px, var(--paper); }
+.doc-testo { width: min(720px, 100% - 40px); margin: 0 auto; padding: 120px 0 80px; }
+.doc-testo h1 { font-size: clamp(40px, 6vw, 60px); line-height: 1.05; }
+.doc-data { color: var(--on-sky); font-size: 14px; margin: 10px 0 56px; }
+.doc-testo h2 { font-size: 26px; margin: 40px 0 12px; }
+.doc-testo p, .doc-testo li { color: var(--ink2); }
+.doc-testo ul { padding-left: 20px; margin: 0; display: grid; gap: 10px; }
+.doc-testo b { color: var(--ink); font-weight: 600; }
+.doc-testo a { color: var(--acc); }
+.doc-nota { margin-top: 40px; font-size: 15px; padding-left: 16px; border-left: 3px solid var(--acc-soft); }
+.vuoto { background: #fff3b0; color: var(--ink); padding: 1px 6px; border-radius: 6px; font-style: italic; }
+.piede a { color: var(--on-sky); min-height: 44px; display: inline-flex; align-items: center; }

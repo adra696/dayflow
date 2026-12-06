@@ -60,7 +60,7 @@ jobs:
           cp dayflow1_0.html "$RUNNER_TEMP/site/"
           # sito di presentazione per i beta tester (sito/, senza la cartella cattura/) in /dayflow/sito/
           mkdir -p "$RUNNER_TEMP/site/sito"
-          cp -R sito/index.html sito/style.css sito/main.js sito/img sito/fonts "$RUNNER_TEMP/site/sito/"
+          cp -R sito/index.html sito/privacy.html sito/style.css sito/main.js sito/img sito/fonts "$RUNNER_TEMP/site/sito/"
           touch "$RUNNER_TEMP/site/.nojekyll"
           ls -la "$RUNNER_TEMP/site"
 
