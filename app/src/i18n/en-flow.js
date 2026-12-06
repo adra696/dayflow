@@ -49,6 +49,7 @@ export default {
     err: {
       off: 'Flow isn’t active yet: the Coach SQL is needed on Supabase.',
       rate: 'Too many messages in an hour: try again later.',
+      cap: 'Flow has reached today’s message limit: try again tomorrow.',
       auth: 'Session expired: log out and log in again.',
       offline: 'You’re offline: the message wasn’t sent.',
       timeout: 'Flow didn’t reply within 2 and a half minutes: try again.',

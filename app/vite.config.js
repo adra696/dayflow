@@ -119,8 +119,9 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
           navigateFallback: 'index.html',
-          // il sito di presentazione (/sito/) non è l'app: il service worker non lo sostituisce con index.html
-          navigateFallbackDenylist: [/\/sito(\/|$)/],
+          // il sito di presentazione (/sito/) e la versione tester (/tester/, build a parte con il suo service worker)
+          // non sono questa app: il service worker non li sostituisce con index.html
+          navigateFallbackDenylist: [/\/sito(\/|$)/, /\/tester(\/|$)/],
           cleanupOutdatedCaches: true,
           // prende il controllo subito: sulla PWA iOS l'app non si chiude quasi mai del tutto, quindi un SW "in attesa"
           // non partiva mai (il vecchio sw.js della v40 restava a servire la vecchia app dalla cache)

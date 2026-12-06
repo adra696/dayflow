@@ -9,6 +9,7 @@
 import { writable } from 'svelte/store';
 import it from './it.js';
 import en from './en.js';
+import { DEV_TOOLS } from '../lib/features.js';
 
 const CATALOGS = { it, en };
 const FALLBACK = 'it';
@@ -97,7 +98,23 @@ function resolveIn(l, key, params) {
   return typeof v === 'string' ? v : undefined;
 }
 
+// Versione tester (DEV_TOOLS spento): i messaggi da sviluppatore ("serve lo SQL 0N", migrazioni da eseguire) diventano
+// un testo semplice per chi prova l'app. Le chiavi originali restano per la versione di Andrea.
+const TESTER_KEYS = {
+  'flow.off': 'tester.flowOff',
+  'flow.err.off': 'tester.flowOff',
+  'flow.convOff': 'tester.convOff',
+  'impostazioni.wk.status.sql07': 'impostazioni.wk.status.pending',
+  'impostazioni.wk.status.sql08': 'impostazioni.wk.status.pending',
+  'impostazioni.wk.foot.missing': 'tester.serverMissing',
+  'impostazioni.wk.foot.sql07': 'tester.serverPartial',
+  'impostazioni.wk.foot.sql08': 'tester.serverPartial',
+  'allenamento.sync.missing': 'tester.serverMissing',
+};
+function testerKey(key, devTools = DEV_TOOLS) { return (!devTools && TESTER_KEYS[key]) || key; }
+
 function t(key, params) {
+  key = testerKey(key);
   let s = resolveIn(cur, key, params);
   if (s === undefined && cur !== FALLBACK) s = resolveIn(FALLBACK, key, params);
   if (s === undefined) {
@@ -137,4 +154,4 @@ function fmtNumber(n, opts, l = cur) {
   return new Intl.NumberFormat(locale(l), opts).format(n);
 }
 
-export { t, has, lang, LANGS, initLang, setLang, detectLang, normalizeLang, locale, fmtDate, fmtTime, fmtNumber };
+export { TESTER_KEYS, testerKey, t, has, lang, LANGS, initLang, setLang, detectLang, normalizeLang, locale, fmtDate, fmtTime, fmtNumber };

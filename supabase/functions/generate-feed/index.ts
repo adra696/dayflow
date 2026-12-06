@@ -42,7 +42,7 @@
 
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import {
-  ADMIN, API, CORS, GEMINI_KEY, MODEL, MODEL_RE, type Usage, authError, authUser, clean, json, overHourLimit, rateError,
+  ADMIN, API, CORS, GEMINI_KEY, MODEL, MODEL_RE, type Usage, authError, authUser, capError, clean, json, overDailyCap, overHourLimit, rateError,
   romeMidnightUtc, romeParts, romeToday, sleep, waitUntil,
 } from '../_shared/base.ts';
 import { callGemini, effectiveModel, thinkingConfig } from '../_shared/gemini.ts';
@@ -61,7 +61,7 @@ const MORNING_TOTAL = 40;      // candidate del mattino, divise tra gli argoment
 const MORE_TOTAL = 12;         // candidate per ogni richiesta "more" dall'app
 const MAX_PER_TOPIC_CALL = 12; // oltre, una sola chiamata dà risultati peggiori
 const MAX_MORE_PER_HOUR = 6;
-const MAX_PROXY_PER_HOUR = 120;  // approfondimenti + chat
+const MAX_PROXY_PER_HOUR = 40;   // approfondimenti + chat (più il tetto al giorno in _shared/base.ts)
 const SEEN_DAYS = 7;           // titoli degli ultimi N giorni esclusi dalla generazione
 const SEEN_MAX_PER_TOPIC = 60;
 const KEEP_DAYS = 30;          // notizie più vecchie cancellate (gli eventi restano)
@@ -174,6 +174,7 @@ Deno.serve(async req => {
     const limit = mode === 'more' || mode === 'profile' ? MAX_MORE_PER_HOUR : mode === 'tts' ? MAX_TTS_PER_HOUR
       : mode === 'coach' ? MAX_COACH_PER_HOUR : MAX_PROXY_PER_HOUR;
     if (await overHourLimit(user.id, mode, limit)) return rateError();
+    if (await overDailyCap(user.id, mode)) return capError();
   }
   try {
     if (mode === 'tts') return await synthTts(admin, user.id, body);

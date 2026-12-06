@@ -142,6 +142,7 @@ export default {
       pool: 'Non riesco a leggere le notizie dal cloud.',
       auth: 'Sessione scaduta: esci e accedi di nuovo.',
       rate: 'Troppe richieste in poco tempo. Riprova tra qualche minuto.',
+      cap: 'Per oggi hai raggiunto il limite di richieste: riprova domani.',
       quota: 'Quota dell’AI esaurita. Riprova più tardi.',
       server: 'L’AI è temporaneamente non disponibile.',
       model: 'Il modello AI non è disponibile.',

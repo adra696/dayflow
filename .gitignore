@@ -9,6 +9,7 @@ Claude outputs/
 node_modules/
 # build della nuova UI (Svelte + Vite)
 app/dist/
+app/dist-tester/
 .vscode/
 .idea/
 .DS_Store

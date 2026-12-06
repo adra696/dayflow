@@ -3,7 +3,7 @@ export default {
   pianifica: {
     title: 'Pianifica',
     vista: 'Vista di Pianifica',
-    vistaRito: 'Rito',
+    vistaRito: 'Pianifica',
     vistaCal: 'Calendario',
     titleTomorrow: 'Prepara domani',
     pickDay: 'Scegli un giorno',

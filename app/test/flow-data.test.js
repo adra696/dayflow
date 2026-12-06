@@ -157,6 +157,7 @@ test('errori: SQL mancante (503), funzione vecchia, timeout, offline; Riprova', 
 
 test('flowError: chiavi i18n per i casi comuni, testo della vecchia app per la configurazione', () => {
   assert.equal(flowError({ code: 'http', status: 429, detail: 'dayflow-rate' }).key, 'flow.err.rate');
+  assert.equal(flowError({ code: 'http', status: 429, detail: 'dayflow-cap' }).key, 'flow.err.cap');
   assert.equal(flowError({ code: 'http', status: 401, detail: 'dayflow-auth' }).key, 'flow.err.auth');
   assert.equal(flowError({ code: 'network' }).key, 'flow.err.network');
   assert.equal(flowError({ code: 'http', status: 429, detail: '' }).key, 'flow.err.busy');

@@ -142,6 +142,7 @@ export default {
       pool: 'Can’t read the news from the cloud.',
       auth: 'Session expired: log out and log in again.',
       rate: 'Too many requests in a short time. Try again in a few minutes.',
+      cap: 'You’ve reached today’s request limit: try again tomorrow.',
       quota: 'AI quota used up. Try again later.',
       server: 'The AI is temporarily unavailable.',
       model: 'The AI model is not available.',

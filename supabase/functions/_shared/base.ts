@@ -48,6 +48,28 @@ export async function overHourLimit(userId: string, kind: string, limit: number)
   return (count ?? 0) >= limit;
 }
 
+// ── tetto di spesa per l'AI (versione tester) ──
+// Richieste che costano (Gemini) contate in feed_runs nelle ultime 24 ore. Due limiti, modificabili dai segreti:
+//   DAILY_USER_<KIND> (per utente: flow 80, proxy 60, more 20, profile 5) e DAILY_TOTAL (tutti gli utenti, tutti
+//   i tipi insieme: 800). Il cron del mattino non passa di qui. Superato un limite: 429 'dayflow-cap'.
+// Con ~0,5 centesimi a richiesta (gemini-2.5-flash a pagamento) DAILY_TOTAL = 800 vale al massimo ~4 $ al giorno.
+const CAP_KINDS = ['flow', 'coach', 'proxy', 'more', 'profile'];
+const DAILY_USER: Record<string, number> = { flow: 80, coach: 80, proxy: 60, more: 20, profile: 5 };
+const envNum = (k: string, d: number) => { const n = Number(Deno.env.get(k)); return Number.isFinite(n) && n > 0 ? n : d; };
+export const capError = () => json({ error: { message: 'dayflow-cap' } }, 429);
+export async function overDailyCap(userId: string, kind: string) {
+  if (!CAP_KINDS.includes(kind)) return false;
+  const since = new Date(Date.now() - 86400_000).toISOString();
+  const [mine, all] = await Promise.all([
+    ADMIN.from('feed_runs').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('kind', kind).gte('started_at', since),
+    ADMIN.from('feed_runs').select('id', { count: 'exact', head: true })
+      .in('kind', CAP_KINDS).gte('started_at', since),
+  ]);
+  if ((mine.count ?? 0) >= envNum('DAILY_USER_' + kind.toUpperCase(), DAILY_USER[kind])) return true;
+  return (all.count ?? 0) >= envNum('DAILY_TOTAL', 800);
+}
+
 // ── testo e date di Roma ──
 export function clean(v: unknown, max: number) { return String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max); }
 export function romeParts(d = new Date()) {

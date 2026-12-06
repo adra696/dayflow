@@ -11,7 +11,7 @@
 // SUPABASE_SERVICE_ROLE_KEY e SUPABASE_ANON_KEY ci sono già in ogni Edge Function). Verify JWT va DISATTIVATO
 // (config.toml): il JWT lo controlla la funzione con auth.getUser.
 
-import { GEMINI_KEY, CORS, authError, authUser, json, overHourLimit, rateError } from '../_shared/base.ts';
+import { GEMINI_KEY, CORS, authError, authUser, capError, json, overDailyCap, overHourLimit, rateError } from '../_shared/base.ts';
 import { MAX_COACH_PER_HOUR } from '../_shared/agent.ts';
 import { type FlowBody, flowChat } from '../_shared/flow.ts';
 
@@ -24,6 +24,7 @@ Deno.serve(async req => {
   const user = await authUser(req);
   if (!user) return authError();
   if (await overHourLimit(user.id, 'flow', MAX_COACH_PER_HOUR)) return rateError();
+  if (await overDailyCap(user.id, 'flow')) return capError();
   try {
     return await flowChat(user.id, user.token, body);
   } catch (e) {

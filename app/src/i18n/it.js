@@ -202,4 +202,18 @@ export default {
     scrollHint: 'Scorri: la data grande sfuma, poi compare la capsula. Toccala per tornare su.',
     row: 'Riga {n}',
   },
+  // versione tester: messaggi semplici al posto di quelli da sviluppatore (vedi TESTER_KEYS in index.js)
+  tester: {
+    flowOff: 'Flow non è disponibile in questo momento: riprova più tardi.',
+    convOff: 'Per ora c’è una sola conversazione: continua questa.',
+    serverMissing: 'Per ora gli allenamenti si salvano solo su questo dispositivo.',
+    serverPartial: 'Per ora alcuni dati degli allenamenti restano solo su questo dispositivo.',
+  },
+  // versione di Andrea aperta da un account che non è il suo (lib/owner.js)
+  privata: {
+    title: 'Questa è la versione privata',
+    text: 'La versione di DayFlow per chi la prova è a un altro indirizzo. Il tuo account funziona anche lì.',
+    open: 'Apri DayFlow',
+    logout: 'Esci',
+  },
 };

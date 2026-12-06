@@ -5,6 +5,9 @@
   import { lang } from './i18n/index.js';
   import { session } from './lib/data.js';
   import Accesso from './screens/Accesso.svelte';
+  import Privata from './screens/Privata.svelte';
+  import { blockedHere } from './lib/owner.js';
+  import { DEV_TOOLS } from './lib/features.js';
   import { route } from './lib/router.js';
   import TabBar from './components/shell/TabBar.svelte';
   import Toast from './components/ui/Toast.svelte';
@@ -40,6 +43,8 @@
     <div class="app boot" aria-busy="true"></div>
   {:else if $session.status === 'out'}
     <Accesso />
+  {:else if blockedHere($session.user?.id)}
+    <Privata />
   {:else}
   {#snippet screen(id, peek = false)}
     {#if id === 'impostazioni'}
@@ -56,7 +61,7 @@
       <PianificaHome {peek} />
     {:else if id === 'discover'}
       <Discover />
-    {:else if id === 'prova'}
+    {:else if id === 'prova' && DEV_TOOLS}
       <Prova />
     {:else}
       <Placeholder {id} />
@@ -81,7 +86,7 @@
   {#if $focus}<div class="focus-frame" aria-hidden="true"></div>{/if}
   {/if}
   <Toast />
-  {#if $scrollDebug}<ScrollDebug />{/if}
+  {#if DEV_TOOLS && $scrollDebug}<ScrollDebug />{/if}
 {/key}
 
 <style>

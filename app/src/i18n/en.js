@@ -202,4 +202,16 @@ export default {
     scrollHint: 'Scroll: the big date fades, then the capsule appears. Tap it to go back up.',
     row: 'Row {n}',
   },
+  tester: {
+    flowOff: 'Flow isn’t available right now: try again later.',
+    convOff: 'For now there is a single conversation: keep going with this one.',
+    serverMissing: 'For now workouts are saved only on this device.',
+    serverPartial: 'For now some workout data stays only on this device.',
+  },
+  privata: {
+    title: 'This is the private version',
+    text: 'The version of DayFlow for testers is at another address. Your account works there too.',
+    open: 'Open DayFlow',
+    logout: 'Log out',
+  },
 };

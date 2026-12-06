@@ -160,6 +160,7 @@ function discError(e) {
   if (e.code === 'pool') return { key: 'discover.err.pool', params: {} };
   if (e.detail === 'dayflow-auth') return { key: 'discover.err.auth', params: {} };
   if (e.detail === 'dayflow-rate') return { key: 'discover.err.rate', params: {} };
+  if (e.detail === 'dayflow-cap') return { key: 'discover.err.cap', params: {} };
   if (e.code === 'http') {
     if (e.status === 401 || e.status === 403) return { key: 'discover.err.auth', params: {} };
     if (e.status === 429) return { key: 'discover.err.quota', params: {} };
