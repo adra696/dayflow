@@ -1,4 +1,4 @@
-// Strato dati dell'agente Flow (screens/Flow.svelte). Edge Function generate-feed mode 'flow' (risposta { testo, azioni,
+// Strato dati dell'agente Flow (screens/Flow.svelte). Edge Function flow (supabase/functions/flow; risposta { testo, azioni,
 // messaggi, model }, stesse tabelle del Coach: coach_messages con la colonna conversazione dello SQL 09, coach_notes).
 // Le azioni sulle giornate (impegno, compito, abitudine, allenamento_sposta) le applica il client con lib/flow-actions.js.
 // Logica ricopiata da js/coach.js (che tocca il DOM e non si può importare); le funzioni pure vengono da
@@ -21,7 +21,7 @@
 //                            vecchia app) con mergeHistory
 // sendFlow(text, { timeoutMs }) → Promise<{ ok, reason? }>  reason: 'empty'|'busy'|'out'|'tooLong'|'error'|'stale'
 //                            bolla ottimistica (pending), prima wkFlushAll(5000) se il modulo allenamenti è acceso,
-//                            poi { mode: 'flow', text, model?, lang, oggi, allenamenti, conversazione?, contesto } (timeout
+//                            poi { text, model?, lang, oggi, allenamenti, conversazione?, contesto } (timeout
 //                            150 s); prima del fetch segna dayflow_flow_pending { uid, conv, text, at } (tolto a risposta
 //                            gestita o errore HTTP, resta su timeout/rete); azioni immediate applicate (id in
 //                            dayflow_flow_applied { uid, ids }, ultime 200); azioni su allenamenti → wkLoadAll(true)
@@ -49,7 +49,7 @@ import { session, todayStr } from './data.js';
 import { isOn } from './features.js';
 import { buildFlowContext, normalizeFlowActions, isImmediate, applyAction, undoAction, applyRows, undoRows } from './flow-actions.js';
 
-const FLOW_FN_PATH = '/functions/v1/generate-feed';
+const FLOW_FN_PATH = '/functions/v1/flow';
 const MSGS_LS = 'dayflow_coach_msgs';     // condivisa con la vecchia app (js/coach.js), stesso formato
 const MODEL_LS = 'dayflow_coach_model';
 const DISCOVER_MODEL_LS = 'dayflow_gemini_model';
@@ -219,6 +219,8 @@ function flowError(err, { online: on = true } = {}) {
   const e = err || {};
   const base = coachErrorMessage(e, { online: on });
   const status = Number(e.status) || 0;
+  // coachErrorMessage parla di generate-feed (il Coach): Flow ha la sua funzione
+  if (/^Funzione generate-feed non trovata/.test(base.msg)) base.msg = 'Funzione flow non trovata su Supabase: è stata pubblicata?';
   const out = (key, params) => ({ key, params, msg: base.msg, tech: base.tech, retry: base.retry });
   if (e.detail === 'dayflow-coach-off') return out('flow.err.off');
   if (e.detail === 'dayflow-rate') return out('flow.err.rate');
@@ -378,7 +380,7 @@ async function sendFlow(raw, { timeoutMs = FLOW_TIMEOUT_MS, audio = null } = {})
     const conv = st.convOff ? null : st.conv;
     writeLS(PENDING_LS, { uid: st.uid, conv, text, at: Date.now(), ...(audio ? { audio: true } : {}) });
     const res = await flowFetch({
-      mode: 'flow', ...(audio ? { audio: { mime: audio.mime, data: audio.data, ms: audio.ms } } : { text }), ...(model ? { model } : {}), lang: get(uiLang), oggi, allenamenti: contesto.allenamenti,
+      ...(audio ? { audio: { mime: audio.mime, data: audio.data, ms: audio.ms } } : { text }), ...(model ? { model } : {}), lang: get(uiLang), oggi, allenamenti: contesto.allenamenti,
       ...(conv ? { conversazione: conv } : {}), contesto,
     }, ctrl.signal);
     if (!res.ok) { dropLS(PENDING_LS); throw await httpError(res); }
