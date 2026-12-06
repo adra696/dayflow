@@ -219,7 +219,9 @@ async function signup(email, password) {
   if (password.length < 6) return { ok: false, error: 'auth.errShort' };
   if (!sb) return { ok: false, error: 'auth.errNetwork' };
   try {
-    const { error } = await sb.auth.signUp({ email, password });
+    // il link di conferma riporta alla versione da cui ci si è registrati (tester o radice), non al Site URL
+    const emailRedirectTo = globalThis.location ? location.origin + location.pathname : undefined;
+    const { error } = await sb.auth.signUp({ email, password, ...(emailRedirectTo ? { options: { emailRedirectTo } } : {}) });
     if (error) return { ok: false, error: authErrorKey(error.message), detail: error.message };
     return { ok: true, info: 'auth.signupOk' };
   } catch (e) { return { ok: false, error: authErrorKey(e && e.message), detail: e && e.message }; }
