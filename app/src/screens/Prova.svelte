@@ -242,7 +242,7 @@
   .step { display: flex; align-items: center; gap: 4px; }
   .step button { width: 44px; height: 44px; border-radius: 50%; background: var(--tile); color: var(--acc); font-size: 20px; }
   .step span { font: 500 17px var(--serif); min-width: 140px; text-align: center; }
-  .facts { list-style: none; margin-top: 12px; background: var(--tile); border-radius: var(--r-md); padding: 4px 16px; }
+  .facts { list-style: none; margin-top: 12px; background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 4px 16px; }
   .facts li { padding: 12px 0; font-size: 14px; color: var(--ink2); }
   .facts li + li { border-top: 1px solid var(--line); }
   .facts.mono li { font-variant-numeric: tabular-nums; }
@@ -252,7 +252,7 @@
   .daynav button { width: 44px; height: 44px; border-radius: 50%; background: var(--tile); color: var(--acc); font-size: 22px; }
   .dn-date { flex: 1; text-align: center; font: 500 17px var(--serif); }
   .pct { font: 500 28px var(--serif); margin-top: 12px; }
-  .dlist { list-style: none; background: var(--tile); border-radius: var(--r-md); padding: 4px 8px; }
+  .dlist { list-style: none; background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 4px 8px; }
   .dlist li { display: flex; align-items: center; gap: 8px; min-height: 52px; }
   .dlist li + li { border-top: 1px solid var(--line); }
   .chk { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 48px; text-align: left; color: var(--ink); font-size: 15px; }

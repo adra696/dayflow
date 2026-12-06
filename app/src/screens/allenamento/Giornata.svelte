@@ -460,7 +460,7 @@
   .lastline { margin-top: 14px; font: 400 13px var(--sans); color: var(--ink3); }
 
   /* cardio (spike .cardio) */
-  .cardio { display: flex; align-items: center; gap: 8px; background: var(--tile); border-radius: var(--r-md); padding: 12px 4px 12px 16px; min-height: 68px; }
+  .cardio { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 12px 4px 12px 16px; min-height: 68px; }
   .cardio + .cardio { margin-top: 8px; }
   .cardio.plan { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
   .cd { flex: 1; min-width: 0; }
@@ -500,7 +500,7 @@
   /* menu ⋯ */
   .mt { font: 500 24px/1.2 var(--serif); margin-bottom: 12px; }
   .mh { font-size: 13px; color: var(--ink3); margin: -6px 0 10px; }
-  .mlist { display: flex; flex-direction: column; background: var(--tile); border-radius: var(--r-md); overflow: hidden; }
+  .mlist { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); overflow: hidden; }
   .mi {
     display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; text-align: left; width: 100%;
     font: 500 16px var(--sans); color: var(--ink); transition: background .15s;

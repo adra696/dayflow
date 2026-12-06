@@ -722,7 +722,7 @@
   .hab.skip .sk { display: block; }
 
   /* passo 3 */
-  .agenda { background: var(--tile); border-radius: var(--r-md); padding: 2px 16px; }
+  .agenda { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 2px 16px; }
   .ag { display: flex; align-items: center; gap: 14px; padding: 13px 0; font-size: 15px; min-height: 48px; }
   .ag + .ag { border-top: 1px solid var(--line); }
   .ag .h { width: 44px; flex: none; font: 500 16px var(--serif); color: var(--acc); }
@@ -733,7 +733,7 @@
   .ag.cal .h { color: var(--ink3); }
   .tag { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink3); flex: none; }
   .tag svg { width: 12px; height: 12px; }
-  .wkc { background: var(--tile); border-radius: var(--r-md); padding: 2px 16px; margin-top: 12px; }
+  .wkc { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 2px 16px; margin-top: 12px; }
   .wkr { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: 15px; }
   .wkr .em { font-size: 20px; width: 28px; text-align: center; flex: none; }
   .wkr .tx { min-width: 0; }
@@ -766,7 +766,7 @@
   .sum-h { display: flex; align-items: center; gap: 12px; margin: 22px 0 14px; }
   .sum-h .ok { width: 34px; height: 34px; border-radius: 50%; background: var(--acc); color: var(--paper); display: grid; place-items: center; font-size: 17px; flex: none; }
   .sum-h h3 { font-size: 26px; }
-  .card { background: var(--tile); border-radius: var(--r-md); padding: 4px 16px 14px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 4px 16px 14px; margin-bottom: 12px; }
   .card-h { display: flex; align-items: center; min-height: 44px; }
   .card-h b { font: 500 17px var(--serif); }
   .card-h .lnk { margin-right: -4px; }

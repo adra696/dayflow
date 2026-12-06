@@ -13,6 +13,6 @@
 <style>
   .group + :global(.group) { margin-top: 4px; }
   .gtitle { font-size: 12px; font-weight: 600; color: var(--ink3); margin: 20px 4px 0; }
-  .card { background: var(--tile); border-radius: var(--r-md); padding: 0 16px; margin-top: 8px; }
+  .card { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 0 16px; margin-top: 8px; }
   .gfoot { font-size: 12px; color: var(--ink3); margin: 8px 4px 0; line-height: 1.4; }
 </style>

@@ -242,7 +242,7 @@
   .hint { margin-top: 10px; font: 400 13px/1.45 var(--sans); color: var(--ink3); }
 
   h3 { font: 500 22px var(--serif); margin: 32px 0 12px; }
-  .exc { background: var(--tile); border-radius: var(--r-md); padding: 10px 8px 12px 12px; }
+  .exc { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 10px 8px 12px 12px; }
   .exc.ss { box-shadow: inset 3px 0 0 var(--acc); }
   .exc + .exc { margin-top: 10px; }
   .exc input { background: var(--paper); }

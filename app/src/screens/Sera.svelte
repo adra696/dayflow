@@ -90,7 +90,7 @@
     position: absolute; z-index: 3; top: calc(max(var(--safe-top), 12px) + 2px); right: calc(12px + var(--safe-right));
     width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--on-sky);
   }
-  .sum { display: flex; align-items: center; gap: 16px; margin: 16px 0 4px; padding: 14px 16px; border-radius: var(--r-md); background: var(--tile); }
+  .sum { display: flex; align-items: center; gap: 16px; margin: 16px 0 4px; padding: 14px 16px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--card-edge); }
   .ring {
     flex: none; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center;
     background: conic-gradient(var(--acc) 0 var(--p), var(--acc-soft) var(--p) 100%);

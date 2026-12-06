@@ -32,7 +32,7 @@
 <style>
   h3 { font: 500 22px var(--serif); margin: 32px 0 12px; }
 
-  .agenda { background: var(--tile); border-radius: var(--r-md); padding: 2px 16px; }
+  .agenda { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 2px 16px; }
   .ag { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 0; font-size: 15px; min-height: 48px; text-align: left; transition: transform .12s; }
   .ag + .ag { border-top: 1px solid var(--line); }
   .ag:global(.pressing) { transform: scale(.96); transition: transform .28s ease-out; }

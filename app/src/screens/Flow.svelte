@@ -490,7 +490,7 @@
   .dots i:nth-child(3) { animation-delay: .36s; }
   @keyframes dot { 0%, 70%, 100% { opacity: .25; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-4px); } }
 
-  .err { align-self: stretch; padding: 14px 16px; border-radius: var(--r-md); background: var(--tile); }
+  .err { align-self: stretch; padding: 14px 16px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--card-edge); }
   .err p { font: 500 15px/1.45 var(--sans); color: var(--alert); }
   .err small { display: block; margin-top: 4px; font: 400 12px/1.4 var(--sans); color: var(--ink3); overflow-wrap: anywhere; }
   .cbtn2 {

@@ -227,7 +227,7 @@
   .exit { margin-top: 16px; }
   .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 16px; margin-bottom: 12px; }
   .tile {
-    background: var(--tile); border-radius: var(--r-md); padding: 16px; min-height: 112px; text-align: left; color: var(--ink);
+    background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 16px; min-height: 112px; text-align: left; color: var(--ink);
     display: flex; flex-direction: column; justify-content: space-between; min-width: 0;
   }
   .tile svg { width: 24px; height: 24px; color: var(--acc); }

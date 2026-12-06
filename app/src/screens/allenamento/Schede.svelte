@@ -123,7 +123,7 @@
   .note { margin-top: 8px; padding: 12px 16px; border-radius: var(--r-md); background: var(--acc-soft); font: 400 13px/1.45 var(--sans); color: var(--ink); }
 
   /* proposta del Coach */
-  .prop { background: var(--tile); border-radius: var(--r-md); padding: 16px 16px 8px; }
+  .prop { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 16px 16px 8px; }
   .prop + .prop { margin-top: 12px; }
   .from { font: 600 11px var(--sans); color: var(--acc); text-transform: uppercase; letter-spacing: 1.2px; }
   .prop h4 { font: 500 24px/1.15 var(--serif); letter-spacing: -.4px; margin-top: 4px; overflow-wrap: anywhere; }
@@ -146,7 +146,7 @@
   .list { display: flex; flex-direction: column; gap: 8px; }
   .card {
     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 12px 12px 12px 16px; text-align: left;
-    background: var(--tile); border-radius: var(--r-md); color: var(--ink); transition: transform .15s;
+    background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); color: var(--ink); transition: transform .15s;
   }
   .card:active { transform: scale(.985); }
   .cm { flex: 1; min-width: 0; }

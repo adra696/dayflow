@@ -43,6 +43,8 @@
 <style>
   h3 { font: 500 22px var(--serif); margin: 12px 0 12px; display: flex; align-items: baseline; gap: 10px; }
 
+  .tasks { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 0 16px; }
+  .task + .task, .xlabel + .task { border-top: 1px solid var(--line); }
   .task {
     display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 0; font-size: 16px; min-height: 52px;
     text-align: left; transition: transform .12s;
@@ -60,11 +62,11 @@
   .t { overflow-wrap: anywhere; }
 
   /* cose in più: secondarie, numero piccolo e chiaro (centrato nello spazio del numero grande) */
-  .xlabel { font-size: 12px; font-weight: 500; color: var(--ink3); margin-top: 8px; }
+  .xlabel { font-size: 12px; font-weight: 500; color: var(--ink3); padding-top: 12px; border-top: 1px solid var(--line); }
   .num.sm { width: 28px; height: 28px; margin: 0 3px; font-size: 14px; color: var(--ink3); }
   .extra .t { color: var(--ink2); }
 
-  .empty { background: var(--tile); border-radius: var(--r-md); padding: 22px 16px; text-align: center; }
+  .empty { background: var(--card); border: 1px solid var(--card-edge); border-radius: var(--r-md); padding: 22px 16px; text-align: center; }
   .empty p { font: 400 19px var(--serif); color: var(--ink2); }
   .write {
     margin-top: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
