@@ -46,16 +46,28 @@ jobs:
         working-directory: app
         run: npm test
 
+      # versione di Andrea (radice): con DAYFLOW_OWNER_IDS impostata (Settings → Secrets and variables → Actions →
+      # Variables, id utente Supabase separati da virgola) gli altri account vedono solo il link alla versione tester
       - name: Build della nuova UI
         working-directory: app
         env:
           DAYFLOW_BASE: ${{ steps.pages.outputs.base_path }}/
+          VITE_OWNER_IDS: ${{ vars.DAYFLOW_OWNER_IDS }}
         run: npm run build
+
+      # versione tester (/tester/): senza opzioni da sviluppatore, con il suo service worker
+      - name: Build della versione tester
+        working-directory: app
+        env:
+          DAYFLOW_BASE: ${{ steps.pages.outputs.base_path }}/tester/
+        run: npm run build:tester -- --outDir dist-tester
 
       - name: Componi il sito
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           cp -R app/dist/. "$RUNNER_TEMP/site/"
+          mkdir -p "$RUNNER_TEMP/site/tester"
+          cp -R app/dist-tester/. "$RUNNER_TEMP/site/tester/"
           # la PWA già installata sull'iPhone può aprire dayflow1_0.html: redirect a index.html (ora la beta)
           cp dayflow1_0.html "$RUNNER_TEMP/site/"
           # sito di presentazione per i beta tester (sito/, senza la cartella cattura/) in /dayflow/sito/
