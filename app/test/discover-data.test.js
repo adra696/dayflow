@@ -329,6 +329,7 @@ test('articolo: errore HTTP 429 e rete assente → chiavi d\'errore', async () =
   assert.equal(get(D.article).error.key, 'discover.err.quota');
   D.closeArticle();
   assert.equal(D.discError({ code: 'http', status: 400, detail: 'dayflow-rate' }).key, 'discover.err.rate');
+  assert.equal(D.discError({ code: 'http', status: 429, detail: 'dayflow-cap' }).key, 'discover.err.cap');
   assert.equal(D.discError({ code: 'network' }).key, 'discover.err.network');
 });
 

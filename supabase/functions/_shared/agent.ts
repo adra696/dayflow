@@ -14,7 +14,7 @@ import {
 } from './schede.js';
 
 // Coach (Allenamenti)
-const MAX_COACH_PER_HOUR = 60;   // messaggi a utente
+const MAX_COACH_PER_HOUR = 30;   // messaggi a utente (più il tetto al giorno in base.ts)
 const COACH_TEXT_MAX = 2000;     // caratteri del messaggio dell'utente
 const COACH_HISTORY = 30;        // battute precedenti mandate a Gemini
 const COACH_NOTES_MAX = 50;      // note attive nella systemInstruction

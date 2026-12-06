@@ -224,6 +224,7 @@ function flowError(err, { online: on = true } = {}) {
   const out = (key, params) => ({ key, params, msg: base.msg, tech: base.tech, retry: base.retry });
   if (e.detail === 'dayflow-coach-off') return out('flow.err.off');
   if (e.detail === 'dayflow-rate') return out('flow.err.rate');
+  if (e.detail === 'dayflow-cap') return out('flow.err.cap');
   if (e.detail === 'dayflow-auth') return out('flow.err.auth');
   if (on === false) return out('flow.err.offline');
   if (e.code === 'timeout') return out('flow.err.timeout');
