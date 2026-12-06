@@ -27,6 +27,7 @@ test('setTheme salva in dayflow_theme, aggiorna lo store e initTheme lo rilegge'
 });
 
 test('data-mode: tema scuro o Focus; data-focus solo col Focus', () => {
+  setFocusAvailable(true);
   const prev = globalThis.document;
   const el = { dataset: {} };
   const meta = { content: '', setAttribute(k, v) { this[k] = v; } };
@@ -48,8 +49,17 @@ test('data-mode: tema scuro o Focus; data-focus solo col Focus', () => {
   globalThis.document = prev;
 });
 
+test('modalità Focus spenta di default: il Focus salvato non si accende', () => {
+  localStorage.removeItem(FOCUS_AVAIL_LS);
+  localStorage.setItem(FOCUS_LS, '1');
+  initTheme();
+  assert.deepEqual([get(focusAvailable), get(focus)], [false, false]);
+  assert.equal(setFocus(true), false);
+});
+
 test('Focus: salvato in dayflow_focus_nuova, letto anche nel vecchio formato true', () => {
   assert.equal(FOCUS_LS, 'dayflow_focus_nuova');
+  setFocusAvailable(true);
   setFocus(true);
   assert.equal(localStorage.getItem(FOCUS_LS), '1');
   assert.equal(get(focus), true);
@@ -62,6 +72,7 @@ test('Focus: salvato in dayflow_focus_nuova, letto anche nel vecchio formato tru
 });
 
 test('modalità Focus non disponibile: spegne il Focus e lo tiene spento', () => {
+  setFocusAvailable(true);
   setFocus(true);
   setFocusAvailable(false);
   assert.equal(localStorage.getItem(FOCUS_AVAIL_LS), '0');

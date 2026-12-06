@@ -5,7 +5,7 @@
 // (App.svelte) e la data piena (DawnBand), così resta riconoscibile anche col tema scuro (decisione 6 dic 2026).
 // Focus (si accende/spegne toccando "% fatto" in Oggi): vale in tutta l'app finché non lo spegni; Oggi in più nasconde
 // le voci fatte. Salvato in 'dayflow_focus_nuova' ('1' | '0'; 'true' accettato, scritto dalle versioni precedenti).
-// Modalità Focus disponibile (Impostazioni → Oggi): 'dayflow_focus_disponibile' ('0' = spenta, default accesa);
+// Modalità Focus disponibile (Impostazioni → Oggi): 'dayflow_focus_disponibile' ('1' = accesa; default SPENTA, 6 dic 2026);
 // spenta, il tocco su "% fatto" non fa niente e un Focus acceso si spegne. In prova: Andrea decide se tenerla.
 import { writable } from 'svelte/store';
 
@@ -20,10 +20,10 @@ const FOCUS_AVAIL_LS = 'dayflow_focus_disponibile';
 
 const theme = writable(DEFAULT_THEME);
 const focus = writable(false);
-const focusAvailable = writable(true);
+const focusAvailable = writable(false);
 let current = DEFAULT_THEME;
 let focusOn = false;
-let focusAvail = true;
+let focusAvail = false;
 let mql = null;
 
 function normalizeTheme(v) { return THEMES.includes(v) ? v : DEFAULT_THEME; }
@@ -57,7 +57,7 @@ function initTheme() {
   const v = normalizeTheme(lsGet(LS_KEY));
   current = v;
   theme.set(v);
-  focusAvail = lsGet(FOCUS_AVAIL_LS) !== '0';
+  focusAvail = lsGet(FOCUS_AVAIL_LS) === '1';
   focusAvailable.set(focusAvail);
   const f = lsGet(FOCUS_LS);
   focusOn = focusAvail && (f === '1' || f === 'true');
