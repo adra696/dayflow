@@ -1,4 +1,5 @@
-# Pubblica su Supabase le migrazioni (supabase/migrations) e la Edge Function generate-feed.
+# Pubblica su Supabase le migrazioni (supabase/migrations) e le Edge Function generate-feed e flow (codice comune in
+# supabase/functions/_shared: una modifica lì ripubblica tutte e due).
 # PRIMA di attivarlo serve il setup una tantum di supabase/SETUP.md → "Deploy automatico (una tantum)":
 # le migrazioni di base sono già applicate a mano in produzione e vanno segnate come applicate con `migration repair`.
 #
@@ -19,7 +20,7 @@ on:
         type: boolean
         default: true
       functions:
-        description: 'Pubblica la funzione generate-feed'
+        description: 'Pubblica le funzioni generate-feed e flow'
         type: boolean
         default: true
 
@@ -140,6 +141,19 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      # Controllo dei tipi prima del deploy: un nome non esportato fra i file di _shared romperebbe tutte e due le funzioni.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Controllo dei tipi (deno check)
+        working-directory: supabase/functions
+        env:
+          DENO_NO_PACKAGE_JSON: '1'
+        run: deno check generate-feed/index.ts flow/index.ts
+
       # --use-api: bundle sul server di Supabase, senza Docker. --no-verify-jwt come in config.toml (il cron usa la chiave anon).
       - name: Pubblica generate-feed
         run: supabase functions deploy generate-feed --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes
+
+      - name: Pubblica flow
+        run: supabase functions deploy flow --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes
