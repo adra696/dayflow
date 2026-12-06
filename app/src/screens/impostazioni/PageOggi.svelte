@@ -1,14 +1,14 @@
 <script>
-  // Oggi: interruttore Focus (localStorage 'dayflow_focus_nuova', letto dalla schermata Oggi).
+  // Oggi: modalità Focus disponibile o no (lib/theme.js, 'dayflow_focus_disponibile'), ora di "Prepara domani".
   import { t } from '../../i18n/index.js';
-  import { focusPref, setFocusPref } from '../../lib/impostazioni-data.js';
+  import { focusAvailable, setFocusAvailable } from '../../lib/theme.js';
   import ListGroup from '../../components/ui/ListGroup.svelte';
   import ListRow from '../../components/ui/ListRow.svelte';
   import Switch from '../../components/ui/Switch.svelte';
   import { getEveningHour, setEveningHour, EVENING_MIN, EVENING_MAX } from '../../lib/pianifica-data.js';
 
   let on = $state(false);
-  $effect(() => { on = $focusPref; });
+  $effect(() => { on = $focusAvailable; });
 
   // Pianifica: da che ora si apre su domani ("Prepara domani")
   let evening = $state(getEveningHour());
@@ -20,7 +20,7 @@
 
 <ListGroup foot={t('impostazioni.oggi.foot')}>
   <ListRow title={t('impostazioni.oggi.focus')}>
-    {#snippet trailing()}<Switch checked={on} label={t('impostazioni.oggi.focus')} onchange={setFocusPref} />{/snippet}
+    {#snippet trailing()}<Switch checked={on} label={t('impostazioni.oggi.focus')} onchange={setFocusAvailable} />{/snippet}
   </ListRow>
 </ListGroup>
 

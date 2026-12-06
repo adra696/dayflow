@@ -11,9 +11,15 @@
   <link rel="icon" href="icons/icon-180.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>DayFlow</title>
+  <script>
+    /* tema scuro prima del bundle (stessa regola di src/lib/theme.js): niente lampo chiaro allo splash */
+    try{var th=localStorage.getItem('dayflow_theme');if(th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.dataset.mode='dark';document.querySelector('meta[name="theme-color"]').setAttribute('content','#000000')}}catch(e){}
+  </script>
   <style>
     /* Splash di avvio a freddo: vive qui perché deve funzionare prima del bundle JS */
     #splash{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#f8dfbf 0%,#f3c4a2 60%,#eaa985 100%);pointer-events:none;animation:sp-fail 300ms 4s forwards}
+    [data-mode=dark] #splash{background:#000}
+    [data-mode=dark] #splash .sp-glow{display:none}
     #splash.out{opacity:0;transition:opacity 220ms ease-out}
     #splash svg{width:min(46vw,220px);height:auto;overflow:visible}
     #splash .sp-c{stroke-opacity:.2;animation:sp-on 160ms ease-out forwards;animation-delay:calc(150ms + var(--i) * 110ms)}
@@ -31,7 +37,7 @@
         <radialGradient id="sp-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3e2" stop-opacity="0.75"/><stop offset="1" stop-color="#fff3e2" stop-opacity="0"/></radialGradient>
         <clipPath id="sp-clip"><rect x="0" y="0" width="512" height="320"/></clipPath>
       </defs>
-      <circle cx="256" cy="320" r="230" fill="url(#sp-glow)"/>
+      <circle class="sp-glow" cx="256" cy="320" r="230" fill="url(#sp-glow)"/>
       <g fill="none" stroke="#b4603c" stroke-width="30" stroke-linecap="round">
         <path class="sp-c" style="--i:0" d="M95.0 272.0 A168 168 0 0 1 113.8 230.5"/>
         <path class="sp-c" style="--i:1" d="M146.7 192.4 A168 168 0 0 1 185.0 167.8"/>

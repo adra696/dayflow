@@ -2,15 +2,17 @@
   // Oggi (home), spike/home.html variante A4: fascia alba con data + saluto e le etichette, poi le tre cose,
   // le abitudini e l'agenda degli impegni. Dati veri del giorno selezionato (lib/data.js + lib/oggi-data.js);
   // si ridisegna da sola quando cambia dataVersion (azioni locali e sync remoto).
-  // Focus: tocco su "% fatto" → UI scura (data-mode=dark su <html>), tendina dall'alto, voci fatte nascoste.
+  // Focus: tocco su "% fatto" (se la modalità è disponibile, Impostazioni → Oggi) → lib/theme.js setFocus: palette scura,
+  // cornice d'accento e data piena in tutta l'app finché non lo spegni; qui in più tendina dall'alto e voci fatte nascoste.
   import { onDestroy, flushSync } from 'svelte';
   import { t, fmtDate } from '../i18n/index.js';
   import { reducedMotion } from '../lib/focus.js';
+  import { focus as focusStore, focusAvailable, setFocus } from '../lib/theme.js';
   import {
     dataVersion, selectedDate, todayStr, offsetDate, setSelectedDate,
     toggleHabit, toggleHabitSkip, toggleTask, toggleImpegno,
   } from '../lib/data.js';
-  import { oggiView, relDay, loadFocus, saveFocus } from '../lib/oggi-data.js';
+  import { oggiView, relDay } from '../lib/oggi-data.js';
   import DawnBand from '../components/shell/DawnBand.svelte';
   import PageSheet from '../components/shell/PageSheet.svelte';
   import Pills from './oggi/Pills.svelte';
@@ -22,11 +24,8 @@
 
   let now = $state(new Date());
   let liveNow = $state(Date.now());
-  let focus = $state(loadFocus());
+  const focus = $derived($focusStore);
   const root = document.documentElement;
-  const applyMode = on => { if (on) root.dataset.mode = 'dark'; else delete root.dataset.mode; };
-  applyMode(focus); // prima del primo disegno: niente lampo chiaro
-  onDestroy(() => applyMode(false));
 
   const today = $derived((now, todayStr()));
   const view = $derived(($dataVersion, oggiView($selectedDate, today, now)));
@@ -54,8 +53,9 @@
 
   // ── Focus ──
   function toggleFocus() {
+    if (!$focusAvailable) return;
     const next = !focus;
-    const flip = () => { focus = next; saveFocus(next); applyMode(next); flushSync(); };
+    const flip = () => { setFocus(next); flushSync(); };
     if (document.startViewTransition && !reducedMotion()) {
       root.classList.add('oggi-vt');
       const vt = document.startViewTransition(flip);
@@ -140,7 +140,7 @@
 <!-- la fascia si trascina in orizzontale: il resto della pagina continua a scorrere in verticale -->
 <div class="band" data-hswipe bind:this={band} onpointerdown={swDown} role="presentation">
   <DawnBand kicker={dateLabel} {title} {titleIcon} {capsule}>
-    <Pills {view} {focus} {liveNow} onfocus={toggleFocus} />
+    <Pills {view} {focus} {liveNow} onfocus={$focusAvailable ? toggleFocus : null} />
   </DawnBand>
 </div>
 <PageSheet>

@@ -19,6 +19,7 @@
   import ScrollDebug from './components/ScrollDebug.svelte';
   import { scrollDebug } from './lib/scroll-debug.js';
   import { screenSwipe } from './lib/screen-swipe.js';
+  import { focus } from './lib/theme.js';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
   // schermate con la fascia alba in cima: il rimbalzo iOS verso l'alto mostra il colore dell'alba (in fondo resta la carta)
@@ -73,6 +74,8 @@
   </div>
   <!-- Flow è a tutto schermo: niente barra in basso (si torna con la freccia o lo swipe dal bordo sinistro) -->
   {#if $route !== 'flow'}<TabBar current={$route} />{/if}
+  <!-- segnale del Focus (lib/theme.js): stessi colori del tema scuro, lo distingue una cornice d'accento lungo lo schermo -->
+  {#if $focus}<div class="focus-frame" aria-hidden="true"></div>{/if}
   {/if}
   <Toast />
   {#if $scrollDebug}<ScrollDebug />{/if}
@@ -93,4 +96,5 @@
     transform: translate3d(100%,0,0); pointer-events: none; }
   .peek > .route { animation: none; min-height: 100%; }
   .boot { background: var(--sky); }
+  .focus-frame { position: fixed; inset: 3px; z-index: 80; pointer-events: none; border: 2px solid var(--acc); border-radius: 44px; }
 </style>

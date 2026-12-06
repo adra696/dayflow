@@ -486,7 +486,7 @@
     padding: 44px calc(20px + var(--safe-right)) calc(var(--tabbar-gap) + var(--tabbar-h) + 12px) calc(20px + var(--safe-left));
     background: linear-gradient(to bottom, rgba(253, 250, 246, 0), var(--paper) 52%);
   }
-  :global([data-mode='dark']) .dock { background: linear-gradient(to bottom, rgba(22, 18, 17, 0), var(--paper) 52%); }
+  :global([data-mode='dark']) .dock { background: linear-gradient(to bottom, rgba(var(--sky-band-rgb), 0), var(--paper) 52%); }
   .dock:empty { display: none; }
   .dock > * { pointer-events: auto; }
   .main {

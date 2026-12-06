@@ -37,7 +37,10 @@ export default {
     },
     aspetto: {
       group: 'Colore d’accento',
-      foot: 'La modalità scura arriverà più avanti.',
+      foot: 'Si salva su questo dispositivo.',
+      themeGroup: 'Tema',
+      themeFoot: 'Automatico segue le impostazioni dell’iPhone. Il Focus usa sempre i colori scuri, con una cornice.',
+      theme: { auto: 'Automatico', light: 'Chiaro', dark: 'Scuro' },
     },
     lingua: {
       group: 'Lingua dell’app',
@@ -47,9 +50,9 @@ export default {
     },
     oggi: {
       focus: 'Modalità focus',
-      focusOn: 'Focus attivo',
+      focusOn: 'Focus disponibile',
       focusOff: 'Focus spento',
-      foot: 'In focus Oggi mostra solo ciò che resta da fare: le cose già fatte spariscono.',
+      foot: 'Tocca «% fatto» in Oggi per entrare in Focus: colori scuri e una cornice in tutta l’app finché non lo spegni, e in Oggi solo ciò che resta da fare. Spenta, il tocco non fa niente.',
       planGroup: 'Pianifica',
       planFrom: 'Prepara domani dalle',
       planFoot: "Da quest'ora Pianifica si apre sul giorno dopo.",

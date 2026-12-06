@@ -37,7 +37,10 @@ export default {
     },
     aspetto: {
       group: 'Accent colour',
-      foot: 'Dark mode is coming later.',
+      foot: 'Saved on this device.',
+      themeGroup: 'Theme',
+      themeFoot: 'Automatic follows your device settings. Focus always uses the dark colours, with a frame.',
+      theme: { auto: 'Automatic', light: 'Light', dark: 'Dark' },
     },
     lingua: {
       group: 'App language',
@@ -47,9 +50,9 @@ export default {
     },
     oggi: {
       focus: 'Focus mode',
-      focusOn: 'Focus on',
+      focusOn: 'Focus available',
       focusOff: 'Focus off',
-      foot: 'In focus, Today shows only what’s left to do: things already done disappear.',
+      foot: 'Tap “% done” in Today to enter Focus: dark colours and a frame across the app until you turn it off, and Today shows only what’s left. Off, the tap does nothing.',
       planGroup: 'Plan',
       planFrom: 'Prepare tomorrow from',
       planFoot: 'From this time, Plan opens on the next day.',
