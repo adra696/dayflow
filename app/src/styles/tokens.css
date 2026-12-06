@@ -4,40 +4,45 @@
    Non scrivere colori di accento o superfici a mano nei componenti: usare questi token. */
 
 :root {
+  /* Temi colore (6 dic 2026, mock «Palette DayFlow», tutti accesi come «Alba viva»): ogni tema cambia fascia, testi,
+     tinte e accento nel chiaro; nello scuro cambia solo l'accento. Terracotta = :root (nessun data-accent). */
   /* testo */
-  --ink: #2b211c;
-  --ink2: #6e5a4d;
-  --ink3: #a8968a;
+  --ink: #2B1A14;
+  --ink2: #6B5246;
+  --ink3: #8B7266;
   /* superfici */
-  --paper: #fdfaf6;
-  --tile: #f5ece2;
-  --line: #efe4d8;
+  --paper: #ffffff;
+  --tile: #FBEDE4;
+  --line: #F5E7DE;
   /* schede (sezioni, gruppi, card): bianche con bordo netto nel chiaro, grigie senza bordo nello scuro (decisione 6 dic 2026) */
   --card: #ffffff;
-  --card-edge: #eadccd;
+  --card-edge: #F0DCCF;
   /* accenti disponibili (anche per i campioni in Aspetto) */
-  --acc-terracotta: #b4603c;
-  --acc-terracotta-soft: #f3dccd;
-  --acc-salvia: #5a7d57;
-  --acc-salvia-soft: #dde8d7;
-  --acc-blu: #3f6a99;
-  --acc-blu-soft: #d9e4f0;
+  --acc-terracotta: #C2552E;
+  --acc-terracotta-soft: #FADBCB;
+  --acc-indaco: #2D38C8;
+  --acc-indaco-soft: #D9DAF2;
+  --acc-prugna: #AB2166;
+  --acc-prugna-soft: #F3D8E6;
+  --acc-lavanda: #883DAE;
+  --acc-lavanda-soft: #E9DCEF;
   /* accento attivo (terracotta di default) */
   --acc: var(--acc-terracotta);
   --acc-soft: var(--acc-terracotta-soft);
-  --on-acc: #fdfaf6;
+  --on-acc: #ffffff;
   /* stati */
   --alert: #d1553a;
   --on-alert: #ffffff;
   --ok: #6f9a6a;
   /* fascia alba */
-  --sky: linear-gradient(170deg, #f7d9b8 0%, #f3c7a6 40%, #eab9a0 100%);
-  --sky-band-rgb: 243, 199, 166;      /* colore pieno della sfumatura sotto la barra di stato */
-  --on-sky: #8a5f48;
+  --sky: linear-gradient(170deg, #FFD6A8 0%, #F9B58F 45%, #EF9A86 100%);
+  --sky-band-rgb: 249, 181, 143;      /* colore pieno della sfumatura sotto la barra di stato */
+  --bar-color: #F9B58F;      /* meta theme-color (lib/theme.js) */
+  --on-sky: #6F3826;
   --glass: rgba(255, 255, 255, .55);
   /* barra in basso e capsule */
   --bar-bg: rgba(253, 250, 246, .72);
-  --bar-edge: rgba(255, 255, 255, .7);
+  --bar-edge: var(--card-edge);
   --bar-shadow: 0 10px 30px rgba(90, 45, 20, .16);
   /* velo dietro fogli e dialog */
   --scrim: rgba(43, 33, 28, .45);
@@ -75,14 +80,54 @@
   color-scheme: light;
 }
 
-/* ── Accenti (chiaro) ─────────────────────────────────────── */
-:root[data-accent="salvia"] {
-  --acc: var(--acc-salvia);
-  --acc-soft: var(--acc-salvia-soft);
+/* ── Temi colore: accento (chiaro e scuro) + fascia, testi e tinte (solo chiaro) ── */
+:root[data-accent="indaco"] {
+  --acc: var(--acc-indaco);
+  --acc-soft: var(--acc-indaco-soft);
 }
-:root[data-accent="blu"] {
-  --acc: var(--acc-blu);
-  --acc-soft: var(--acc-blu-soft);
+:root[data-accent="indaco"]:not([data-mode="dark"]) {
+  --ink: #151728;
+  --ink2: #4B4C63;
+  --ink3: #717284;
+  --tile: #EDEDF8;
+  --line: #E8E9F3;
+  --card-edge: #CFD0E8;
+  --sky: linear-gradient(170deg, #CAC5FC 0%, #A2A8F6 45%, #839FEC 100%);
+  --sky-band-rgb: 162, 168, 246;
+  --bar-color: #A2A8F6;
+  --on-sky: #1F235C;
+}
+:root[data-accent="prugna"] {
+  --acc: var(--acc-prugna);
+  --acc-soft: var(--acc-prugna-soft);
+}
+:root[data-accent="prugna"]:not([data-mode="dark"]) {
+  --ink: #28151F;
+  --ink2: #634B57;
+  --ink3: #84717A;
+  --tile: #F8EDF2;
+  --line: #F3E8ED;
+  --card-edge: #E8CFDB;
+  --sky: linear-gradient(170deg, #FAC6D8 0%, #F3A5CC 45%, #E986CB 100%);
+  --sky-band-rgb: 243, 165, 204;
+  --bar-color: #F3A5CC;
+  --on-sky: #5C1F3D;
+}
+:root[data-accent="lavanda"] {
+  --acc: var(--acc-lavanda);
+  --acc-soft: var(--acc-lavanda-soft);
+}
+:root[data-accent="lavanda"]:not([data-mode="dark"]) {
+  --ink: #221528;
+  --ink2: #5B4B63;
+  --ink3: #7E7184;
+  --tile: #F4EDF8;
+  --line: #EFE8F3;
+  --card-edge: #DFCFE8;
+  --sky: linear-gradient(170deg, #F1C8F9 0%, #D8A7F1 45%, #B58AE5 100%);
+  --sky-band-rgb: 216, 167, 241;
+  --bar-color: #D8A7F1;
+  --on-sky: #471F5C;
 }
 
 /* ── Scuro (tema scuro e Focus), stile iOS classico: nero pieno, schede #1C1C1E, riempimenti #2C2C2E, nessuna sfumatura ── */
@@ -95,15 +140,18 @@
   --line: #38383a;
   --card: #1c1c1e;
   --card-edge: transparent;
-  --acc-terracotta: #e8936a;
-  --acc-terracotta-soft: #3a2418;
-  --acc-salvia: #9cc193;
-  --acc-salvia-soft: #1f2b1d;
-  --acc-blu: #8fb3de;
-  --acc-blu-soft: #1b2636;
+  --acc-terracotta: #E8936A;
+  --acc-terracotta-soft: #3A2418;
+  --acc-indaco: #838AEC;
+  --acc-indaco-soft: #1E203E;
+  --acc-prugna: #EF80B8;
+  --acc-prugna-soft: #3E1E2E;
+  --acc-lavanda: #C58EE1;
+  --acc-lavanda-soft: #331E3E;
   --on-acc: #000000;
   --sky: #000000;
   --sky-band-rgb: 0, 0, 0;
+  --bar-color: #000000;
   --on-sky: #a1a1a8;
   --glass: rgba(118, 118, 128, .24);
   --bar-bg: rgba(28, 28, 30, .86);

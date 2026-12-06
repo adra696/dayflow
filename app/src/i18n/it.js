@@ -117,8 +117,9 @@ export default {
   accent: {
     label: 'Accento',
     terracotta: 'Terracotta',
-    salvia: 'Salvia',
-    blu: 'Blu',
+    indaco: 'Indaco',
+    prugna: 'Prugna',
+    lavanda: 'Lavanda',
   },
   sheet: {
     handle: 'Trascina giù per chiudere',

@@ -1,8 +1,10 @@
 // Accento della nuova UI (Aspetto = solo accento). Salvato per dispositivo in localStorage 'dayflow_accent'.
 // Applicato come data-accent su <html>; terracotta (default) = nessun attributo, così :root resta la sola fonte.
 import { writable } from 'svelte/store';
+import { refreshBarColor } from './theme.js';
 
-const ACCENTS = ['terracotta', 'salvia', 'blu'];
+// 6 dic 2026: salvia e blu tolti (un valore salvato non valido torna a terracotta)
+const ACCENTS = ['terracotta', 'indaco', 'prugna', 'lavanda'];
 const DEFAULT_ACCENT = 'terracotta';
 const LS_KEY = 'dayflow_accent';
 
@@ -14,6 +16,7 @@ function applyAccent(v) {
   const el = globalThis.document && globalThis.document.documentElement;
   if (!el) return;
   if (v === DEFAULT_ACCENT) el.removeAttribute('data-accent'); else el.setAttribute('data-accent', v);
+  refreshBarColor();
 }
 
 function initAccent() {
