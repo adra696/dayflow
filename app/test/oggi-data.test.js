@@ -4,7 +4,7 @@ import { GREETING_ICONS } from '../src/lib/greeting-icons.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  greetingKey, relDay, dayDiff, minOf, buildAgenda, nextEvent, habitGlyph, habitIcon, GLYPH_MAP, oggiView, loadFocus, saveFocus, FOCUS_LS, HOLD_MS,
+  greetingKey, relDay, dayDiff, minOf, buildAgenda, nextEvent, habitGlyph, habitIcon, GLYPH_MAP, oggiView, HOLD_MS,
 } from '../src/lib/oggi-data.js';
 import { S, todayStr, getDay, toggleHabit, toggleTask, setTaskText, setHabitIcon, setHabitEmoji } from '../src/lib/data.js';
 import { t, has } from '../src/i18n/index.js';
@@ -149,16 +149,6 @@ test('setHabitIcon / setHabitEmoji: si escludono a vicenda, chiave sconosciuta r
   setHabitIcon('hx', 'nuoto'); setHabitEmoji('hx', null); // "Automatica"
   assert.deepEqual([S.habits[0].icona, S.habits[0].emoji], [undefined, undefined]);
   S.habits = prev;
-});
-
-test('focus: salvato in localStorage dayflow_focus_nuova', () => {
-  assert.equal(FOCUS_LS, 'dayflow_focus_nuova');
-  assert.equal(loadFocus(), false);
-  saveFocus(true);
-  assert.equal(localStorage.getItem(FOCUS_LS), '1');
-  assert.equal(loadFocus(), true);
-  saveFocus(false);
-  assert.equal(loadFocus(), false);
 });
 
 test('oggiView: compiti non vuoti, conteggi, percentuale 0 per un giorno mai aperto', () => {

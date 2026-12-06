@@ -3,7 +3,8 @@ import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
-import { theme, setTheme, initTheme, setFocusMode, normalizeTheme, resolveTheme, DEFAULT_THEME } from '../src/lib/theme.js';
+import { theme, setTheme, initTheme, setFocus, setFocusAvailable, focus, focusAvailable, FOCUS_LS, FOCUS_AVAIL_LS,
+  normalizeTheme, resolveTheme, DEFAULT_THEME } from '../src/lib/theme.js';
 
 test('normalizeTheme e resolveTheme', () => {
   assert.equal(DEFAULT_THEME, 'auto');
@@ -32,10 +33,10 @@ test('data-mode: tema scuro o Focus; data-focus solo col Focus', () => {
   globalThis.document = { documentElement: el, querySelector: () => meta };
   setTheme('light');
   assert.equal(el.dataset.mode, undefined);
-  setFocusMode(true);
+  setFocus(true);
   assert.equal(el.dataset.mode, 'dark');
   assert.equal('focus' in el.dataset, true);
-  setFocusMode(false);
+  setFocus(false);
   assert.equal(el.dataset.mode, undefined);
   setTheme('dark');
   assert.equal(el.dataset.mode, 'dark');
@@ -45,4 +46,32 @@ test('data-mode: tema scuro o Focus; data-focus solo col Focus', () => {
   assert.equal(meta.content, '#f3c7a6');
   setTheme('auto');
   globalThis.document = prev;
+});
+
+test('Focus: salvato in dayflow_focus_nuova, letto anche nel vecchio formato true', () => {
+  assert.equal(FOCUS_LS, 'dayflow_focus_nuova');
+  setFocus(true);
+  assert.equal(localStorage.getItem(FOCUS_LS), '1');
+  assert.equal(get(focus), true);
+  setFocus(false);
+  assert.equal(localStorage.getItem(FOCUS_LS), '0');
+  localStorage.setItem(FOCUS_LS, 'true');
+  initTheme();
+  assert.equal(get(focus), true);
+  setFocus(false);
+});
+
+test('modalità Focus non disponibile: spegne il Focus e lo tiene spento', () => {
+  setFocus(true);
+  setFocusAvailable(false);
+  assert.equal(localStorage.getItem(FOCUS_AVAIL_LS), '0');
+  assert.deepEqual([get(focusAvailable), get(focus)], [false, false]);
+  assert.equal(setFocus(true), false);
+  localStorage.setItem(FOCUS_LS, '1');
+  initTheme();
+  assert.equal(get(focus), false);
+  setFocusAvailable(true);
+  initTheme();
+  assert.deepEqual([get(focusAvailable), get(focus)], [true, true]);
+  setFocus(false);
 });

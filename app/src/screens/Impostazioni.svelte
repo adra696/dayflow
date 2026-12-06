@@ -6,11 +6,11 @@
   import { tick, onMount, onDestroy } from 'svelte';
   import { t, lang } from '../i18n/index.js';
   import { accent } from '../lib/accent.js';
-  import { theme } from '../lib/theme.js';
+  import { theme, focusAvailable } from '../lib/theme.js';
   import { isOn } from '../lib/features.js';
   import { reducedMotion } from '../lib/focus.js';
   import { session, syncState, dataVersion } from '../lib/data.js';
-  import { focusPref, habitCounts, syncSummary } from '../lib/impostazioni-data.js';
+  import { habitCounts, syncSummary } from '../lib/impostazioni-data.js';
   import DawnBand from '../components/shell/DawnBand.svelte';
   import PageSheet from '../components/shell/PageSheet.svelte';
   import ListGroup from '../components/ui/ListGroup.svelte';
@@ -145,7 +145,7 @@
       </div>
 
       <ListGroup>
-        <ListRow title={t('impostazioni.page.oggi')} value={$focusPref ? t('impostazioni.oggi.focusOn') : t('impostazioni.oggi.focusOff')} chevron onclick={e => openPage('oggi', e)} />
+        <ListRow title={t('impostazioni.page.oggi')} value={$focusAvailable ? t('impostazioni.oggi.focusOn') : t('impostazioni.oggi.focusOff')} chevron onclick={e => openPage('oggi', e)} />
         <ListRow title={t('impostazioni.page.dati')} value={t('impostazioni.dati.export')} chevron onclick={e => openPage('dati', e)} />
         <ListRow title={t('impostazioni.page.info')} chevron onclick={e => openPage('info', e)} />
       </ListGroup>

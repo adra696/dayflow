@@ -1,29 +1,11 @@
 // Dati della schermata Impostazioni. Usa solo ciò che esportano data.js e i moduli ../js/ (nessuna logica duplicata).
 //
-// - focusPref / setFocusPref: interruttore Focus di Oggi, localStorage 'dayflow_focus_nuova' ('true' | 'false', come la
-//   vecchia 'dayflow_focusMode'). La schermata Oggi lo legge con focusPref (store) o readFocus().
 // - habitCounts(): abitudini attive e impegni ricorrenti attivi, dai dati (leggere dentro un $derived su $dataVersion).
 // - syncSummary(state): riassunto della sincronizzazione per il pallino del profilo → { tone, key, params, at }.
 // - exportBackup(): scarica S come JSON (stessa logica di exportBackup di ../js/state.js, che però avvisa con il toast
 //   della vecchia UI: qui il toast lo mostra chi chiama).
-import { writable } from 'svelte/store';
 import { getS, activeHabits, todayStr, refreshSync } from './data.js';
 import { WK, wkPending, wkPref, wkSetPref, wkRetryNow } from '@legacy/allenamenti-sync.js';
-
-const FOCUS_LS = 'dayflow_focus_nuova';
-
-function readFocus() {
-  try { return globalThis.localStorage.getItem(FOCUS_LS) === 'true'; } catch { return false; }
-}
-
-const focusPref = writable(readFocus());
-
-function setFocusPref(v) {
-  v = !!v;
-  try { globalThis.localStorage.setItem(FOCUS_LS, String(v)); } catch { /* ignora */ }
-  focusPref.set(v);
-  return v;
-}
 
 function habitCounts() {
   const S = getS();
@@ -101,6 +83,6 @@ function exportBackup() {
 }
 
 export {
-  FOCUS_LS, readFocus, focusPref, setFocusPref, habitCounts, syncSummary, exportBackup,
+  habitCounts, syncSummary, exportBackup,
   wkSyncSummary, REST_VALUES, restOptions, setRestDefault, wkRetry, wkPref, wkSetPref,
 };

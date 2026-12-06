@@ -98,6 +98,11 @@
   }
   .gear:hover { opacity: 1; }
   .date { font-size: 14px; color: var(--on-sky); font-weight: 500; opacity: calc(1 - var(--date-p, 0)); }
+  /* Focus acceso (lib/theme.js, data-focus su <html>): la data in una pillola piena color accento */
+  :global(html[data-focus]) .date {
+    display: inline-block; padding: 4px 11px; border-radius: var(--r-full);
+    background: var(--acc); color: var(--on-acc); font-weight: 600;
+  }
   .hello { font: 400 38px/1.08 var(--serif); letter-spacing: -1px; margin-top: 4px; overflow-wrap: anywhere; }
   /* titoli lunghi ("Tra 12 giorni"): un po' più piccoli per restare su una riga */
   .hello.long { font-size: 34px; letter-spacing: -.8px; }

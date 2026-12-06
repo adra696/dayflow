@@ -1,7 +1,7 @@
 <script>
   // Etichette della fascia, su una riga sola (spike/home.html, A4): % fatto > prossimo impegno > allenamento.
   // Quando non c'è spazio si nascondono da destra, intere. Allenamento in corso: solo quello, col cronometro.
-  // "% fatto" è il pulsante del Focus.
+  // "% fatto" è il pulsante del Focus (onfocus null = modalità Focus spenta: etichetta semplice).
   import { t } from '../../i18n/index.js';
   import { href } from '../../lib/router.js';
   import { fmtClock } from '@legacy/allenamenti-data.js';
@@ -45,9 +45,14 @@
       <span class="live" aria-hidden="true"></span><b>{fmtClock(liveNow - wk.start)}</b> {wk.name}
     </a>
   {:else}
-    <button type="button" class="pill focus-pill" class:on={focus} aria-pressed={focus} onclick={onfocus}>
-      <b>{view.pct}%</b> {t('oggi.doneSuffix')}
-    </button>
+    {#if onfocus}
+      <button type="button" class="pill focus-pill" class:on={focus} aria-pressed={focus} onclick={onfocus}>
+        <b>{view.pct}%</b> {t('oggi.doneSuffix')}
+      </button>
+    {:else}
+      <!-- modalità Focus spenta in Impostazioni: solo la percentuale -->
+      <span class="pill"><b>{view.pct}%</b> {t('oggi.doneSuffix')}</span>
+    {/if}
     {#if next}
       <a class="pill ev" href={href('calendario')}><b>{evWhen}</b> · {next.titolo}</a>
     {/if}

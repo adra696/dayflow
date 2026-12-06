@@ -8,17 +8,9 @@ import { isOn } from './features.js';
 import { WK } from '@legacy/allenamenti-sync.js';
 import { planForDay, sessionStatus, effectiveEnd, toMs } from '@legacy/allenamenti-data.js';
 
-const FOCUS_LS = 'dayflow_focus_nuova';
 const HOLD_MS = 280;          // pressione che segna "fatto"
 const DEFAULT_DURATA = 60;    // minuti, per impegni ricorrenti e eventi senza durata
 
-// ── Focus (stato sul dispositivo) ──
-function loadFocus() {
-  try { return globalThis.localStorage?.getItem(FOCUS_LS) === '1'; } catch { return false; }
-}
-function saveFocus(on) {
-  try { globalThis.localStorage?.setItem(FOCUS_LS, on ? '1' : '0'); } catch { /* niente localStorage */ }
-}
 
 // ── Saluto e giorno ──
 // minuti dalla mezzanotte → chiave del saluto (come lo spike: 5–12 mattina, 12–18 pomeriggio, 18–23 sera, poi notte)
@@ -217,6 +209,6 @@ function oggiView(ds, today, now = new Date()) {
 }
 
 export {
-  FOCUS_LS, HOLD_MS, loadFocus, saveFocus, greetingKey, dayDiff, relDay, minOf, timeLabel, buildAgenda, nextEvent,
+  HOLD_MS, greetingKey, dayDiff, relDay, minOf, timeLabel, buildAgenda, nextEvent,
   habitGlyph, habitIcon, guessEmoji, validEmoji, GLYPH_MAP, weeklyDone, workoutInfo, oggiView,
 };

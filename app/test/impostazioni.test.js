@@ -3,7 +3,7 @@ import './setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { get } from 'svelte/store';
-import { syncSummary, focusPref, setFocusPref, readFocus, FOCUS_LS, habitCounts,
+import { syncSummary, habitCounts,
   wkSyncSummary, restOptions, setRestDefault } from '../src/lib/impostazioni-data.js';
 import { getS } from '../src/lib/data.js';
 import { WK } from '../../js/allenamenti-sync.js';
@@ -19,17 +19,6 @@ test('syncSummary: offline, in corso, errore, coda, ok', () => {
   const ok = syncSummary({ online: true, queued: 0, status: 'ok', at: 99 });
   assert.deepEqual([ok.tone, ok.key, ok.at], ['ok', 'impostazioni.sync.okAt', 99]);
   assert.equal(syncSummary({ online: true, queued: 0, status: 'offline', at: 1 }).tone, 'off');
-});
-
-test('Focus: preferenza salvata in dayflow_focus_nuova', () => {
-  assert.equal(readFocus(), false);
-  setFocusPref(true);
-  assert.equal(localStorage.getItem(FOCUS_LS), 'true');
-  assert.equal(get(focusPref), true);
-  assert.equal(readFocus(), true);
-  setFocusPref(false);
-  assert.equal(localStorage.getItem(FOCUS_LS), 'false');
-  assert.equal(get(focusPref), false);
 });
 
 test('habitCounts: abitudini attive e impegni attivi', () => {

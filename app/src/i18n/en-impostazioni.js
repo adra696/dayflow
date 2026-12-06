@@ -50,9 +50,9 @@ export default {
     },
     oggi: {
       focus: 'Focus mode',
-      focusOn: 'Focus on',
+      focusOn: 'Focus available',
       focusOff: 'Focus off',
-      foot: 'In focus, Today shows only what’s left to do: things already done disappear.',
+      foot: 'Tap “% done” in Today to enter Focus: dark colours and a frame across the app until you turn it off, and Today shows only what’s left. Off, the tap does nothing.',
       planGroup: 'Plan',
       planFrom: 'Prepare tomorrow from',
       planFoot: 'From this time, Plan opens on the next day.',
