@@ -6,7 +6,7 @@ Guidance for Claude Code in this repository. Kept short on purpose: it is loaded
 
 **DayFlow**: ADHD-focused habit tracker and daily planner. Principles: radical simplicity, no guilt, low friction. UI language Italian. Personal use on iPhone (PWA) for now.
 
-**What is live**: the new UI in `app/` (Svelte 5 + Vite, JavaScript). `.github/workflows/pages-beta.yml`, on push to `main` or `ui-nuova`, runs both test suites, builds `app/` and publishes **only** `app/dist` (+ the `dayflow1_0.html` redirect) at the site root. The old app (root `index.html`, `js/`, `css/`, `sw.js`) is no longer published (last state in branch `vecchia-app`), but `app/` still imports its DOM-free modules, so they are live code.
+**What is live**: the new UI in `app/` (Svelte 5 + Vite, JavaScript). `.github/workflows/pages-beta.yml`, on push to `main` or `ui-nuova`, runs both test suites, builds `app/` and publishes `app/dist` (+ the `dayflow1_0.html` redirect) at the site root and the static beta-tester site `sito/` at `/dayflow/sito/`. The old app (root `index.html`, `js/`, `css/`, `sw.js`) is no longer published (last state in branch `vecchia-app`), but `app/` still imports its DOM-free modules, so they are live code.
 
 ## Reference docs (read before working on that area)
 
