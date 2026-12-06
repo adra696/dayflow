@@ -1,4 +1,4 @@
-const CACHE = 'dayflow-v40';
+const CACHE = 'dayflow-v41';
 const STATIC = [
   './',
   './index.html',
@@ -31,6 +31,7 @@ const STATIC = [
   './js/settings.js',
   './js/launcher.js',
   './js/allenamenti-data.js',
+  './supabase/functions/_shared/schede.js',
   './js/allenamenti-sync.js',
   './js/allenamenti-schede.js',
   './js/allenamenti-timer.js',

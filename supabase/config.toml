@@ -6,3 +6,7 @@ project_id = "iqlxjazrshqzqrltkjoz"
 # Il gateway deve lasciar passare il cron (chiave anon) e le chiamate dell'app: i controlli li fa la funzione
 # (segreto del cron oppure JWT dell'utente verificato con auth.getUser).
 verify_jwt = false
+
+[functions.flow]
+# Flow della nuova UI (dic 2026): come generate-feed, il JWT dell'utente lo controlla la funzione (auth.getUser).
+verify_jwt = false
