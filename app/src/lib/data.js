@@ -20,6 +20,8 @@
 //   setNewPassword(pwd, conferma) → { ok } | { ok: false, error } (updateUser), endRecovery() chiude la schermata.
 //   Uscita: logoutWarnings() → { localEvents }, logoutFlush() → Promise<bool> (giorni +
 //   allenamenti caricati), logout() = pulizia come doLogout (da chiamare dopo la conferma o "Esci comunque").
+//   deleteAccount() → { ok } | { ok: false, error } (chiave i18n 'account.delete.err*'): Edge Function "account"
+//   (cancella dati e utente su Supabase), poi pulizia come logout() + tutte le chiavi 'dayflow_*' del dispositivo.
 // Lettura: getDay(ds) (crea il giorno se manca), dayView(ds) (vista pronta per la UI, non crea nulla), calcPct(ds),
 //   activeHabits(), getImpegniDelGiorno(ds), todayStr(), offsetDate(ds, n).
 // Azioni (ognuna = mutazione di S + scheduleSync(ds) (che fa anche persist()) + bump):
@@ -298,6 +300,29 @@ async function logout() {
   bump(); refreshSync();
 }
 
+// ── Eliminazione dell'account (Impostazioni → Account; Edge Function supabase/functions/account) ──
+async function deleteAccount() {
+  if (!sb || !curUser) return { ok: false, error: 'account.delete.errAuth' };
+  if (globalThis.navigator && navigator.onLine === false) return { ok: false, error: 'account.delete.errOffline' };
+  closeEpoch(); // niente upload in volo verso un utente che sta per sparire
+  let res;
+  try { res = await sb.functions.invoke('account', { body: { conferma: 'ELIMINA' } }); } catch (e) { res = { error: e }; }
+  if (!res || res.error || !(res.data && res.data.ok)) {
+    console.error('deleteAccount', res && res.error);
+    refreshSync();
+    return { ok: false, error: 'account.delete.errServer' };
+  }
+  // l'utente non esiste più: la sessione si chiude solo qui (scope local, senza chiamare il server)
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* ignorato */ }
+  await logout();
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('dayflow_')) keys.push(k); }
+    keys.forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* ignorato */ }
+  return { ok: true };
+}
+
 // ── Lettura ──
 // Vista di un giorno per la UI (non crea il giorno: un giorno mai aperto ha pct null e tutto vuoto)
 function dayView(ds) {
@@ -437,7 +462,7 @@ export {
   // store
   dataVersion, selectedDate, session, syncState, recovery, bump, refreshSync, getS,
   // avvio, accesso, uscita
-  bootData, initSession, login, signup, resetPassword, setNewPassword, endRecovery, authErrorKey, logoutWarnings, logoutFlush, logout,
+  bootData, initSession, login, signup, resetPassword, setNewPassword, endRecovery, authErrorKey, logoutWarnings, logoutFlush, logout, deleteAccount,
   // lettura
   S, getDay, dayView, calcPct, activeHabits, getImpegniDelGiorno, todayStr, offsetDate, APP_VERSION,
   // azioni

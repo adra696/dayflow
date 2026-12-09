@@ -15,6 +15,7 @@ export default {
       abitudini: 'Habits and commitments',
       dati: 'Data',
       info: 'Info',
+      privacy: 'Privacy',
     },
     tile: {
       habitsSub: { one: '{count} recurring', other: '{count} recurring' },

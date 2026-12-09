@@ -12,6 +12,8 @@ const FAKE = {
   tables: { profiles: [], days: [] },
   log: [],            // { table, op, payload }
   listeners: [],
+  invoked: [],        // { name, body } delle Edge Function chiamate (sb.functions.invoke)
+  fnError: null,      // errore restituito da invoke
   reset() {
     this.signedIn = false; this.offline = false; this.log.length = 0;
     this.tables = { profiles: [], days: [] };
@@ -82,6 +84,13 @@ globalThis.supabase = {
         return { data: { user: USER }, error: null };
       },
       async signOut() { FAKE.signedIn = false; FAKE.listeners.forEach(cb => cb('SIGNED_OUT', null)); return { error: null }; },
+    },
+    functions: {
+      async invoke(name, opts) {
+        FAKE.invoked.push({ name, body: opts && opts.body });
+        if (FAKE.fnError) return { data: null, error: FAKE.fnError };
+        return { data: { ok: true }, error: null };
+      },
     },
   }),
 };

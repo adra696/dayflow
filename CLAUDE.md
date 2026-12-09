@@ -13,7 +13,7 @@ Guidance for Claude Code in this repository. Kept short on purpose: it is loaded
 | Area | Doc |
 |---|---|
 | New UI: data layer, screens, Flow, Discover, Allenamento, Pianifica, mock, settings, deploy | `docs/riferimento-ui-nuova.md` |
-| Backend: Edge Functions `supabase/functions/generate-feed/index.ts` (modes: morning, more, profile, proxy, models, tts, tts-voices, coach) and `flow/index.ts` (Flow), shared code in `supabase/functions/_shared/` (`base.ts`, `gemini.ts`, `agent.ts`, `flow.ts`, `schede.js`), migrations, model fallback, deploy workflow, `days.eventi` column | `docs/riferimento-backend.md` (+ manual steps in `supabase/SETUP.md`) |
+| Backend: Edge Functions `supabase/functions/generate-feed/index.ts` (modes: morning, more, profile, proxy, models, tts, tts-voices, coach), `flow/index.ts` (Flow) and `account/index.ts` (account deletion), shared code in `supabase/functions/_shared/` (`base.ts`, `gemini.ts`, `agent.ts`, `flow.ts`, `schede.js`), migrations, model fallback, deploy workflow, `days.eventi` column | `docs/riferimento-backend.md` (+ manual steps in `supabase/SETUP.md`) |
 | Old app: module map, import graph, hooks, `window` bridge, sync/persistence rules, progress formula, Impostazioni, Discover, Calendario, Allenamenti, Coach, design system, old tests | `docs/riferimento-vecchia-app.md` |
 | Specs and design notes | `istruzioni.txt` (original spec: skip logic, progress, analytics), `docs/ui-nuova.md`, `docs/ui-nuova-giro*.md`, `docs/allenamenti-design.md`, `docs/superpowers/specs|plans/` |
 | Visual references | `spike/` (prototypes; icons chosen blind in `spike/icone-*`) |
@@ -53,8 +53,8 @@ When you change behaviour a reference doc describes, update that doc in the same
 
 **Backend**
 - A new SQL change is a **new migration file** in `supabase/migrations/` (`2026120300000N_<name>.sql`), never an edit to a published one. The app's "serve lo SQL 0N" messages use the old SQL numbers (migration 8 = "SQL 09").
-- Deploy: `.github/workflows/supabase.yml` on push to `main` touching `supabase/migrations/**` or `supabase/functions/**` (or a manual run) applies migrations, runs `deno check` and deploys `generate-feed` and `flow`. Local type check: `cd supabase/functions && DENO_NO_PACKAGE_JSON=1 deno check generate-feed/index.ts flow/index.ts`. The GitHub secrets are set and a run succeeded on 4 Dec 2026; check with `gh run list --workflow supabase.yml`. If it cannot run, functions go in with the CLI (`supabase functions deploy <name> --no-verify-jwt --use-api`; pasting one file in the dashboard no longer works because of `_shared/`) and SQL in the SQL Editor.
-- Gateway Verify JWT stays OFF for `generate-feed` and `flow` (`config.toml`); the function checks the user JWT itself. Client code talks to it with the same headers as `feedFnFetch`.
+- Deploy: `.github/workflows/supabase.yml` on push to `main` touching `supabase/migrations/**` or `supabase/functions/**` (or a manual run) applies migrations, runs `deno check` and deploys `generate-feed`, `flow` and `account`. Local type check: `cd supabase/functions && DENO_NO_PACKAGE_JSON=1 deno check generate-feed/index.ts flow/index.ts account/index.ts`. The GitHub secrets are set and a run succeeded on 4 Dec 2026; check with `gh run list --workflow supabase.yml`. If it cannot run, functions go in with the CLI (`supabase functions deploy <name> --no-verify-jwt --use-api`; pasting one file in the dashboard no longer works because of `_shared/`) and SQL in the SQL Editor.
+- Gateway Verify JWT stays OFF for `generate-feed`, `flow` and `account` (`config.toml`); the function checks the user JWT itself. Client code talks to it with the same headers as `feedFnFetch`.
 - Never paste or print Supabase tokens or keys in chat. `SUPA_KEY` in `js/state.js` is the public anon key (RLS-gated), not a secret.
 
 **Old app (only if you edit root `index.html` / `js/` / `css/` / `sw.js`)**

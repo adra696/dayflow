@@ -7,7 +7,7 @@ import { get } from 'svelte/store';
 import {
   dataVersion, selectedDate, session, syncState, bootData, login, signup, resetPassword, logout, logoutWarnings,
   getS, dayView, calcPct, todayStr, offsetDate, toggleHabit, toggleHabitSkip, setTaskText, toggleTask, toggleImpegno,
-  saveEvento, deleteEvento, setSelectedDate, syncNow, authErrorKey, recovery, setNewPassword, endRecovery,
+  saveEvento, deleteEvento, setSelectedDate, syncNow, authErrorKey, recovery, setNewPassword, endRecovery, deleteAccount,
 } from '../src/lib/data.js';
 import { pendingSync } from '../../js/sync.js';
 import { curUser, SK } from '../../js/state.js';
@@ -207,4 +207,25 @@ test('uscita: dati locali e coda rimossi, sessione chiusa', async () => {
   assert.equal(pendingSync.size, 0);
   assert.equal(localStorage.getItem(SK), null);
   assert.equal(localStorage.getItem('dayflow_pending_sync'), null);
+});
+
+test('eliminazione account: errore del server → resta dentro; riuscita → funzione chiamata, tutto pulito', async () => {
+  assert.deepEqual(await deleteAccount(), { ok: false, error: 'account.delete.errAuth' }); // senza sessione
+  assert.equal((await login(FAKE.USER.email, FAKE.password)).ok, true);
+  await wait(30);
+  assert.equal(get(session).status, 'in');
+  FAKE.fnError = { message: 'boom' };
+  assert.deepEqual(await deleteAccount(), { ok: false, error: 'account.delete.errServer' });
+  assert.equal(get(session).status, 'in');
+  FAKE.fnError = null;
+  localStorage.setItem('dayflow_feed_votes', '{}');
+  localStorage.setItem('altro', '1');
+  FAKE.invoked.length = 0;
+  assert.deepEqual(await deleteAccount(), { ok: true });
+  assert.deepEqual(FAKE.invoked, [{ name: 'account', body: { conferma: 'ELIMINA' } }]);
+  assert.equal(get(session).status, 'out');
+  assert.equal(curUser, null);
+  assert.deepEqual(getS().days, {});
+  assert.equal(localStorage.getItem('dayflow_feed_votes'), null);
+  assert.equal(localStorage.getItem('altro'), '1');
 });

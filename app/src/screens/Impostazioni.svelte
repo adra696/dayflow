@@ -24,6 +24,7 @@
   import PageAbitudini from './impostazioni/PageAbitudini.svelte';
   import PageDati from './impostazioni/PageDati.svelte';
   import PageInfo from './impostazioni/PageInfo.svelte';
+  import PagePrivacy from './impostazioni/PagePrivacy.svelte';
   import PageAllenamenti from './impostazioni/PageAllenamenti.svelte';
   import PageDiscover from './impostazioni/PageDiscover.svelte';
   import PageSoon from './impostazioni/PageSoon.svelte';
@@ -32,7 +33,7 @@
 
   const MODULES = ['allenamenti', 'discover', 'flow'].filter(isOn);
   // sottopagine nella cronologia: #/impostazioni/<id> (indietro del browser = torna al menu, l'indirizzo apre la pagina)
-  const PAGES = ['account', 'aspetto', 'lingua', 'oggi', 'abitudini', 'dati', 'info', ...MODULES];
+  const PAGES = ['account', 'aspetto', 'lingua', 'oggi', 'abitudini', 'dati', 'privacy', 'info', ...MODULES];
   const subFromHash = () => { const id = location.hash.replace(/^#\/?/, '').split('?')[0].split('/')[1]; return PAGES.includes(id) ? id : null; };
 
   let logoutOpen = $state(false);
@@ -147,6 +148,7 @@
       <ListGroup>
         <ListRow title={t('impostazioni.page.oggi')} value={$focusAvailable ? t('impostazioni.oggi.focusOn') : t('impostazioni.oggi.focusOff')} chevron onclick={e => openPage('oggi', e)} />
         <ListRow title={t('impostazioni.page.dati')} value={t('impostazioni.dati.export')} chevron onclick={e => openPage('dati', e)} />
+        <ListRow title={t('impostazioni.page.privacy')} chevron onclick={e => openPage('privacy', e)} />
         <ListRow title={t('impostazioni.page.info')} chevron onclick={e => openPage('info', e)} />
       </ListGroup>
 
@@ -174,6 +176,7 @@
         {:else if shown === 'oggi'}<PageOggi />
         {:else if shown === 'abitudini'}<PageAbitudini />
         {:else if shown === 'dati'}<PageDati />
+        {:else if shown === 'privacy'}<PagePrivacy />
         {:else if shown === 'info'}<PageInfo />
         {:else if shown === 'allenamenti'}<PageAllenamenti />
         {:else if shown === 'discover'}<PageDiscover />
