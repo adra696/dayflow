@@ -15,6 +15,7 @@ const TABLES: [string, string][] = [
   ['coach_messages', 'user_id'], ['coach_notes', 'user_id'],
   ['cardio_logs', 'user_id'], ['workout_sessions', 'user_id'], ['workout_plans', 'user_id'],
   ['feed_events', 'user_id'], ['feed_follows', 'user_id'], ['feed_items', 'user_id'], ['feed_runs', 'user_id'],
+  ['feedback', 'user_id'], ['usage_events', 'user_id'],
   ['days', 'user_id'], ['profiles', 'id'],
 ];
 // tabella inesistente: Postgres 42P01, PostgREST PGRST205

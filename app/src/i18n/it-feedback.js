@@ -1,0 +1,35 @@
+// Testi del feedback (chiavi feedback.*): Impostazioni → Feedback e check-in della domenica in Oggi. Niente nomi propri.
+export default {
+  feedback: {
+    row: 'Feedback',
+    rowValue: 'Dicci cosa non va',
+    intro: 'DayFlow è in prova e ogni critica ci serve più dei complimenti. Cosa ti ha fatto perdere tempo, cosa non hai capito, cosa hai smesso di usare: scrivilo così come ti viene.',
+    placeholder: 'Per esempio: stamattina ho aperto Pianifica e non trovavo dove aggiungere un compito…',
+    label: 'Il tuo feedback',
+    anon: 'Invia in forma anonima',
+    anonFoot: 'In forma anonima il messaggio non è collegato al tuo account e non dice da quale schermata scrivi.',
+    send: 'Invia feedback',
+    sending: 'Invio…',
+    sent: 'Ricevuto, grazie. Lo leggiamo tutto.',
+    errEmpty: 'Scrivi qualcosa prima di inviare.',
+    errAuth: 'Non risulti collegato: accedi di nuovo e riprova.',
+    errOffline: 'Sei offline: il feedback parte quando torna la connessione. Riprova tra poco.',
+    errServer: 'Non è stato possibile inviarlo. Riprova tra poco.',
+    checkin: {
+      kicker: 'Check-in della settimana',
+      title: 'Quattro domande, due minuti',
+      sub: 'Ci interessano i fatti, anche quelli scomodi. Ogni domanda si può saltare.',
+      start: 'Rispondi',
+      skip: 'Salta questa settimana',
+      send: 'Invia',
+      done: 'Grazie, ci vediamo domenica prossima.',
+      q: {
+        giorniMattina: 'In quanti giorni questa settimana hai aperto DayFlow la mattina per organizzare la giornata?',
+        smesso: 'C’è qualcosa che usavi all’inizio e poi hai smesso di usare? Cosa?',
+        bloccato: 'C’è stato un momento in cui l’app ti ha bloccato o fatto perdere tempo? Quando?',
+        peggio: 'Qual è stata la cosa peggiore di DayFlow questa settimana? Non avere riguardi.',
+      },
+      days: { one: '{count} giorno', other: '{count} giorni' },
+    },
+  },
+};

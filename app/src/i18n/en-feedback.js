@@ -1,0 +1,35 @@
+// Feedback strings (feedback.* keys): Settings → Feedback and the Sunday check-in in Today. No personal names.
+export default {
+  feedback: {
+    row: 'Feedback',
+    rowValue: 'Tell us what’s wrong',
+    intro: 'DayFlow is in testing and every criticism helps us more than praise. What wasted your time, what you didn’t understand, what you stopped using: write it the way it comes.',
+    placeholder: 'For example: this morning I opened Plan and couldn’t find where to add a task…',
+    label: 'Your feedback',
+    anon: 'Send anonymously',
+    anonFoot: 'Anonymous messages are not linked to your account and don’t say which screen you wrote from.',
+    send: 'Send feedback',
+    sending: 'Sending…',
+    sent: 'Got it, thank you. We read every word.',
+    errEmpty: 'Write something before sending.',
+    errAuth: 'You don’t seem to be signed in: sign in again and retry.',
+    errOffline: 'You’re offline: try again when you’re back online.',
+    errServer: 'It couldn’t be sent. Try again in a moment.',
+    checkin: {
+      kicker: 'Weekly check-in',
+      title: 'Four questions, two minutes',
+      sub: 'We care about facts, uncomfortable ones too. Every question can be skipped.',
+      start: 'Answer',
+      skip: 'Skip this week',
+      send: 'Send',
+      done: 'Thanks, see you next Sunday.',
+      q: {
+        giorniMattina: 'On how many days this week did you open DayFlow in the morning to plan your day?',
+        smesso: 'Is there something you used at first and then stopped using? What?',
+        bloccato: 'Was there a moment when the app got in your way or wasted your time? When?',
+        peggio: 'What was the worst thing about DayFlow this week? Don’t hold back.',
+      },
+      days: { one: '{count} day', other: '{count} days' },
+    },
+  },
+};
