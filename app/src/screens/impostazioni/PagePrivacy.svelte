@@ -20,6 +20,7 @@
   <p class="pp">{t('privacy.content')}</p>
   <p class="pp">{t('privacy.where')}</p>
   <p class="pp">{t('privacy.feedback')}</p>
+  <p class="pp">{t('privacy.usage')}</p>
 </ListGroup>
 <ListGroup title={t('privacy.aiTitle')}>
   <p class="pp">{t('privacy.ai')}</p>

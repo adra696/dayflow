@@ -24,6 +24,7 @@
   import { scrollDebug } from './lib/scroll-debug.js';
   import { screenSwipe } from './lib/screen-swipe.js';
   import { focus } from './lib/theme.js';
+  import { startUsage } from './lib/feedback-data.js';
 
   // ogni cambio di schermata riparte dalla cima (la pagina scorre sul documento); niente scroll ripristinato dal browser all'apertura
   // schermate con la fascia alba in cima: il rimbalzo iOS verso l'alto mostra il colore dell'alba (in fondo resta la carta)
@@ -36,6 +37,9 @@
     $route;
     window.scrollTo(0, 0);
   });
+  // dati d'uso dei tester (aperture e schermate, lib/feedback-data.js): solo con un utente collegato
+  const signedIn = $derived($session.status === 'in' && !!$session.user);
+  $effect(() => { if (signedIn) return startUsage(route); });
 </script>
 
 {#key $lang}

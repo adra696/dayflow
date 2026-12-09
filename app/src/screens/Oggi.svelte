@@ -15,6 +15,8 @@
   import { oggiView, relDay } from '../lib/oggi-data.js';
   import { seraView, cardVisible } from '../lib/sera-data.js';
   import EveningCard from './oggi/EveningCard.svelte';
+  import CheckinCard from './oggi/CheckinCard.svelte';
+  import { checkinVisible } from '../lib/feedback-data.js';
   import DawnBand from '../components/shell/DawnBand.svelte';
   import PageSheet from '../components/shell/PageSheet.svelte';
   import Pills from './oggi/Pills.svelte';
@@ -35,6 +37,9 @@
   // recap della sera: card in cima dall'ora "sera" (come Pianifica), solo su oggi e fuori dal Focus
   const sera = $derived(($dataVersion, $selectedDate === today ? seraView(today, today, now) : null));
   const showSera = $derived(cardVisible(sera, { today, hour: now.getHours(), focus }));
+  // check-in della settimana (feedback dei tester): la domenica, su oggi, finché non è inviato o saltato
+  let checkinTick = $state(0);
+  const showCheckin = $derived((checkinTick, $selectedDate === today && checkinVisible({ today, focus })));
 
   // orologio: ogni secondo con l'allenamento in corso (cronometro), altrimenti ogni 30 s (saluto, "tra N min", impegni passati)
   $effect(() => {
@@ -150,6 +155,7 @@
 </div>
 <PageSheet>
   <p id="oggi-hold-hint" class="sr-only">{t('oggi.holdHint')}. {t('oggi.swipeHint')}</p>
+  {#if showCheckin}<CheckinCard {today} ondone={() => checkinTick++} />{/if}
   {#if showSera}<EveningCard view={sera} />{/if}
   <Tasks {view} {focus} {onmark} />
   <Habits {view} {focus} {onmark} {onskip} />

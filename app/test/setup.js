@@ -31,6 +31,7 @@ function query(table) {
     order() { return q; },
     limit() { return q; },
     upsert(p, opts) { st.op = 'upsert'; st.payload = p; st.opts = opts; return q; },
+    insert(p) { st.op = 'insert'; st.payload = p; return q; },
     delete() { st.op = 'delete'; return q; },
     maybeSingle() { st.single = true; return run(); },
     single() { st.single = true; return run(); },
@@ -52,6 +53,12 @@ function query(table) {
       const key = table === 'days' ? r => r.user_id === p.user_id && r.data === p.data : r => r.id === p.id;
       const i = rows.findIndex(key);
       if (i >= 0) rows[i] = { ...rows[i], ...p }; else rows.push(p);
+      return { data: null, error: null };
+    }
+    if (st.op === 'insert') {
+      const p = JSON.parse(JSON.stringify(st.payload));
+      FAKE.log.push({ table, op: 'insert', payload: p });
+      rows.push(...(Array.isArray(p) ? p : [p]));
       return { data: null, error: null };
     }
     const out = rows.filter(r => st.filters.every(f => f(r)));

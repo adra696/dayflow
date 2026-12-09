@@ -9,6 +9,7 @@ import allenamento from './en-allenamento.js';
 import pianifica from './en-pianifica.js';
 import discover from './en-discover.js';
 import privacy from './en-privacy.js';
+import feedback from './en-feedback.js';
 
 export default {
   ...itOggi,
@@ -18,6 +19,7 @@ export default {
   ...allenamento,
   ...pianifica,
   ...privacy,
+  ...feedback,
   ...discover,
   app: {
     name: 'DayFlow',
