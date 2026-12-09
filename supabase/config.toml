@@ -10,3 +10,7 @@ verify_jwt = false
 [functions.flow]
 # Flow della nuova UI (dic 2026): come generate-feed, il JWT dell'utente lo controlla la funzione (auth.getUser).
 verify_jwt = false
+
+[functions.account]
+# Eliminazione dell'account dall'app (dic 2026): il JWT lo controlla la funzione (auth.getUser).
+verify_jwt = false

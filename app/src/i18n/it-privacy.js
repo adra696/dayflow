@@ -1,0 +1,40 @@
+// Informativa privacy dentro l'app (Impostazioni → Privacy) ed eliminazione dell'account (Impostazioni → Account).
+// Sintesi della pagina del sito (sito/privacy.html): se cambia una, va allineata l'altra.
+export default {
+  privacy: {
+    updated: 'Aggiornata il 9 dicembre 2026 · versione per la beta',
+    intro: 'DayFlow è un progetto personale in fase di prova. Qui trovi, in parole semplici, quali dati usa l’app, perché e come cancellarli.',
+    whoTitle: 'Chi tratta i dati',
+    who: 'Titolare del trattamento: Andrea Mori.',
+    contact: 'Scrivi a',
+    dataTitle: 'Cosa raccogliamo',
+    account: 'Account: email e password, per entrare e sincronizzare i dati tra i dispositivi.',
+    content: 'Quello che scrivi: abitudini, compiti, impegni, note e allenamenti. Servono solo a far funzionare l’app per te.',
+    where: 'Dove: su Supabase, il servizio che usiamo come database. Ogni utente vede solo i propri dati.',
+    feedback: 'Il tuo feedback: quello che ci racconti durante la prova lo usiamo solo per migliorare DayFlow.',
+    aiTitle: 'Flow e l’intelligenza artificiale',
+    ai: 'Quando scrivi o parli a Flow, il messaggio (o l’audio) e il contesto delle tue giornate vengono inviati a Google Gemini per preparare la risposta. Se usi la lettura ad alta voce, il testo va al servizio di sintesi vocale di Google. Usiamo il piano a pagamento di Gemini: Google non usa questi dati per addestrare i suoi modelli.',
+    aiOld: 'Le conversazioni con Flow ferme da più di 30 giorni vengono cancellate in automatico, tranne l’ultima.',
+    rightsTitle: 'I tuoi diritti',
+    rights: 'Puoi chiedere in qualsiasi momento di vedere i tuoi dati, correggerli, scaricarli o cancellarli: rispondiamo entro 30 giorni. Se pensi che i tuoi dati siano trattati male, puoi rivolgerti al Garante per la protezione dei dati personali.',
+    deleteHint: 'Puoi eliminare da solo l’account e tutti i dati: Impostazioni → Account → Elimina account.',
+    notTitle: 'Cosa non facciamo',
+    not: 'Non vendiamo né cediamo i tuoi dati e non li usiamo per pubblicità.',
+    full: 'Informativa completa',
+  },
+  account: {
+    delete: {
+      group: 'Eliminazione',
+      row: 'Elimina account',
+      foot: 'Cancella per sempre il tuo account e tutti i dati salvati nel cloud. Non si può annullare.',
+      title: 'Eliminare l’account?',
+      msg: 'Abitudini, giornate, allenamenti e conversazioni con Flow vengono cancellati per sempre, su questo dispositivo e nel cloud. Non potrai recuperarli.',
+      ok: 'Elimina per sempre',
+      busy: 'Elimino…',
+      done: 'Account eliminato',
+      errAuth: 'Non risulti collegato: accedi di nuovo e riprova.',
+      errOffline: 'Sei offline: per eliminare l’account serve la connessione.',
+      errServer: 'Non è stato possibile eliminare l’account. Riprova tra poco.',
+    },
+  },
+};

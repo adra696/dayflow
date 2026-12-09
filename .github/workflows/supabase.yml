@@ -1,5 +1,5 @@
-# Pubblica su Supabase le migrazioni (supabase/migrations) e le Edge Function generate-feed e flow (codice comune in
-# supabase/functions/_shared: una modifica lì ripubblica tutte e due).
+# Pubblica su Supabase le migrazioni (supabase/migrations) e le Edge Function generate-feed, flow e account (codice comune in
+# supabase/functions/_shared: una modifica lì ripubblica tutte).
 # PRIMA di attivarlo serve il setup una tantum di supabase/SETUP.md → "Deploy automatico (una tantum)":
 # le migrazioni di base sono già applicate a mano in produzione e vanno segnate come applicate con `migration repair`.
 #
@@ -20,7 +20,7 @@ on:
         type: boolean
         default: true
       functions:
-        description: 'Pubblica le funzioni generate-feed e flow'
+        description: 'Pubblica le funzioni generate-feed, flow e account'
         type: boolean
         default: true
 
@@ -149,7 +149,7 @@ jobs:
         working-directory: supabase/functions
         env:
           DENO_NO_PACKAGE_JSON: '1'
-        run: deno check generate-feed/index.ts flow/index.ts
+        run: deno check generate-feed/index.ts flow/index.ts account/index.ts
 
       # --use-api: bundle sul server di Supabase, senza Docker. --no-verify-jwt come in config.toml (il cron usa la chiave anon).
       - name: Pubblica generate-feed
@@ -157,3 +157,6 @@ jobs:
 
       - name: Pubblica flow
         run: supabase functions deploy flow --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes
+
+      - name: Pubblica account
+        run: supabase functions deploy account --remote="$PROJECT_REF" --no-verify-jwt --use-api --yes
